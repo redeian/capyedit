@@ -226,11 +226,22 @@ function App() {
     [editor],
   );
 
+  // Confirm before discarding unsaved changes
+  const handleNewFile = useCallback(() => {
+    if (fileState.isDirty) {
+      const confirmed = window.confirm(
+        "You have unsaved changes. Create a new document anyway?"
+      );
+      if (!confirmed) return;
+    }
+    newFile();
+  }, [fileState.isDirty, newFile]);
+
   // Keyboard shortcuts
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key === "n") { e.preventDefault(); newFile(); }
+      if (mod && e.key === "n") { e.preventDefault(); handleNewFile(); }
       else if (mod && e.key === "o") { e.preventDefault(); openFile(); }
       else if (mod && e.key === "s") {
         e.preventDefault();
@@ -274,7 +285,7 @@ function App() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [newFile, openFile, saveFile, saveFileAs, editor, rawMode]);
+  }, [handleNewFile, openFile, saveFile, saveFileAs, editor, rawMode]);
 
   return (
     <div className="h-screen flex flex-col">
@@ -283,7 +294,7 @@ function App() {
         isDirty={fileState.isDirty}
         theme={theme}
         onToggleTheme={toggleTheme}
-        onNew={newFile}
+        onNew={handleNewFile}
         onOpen={openFile}
         onSave={saveFile}
         onExportPdf={handleExportPdf}
