@@ -125,3 +125,47 @@ body {
 .theme-green .ProseMirror ::selection {
   background: rgba(76, 175, 80, 0.2);
 }
+
+/* Table styles */
+.ProseMirror table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  overflow: hidden;
+}
+
+.ProseMirror th,
+.ProseMirror td {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.ProseMirror th {
+  background: rgba(0, 0, 0, 0.04);
+  font-weight: 600;
+}
+
+.ProseMirror td {
+  background: var(--surface);
+}
+
+.ProseMirror .selectedCell {
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.theme-green .ProseMirror .selectedCell {
+  background: rgba(76, 175, 80, 0.1);
+}
+
+/* Find/Replace highlight styles */
+.ProseMirror .search-match {
+  background-color: rgba(255, 213, 0, 0.35);
+  border-radius: 2px;
+}
+
+.ProseMirror .search-current {
+  background-color: rgba(255, 145, 0, 0.55);
+  border-radius: 2px;
+}

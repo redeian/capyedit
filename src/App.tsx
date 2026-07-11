@@ -8,16 +8,17 @@ import { useFileOps } from "./hooks/useFileOps";
 import { useImagePaste } from "./hooks/useImagePaste";
 import { useFileDrop } from "./hooks/useFileDrop";
 import { TipTapEditor } from "./components/Editor";
-import { RawEditor } from "./components/RawEditor";
+import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
 import { TitleBar } from "./components/TitleBar";
 import { Sidebar } from "./components/Sidebar";
 import { FindReplaceBar } from "./components/FindReplaceBar";
-import { exportToPdf, type PdfExportOptions } from "./lib/pdf";
+import { exportToPdf } from "./lib/pdf";
 
 function App() {
   const { theme, toggleTheme } = useTheme();
   const { fileState, updateContent, openFile, saveFile, saveFileAs, newFile, loadFile } = useFileOps();
   const editorRef = useRef<Editor | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -49,7 +50,7 @@ function App() {
 
   // Image paste (only in WYSIWYG mode)
   useImagePaste({
-    editor: rawMode ? null : editorRef.current,
+    editor: rawMode ? null : editor,
     filePath: fileState.path,
     onError: (msg) => setError(msg),
     onNeedSave: () => setError("Save the file first to store images alongside it"),
@@ -65,7 +66,7 @@ function App() {
   }, [loadFile]);
 
   useFileDrop({
-    editor: rawMode ? null : editorRef.current,
+    editor: rawMode ? null : editor,
     filePath: fileState.path,
     onOpenFile: handleDropOpen,
     onError: (msg) => setError(msg),
@@ -165,7 +166,7 @@ function App() {
       else if (mod && e.key === "o") { e.preventDefault(); openFile(); }
       else if (mod && e.key === "s") {
         e.preventDefault();
-        e.shiftKey ? saveFileAs() : saveFile();
+        if (e.shiftKey) saveFileAs(); else saveFile();
       }
       else if (mod && e.key === "\\") { e.preventDefault(); setSidebarVisible((v) => !v); }
       else if (mod && e.key === "f") { e.preventDefault(); setFindReplaceVisible((v) => !v); }
@@ -194,7 +195,7 @@ function App() {
       />
       {findReplaceVisible && (
         <FindReplaceBar
-          editor={editorRef.current}
+          editor={editor}
           onClose={() => setFindReplaceVisible(false)}
         />
       )}
@@ -204,13 +205,15 @@ function App() {
             <div className="p-3 text-xs font-medium text-text-muted uppercase tracking-wider border-b border-border">
               Outline
             </div>
-            <Sidebar editor={editorRef.current} />
+            <Sidebar editor={editor} />
           </aside>
         )}
         {rawMode ? (
-          <RawEditor
+          <RawProseMirrorEditor
+            ref={editorRef}
             content={fileState.content}
             onUpdate={updateContent}
+            onEditorReady={setEditor}
           />
         ) : (
           <TipTapEditor
@@ -218,6 +221,7 @@ function App() {
             onUpdate={updateContent}
             editorRef={editorRef}
             fileDir={fileDir}
+            onEditorReady={setEditor}
           />
         )}
       </div>
