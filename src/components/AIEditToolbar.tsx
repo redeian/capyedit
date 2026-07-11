@@ -48,6 +48,8 @@ const QUICK_ACTIONS = [
   { label: "Simplify", prompt: "Simplify the following text to make it easier to understand for a general audience." },
   { label: "Professional", prompt: "Rewrite the following text in a more professional and formal tone." },
   { label: "Organize", prompt: "Organize and restructure the following ideas into a clear, logical, and concise format. Use headings, bullet points, and proper structure where appropriate. Keep all key ideas but remove redundancy and improve clarity. Respond with ONLY the reorganized text in markdown format." },
+  { label: "EN→TH", prompt: "Translate the following text from English to Thai. Keep the meaning and tone the same. If the text is already in Thai, keep it as is. Respond with ONLY the translated text." },
+  { label: "TH→EN", prompt: "Translate the following text from Thai to English. Keep the meaning and tone the same. If the text is already in English, keep it as is. Respond with ONLY the translated text." },
 ];
 
 export function AIEditToolbar({
@@ -453,13 +455,26 @@ export function AIEditToolbar({
 
         {/* Quick actions — only in edit mode (has selection) */}
         {hasSelection && (
-          <div className="px-3 pt-2.5 pb-1 flex flex-wrap gap-1">
-            {QUICK_ACTIONS.map((action) => (
+          <div className="px-3 pt-2.5 pb-1 flex flex-wrap gap-1 items-center">
+            {QUICK_ACTIONS.slice(0, 7).map((action) => (
               <button
                 key={action.label}
                 onClick={() => handleGenerate(action.prompt)}
                 disabled={isGenerating}
                 className="text-[11px] px-2 py-1 rounded-md bg-black/5 hover:bg-accent/10 hover:text-accent text-text-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {action.label}
+              </button>
+            ))}
+            {/* Divider */}
+            <div className="w-px h-4 bg-border mx-0.5" />
+            {/* Translation actions */}
+            {QUICK_ACTIONS.slice(7).map((action) => (
+              <button
+                key={action.label}
+                onClick={() => handleGenerate(action.prompt)}
+                disabled={isGenerating}
+                className="text-[11px] px-2 py-1 rounded-md bg-accent/8 hover:bg-accent/15 text-accent border border-accent/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {action.label}
               </button>
