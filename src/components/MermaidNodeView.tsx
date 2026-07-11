@@ -122,13 +122,30 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
           {error && <span className="text-[10px] text-red-500">— render error</span>}
         </div>
         {!editing && (
-          <button
-            onClick={(e) => { e.stopPropagation(); setShowSource((v) => !v); }}
-            className="text-[10px] px-1.5 py-0.5 rounded bg-black/5 hover:bg-black/10 text-text-muted transition-colors"
-            title="Toggle source code"
-          >
-            {showSource ? "Hide source" : "Show source"}
-          </button>
+          <div className="flex items-center bg-black/5 rounded-md p-0.5">
+            <button
+              onClick={(e) => { e.stopPropagation(); setShowSource(false); }}
+              className={`text-[10px] px-2 py-0.5 rounded transition-colors ${
+                !showSource
+                  ? "bg-surface text-text-primary shadow-sm font-medium"
+                  : "text-text-muted hover:text-text-primary"
+              }`}
+              title="Show rendered diagram"
+            >
+              Diagram
+            </button>
+            <button
+              onClick={(e) => { e.stopPropagation(); setShowSource(true); }}
+              className={`text-[10px] px-2 py-0.5 rounded transition-colors ${
+                showSource
+                  ? "bg-surface text-text-primary shadow-sm font-medium"
+                  : "text-text-muted hover:text-text-primary"
+              }`}
+              title="Show source code"
+            >
+              Source
+            </button>
+          </div>
         )}
       </div>
 
@@ -195,7 +212,7 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
         <div className="px-3 py-1 border-t border-border text-[10px] text-text-muted/60 flex items-center gap-2">
           <span>Double-click to edit</span>
           <span>·</span>
-          <span>Click to {showSource ? "hide" : "show"} source</span>
+          <span>Toggle between Diagram and Source view</span>
         </div>
       )}
     </NodeViewWrapper>
