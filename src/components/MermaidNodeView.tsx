@@ -103,7 +103,7 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
   };
 
   return (
-    <div
+    <NodeViewWrapper
       className={`mermaid-block my-4 rounded-lg border-2 transition-colors ${
         selected
           ? "border-accent bg-accent/5"
@@ -111,7 +111,6 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
       }`}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
-      contentEditable={false}
     >
       {/* Header bar */}
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-bg-sidebar rounded-t-lg">
@@ -199,6 +198,6 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
           <span>Click to {showSource ? "hide" : "show"} source</span>
         </div>
       )}
-    </div>
+    </NodeViewWrapper>
   );
 }
