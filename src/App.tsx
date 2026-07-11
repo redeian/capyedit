@@ -15,6 +15,7 @@ import { Sidebar } from "./components/Sidebar";
 import { FindReplaceBar } from "./components/FindReplaceBar";
 import { AISettingsPanel } from "./components/AISettingsPanel";
 import { AIEditToolbar } from "./components/AIEditToolbar";
+import { ShortcutsHelp } from "./components/ShortcutsHelp";
 import { exportToPdf } from "./lib/pdf";
 
 function App() {
@@ -32,6 +33,7 @@ function App() {
   const [aiToolbarVisible, setAiToolbarVisible] = useState(false);
   const [selectedText, setSelectedText] = useState("");
   const [aiExpanded, setAiExpanded] = useState(false);
+  const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
 
   const ollama = useOllama();
 
@@ -238,6 +240,10 @@ function App() {
         e.preventDefault();
         setAiExpanded(true);
       }
+      else if (mod && e.shiftKey && (e.key === "?" || e.key === "/")) {
+        e.preventDefault();
+        setShortcutsHelpOpen(true);
+      }
       // ── Formatting shortcuts (WYSIWYG mode only) ──
       else if (mod && !rawMode && editor) {
         if (!e.shiftKey) {
@@ -364,6 +370,12 @@ function App() {
         onUpdateUrl={ollama.updateUrl}
         onSelectModel={ollama.selectModel}
         onConnect={ollama.connect}
+      />
+
+      {/* Keyboard Shortcuts Help */}
+      <ShortcutsHelp
+        open={shortcutsHelpOpen}
+        onClose={() => setShortcutsHelpOpen(false)}
       />
 
       {ollama.isGenerating && (
