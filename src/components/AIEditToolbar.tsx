@@ -48,8 +48,7 @@ const QUICK_ACTIONS = [
   { label: "Simplify", prompt: "Simplify the following text to make it easier to understand for a general audience." },
   { label: "Professional", prompt: "Rewrite the following text in a more professional and formal tone." },
   { label: "Organize", prompt: "Organize and restructure the following ideas into a clear, logical, and concise format. Use headings, bullet points, and proper structure where appropriate. Keep all key ideas but remove redundancy and improve clarity. Respond with ONLY the reorganized text in markdown format." },
-  { label: "EN→TH", prompt: "Translate the following text from English to Thai. Keep the meaning and tone the same. If the text is already in Thai, keep it as is. Respond with ONLY the translated text." },
-  { label: "TH→EN", prompt: "Translate the following text from Thai to English. Keep the meaning and tone the same. If the text is already in English, keep it as is. Respond with ONLY the translated text." },
+  { label: "Translate", prompt: "Translate the following text. If it is in Thai, translate it to English. If it is in English (or any other language), translate it to Thai. Keep the meaning and tone the same. Respond with ONLY the translated text." },
 ];
 
 export function AIEditToolbar({
@@ -468,8 +467,8 @@ export function AIEditToolbar({
             ))}
             {/* Divider */}
             <div className="w-px h-4 bg-border mx-0.5" />
-            {/* Translation actions */}
-            {QUICK_ACTIONS.slice(7).map((action) => (
+            {/* Translate action */}
+            {QUICK_ACTIONS.slice(8).map((action) => (
               <button
                 key={action.label}
                 onClick={() => handleGenerate(action.prompt)}
