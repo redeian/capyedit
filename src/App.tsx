@@ -390,9 +390,11 @@ function App() {
         hermesConnectionStatus={hermes.connectionStatus}
         hermesConnectionError={hermes.connectionError}
         hermesCliCommand={hermes.settings.cliCommand}
+        hermesApiKey={hermes.settings.apiKey}
         onHermesUpdateUrl={hermes.updateUrl}
         onHermesSelectModel={hermes.selectModel}
         onHermesUpdateCliCommand={hermes.updateCliCommand}
+        onHermesUpdateApiKey={hermes.updateApiKey}
         onHermesConnect={hermes.connect}
       />
 

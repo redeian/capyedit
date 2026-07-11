@@ -7,6 +7,7 @@ interface HermesSettings {
   apiUrl: string;
   model: string;
   cliCommand: string;
+  apiKey: string;
 }
 
 interface HermesModel {
@@ -21,7 +22,7 @@ interface HermesModel {
 const SETTINGS_KEY = "capyedit-hermes-settings";
 
 function loadSettings(): HermesSettings {
-  const defaults = { apiUrl: "http://localhost:8642", model: "", cliCommand: "hermes" };
+  const defaults = { apiUrl: "http://localhost:9090", model: "", cliCommand: "hermes", apiKey: "" };
   if (typeof window === "undefined") return defaults;
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -31,6 +32,7 @@ function loadSettings(): HermesSettings {
         apiUrl: parsed.apiUrl || defaults.apiUrl,
         model: parsed.model || defaults.model,
         cliCommand: parsed.cliCommand || defaults.cliCommand,
+        apiKey: parsed.apiKey || defaults.apiKey,
       };
     }
   } catch {
@@ -81,6 +83,10 @@ export function useHermes() {
     setSettings((prev) => ({ ...prev, cliCommand: cmd }));
   }, []);
 
+  const updateApiKey = useCallback((key: string) => {
+    setSettings((prev) => ({ ...prev, apiKey: key }));
+  }, []);
+
   const selectModel = useCallback((model: string) => {
     setSettings((prev) => ({ ...prev, model }));
   }, []);
@@ -93,10 +99,19 @@ export function useHermes() {
     setConnectionError(null);
 
     try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (settings.apiKey) {
+        headers["Authorization"] = `Bearer ${settings.apiKey}`;
+      }
+
       const resp = await fetch(`${apiUrl}/v1/models`, {
         method: "GET",
-        headers: { "Content-Type": "application/json" },
+        headers,
       });
+
+      if (resp.status === 401 || resp.status === 403) {
+        throw new Error("Authentication failed. Check your Hermes API key.");
+      }
 
       if (!resp.ok) {
         throw new Error(`HTTP ${resp.status}`);
@@ -157,9 +172,14 @@ export function useHermes() {
       setIsGenerating(true);
 
       try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (settings.apiKey) {
+          headers["Authorization"] = `Bearer ${settings.apiKey}`;
+        }
+
         const resp = await fetch(`${apiUrl}/v1/chat/completions`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({
             model: settings.model,
             messages: [
@@ -278,6 +298,7 @@ export function useHermes() {
     isGenerating,
     updateUrl,
     updateCliCommand,
+    updateApiKey,
     selectModel,
     connect,
     generate,

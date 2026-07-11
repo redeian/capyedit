@@ -19,9 +19,11 @@ interface AISettingsPanelProps {
   hermesConnectionStatus: "idle" | "connecting" | "connected" | "error";
   hermesConnectionError: string | null;
   hermesCliCommand: string;
+  hermesApiKey: string;
   onHermesUpdateUrl: (url: string) => void;
   onHermesSelectModel: (model: string) => void;
   onHermesUpdateCliCommand: (cmd: string) => void;
+  onHermesUpdateApiKey: (key: string) => void;
   onHermesConnect: (url?: string) => void;
 }
 
@@ -42,14 +44,17 @@ export function AISettingsPanel({
   hermesConnectionStatus,
   hermesConnectionError,
   hermesCliCommand,
+  hermesApiKey,
   onHermesUpdateUrl,
   onHermesSelectModel,
   onHermesUpdateCliCommand,
+  onHermesUpdateApiKey,
   onHermesConnect,
 }: AISettingsPanelProps) {
   const [localUrl, setLocalUrl] = useState(url);
   const [localHermesUrl, setLocalHermesUrl] = useState(hermesUrl);
   const [localHermesCli, setLocalHermesCli] = useState(hermesCliCommand);
+  const [localHermesApiKey, setLocalHermesApiKey] = useState(hermesApiKey);
   const urlInputRef = useRef<HTMLInputElement>(null);
   const hermesUrlInputRef = useRef<HTMLInputElement>(null);
 
@@ -59,6 +64,7 @@ export function AISettingsPanel({
       setLocalUrl(url);
       setLocalHermesUrl(hermesUrl);
       setLocalHermesCli(hermesCliCommand);
+      setLocalHermesApiKey(hermesApiKey);
       // Auto-connect if not yet connected
       if (connectionStatus === "idle") {
         onConnect(url);
@@ -260,6 +266,21 @@ export function AISettingsPanel({
                 onChange={(e) => setLocalHermesCli(e.target.value)}
                 onBlur={() => onHermesUpdateCliCommand(localHermesCli.trim())}
                 placeholder="hermes"
+                className="w-full px-3 py-2 rounded-lg border border-border bg-bg-primary text-text-primary text-sm outline-none focus:border-hermes"
+              />
+            </div>
+
+            {/* Hermes API Key */}
+            <div className="mb-3">
+              <label className="block text-xs font-medium text-text-muted mb-1.5">
+                Hermes API Key
+              </label>
+              <input
+                type="password"
+                value={localHermesApiKey}
+                onChange={(e) => setLocalHermesApiKey(e.target.value)}
+                onBlur={() => onHermesUpdateApiKey(localHermesApiKey.trim())}
+                placeholder="API_SERVER_KEY from your Hermes .env"
                 className="w-full px-3 py-2 rounded-lg border border-border bg-bg-primary text-text-primary text-sm outline-none focus:border-hermes"
               />
             </div>
