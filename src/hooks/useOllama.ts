@@ -58,6 +58,13 @@ export function useOllama() {
     saveSettings(settings);
   }, [settings]);
 
+  // Auto-connect on startup if a URL is configured
+  useEffect(() => {
+    if (settings.url && connectionStatus === "idle") {
+      connect();
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const updateUrl = useCallback((url: string) => {
     setSettings((prev) => ({ ...prev, url }));
     setConnectionStatus("idle");
