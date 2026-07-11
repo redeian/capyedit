@@ -238,10 +238,18 @@ function App() {
         e.preventDefault();
         setAiExpanded(true);
       }
+      // ── Formatting shortcuts (WYSIWYG mode only) ──
+      else if (mod && !rawMode && editor && !e.shiftKey) {
+        if (e.key === "1") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 1 }).run(); }
+        else if (e.key === "2") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 2 }).run(); }
+        else if (e.key === "3") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 3 }).run(); }
+        else if (e.key === "4") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 4 }).run(); }
+        else if (e.key === ".") { e.preventDefault(); editor.chain().focus().toggleBulletList().run(); }
+      }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [newFile, openFile, saveFile, saveFileAs]);
+  }, [newFile, openFile, saveFile, saveFileAs, editor, rawMode]);
 
   return (
     <div className="h-screen flex flex-col">
