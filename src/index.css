@@ -176,3 +176,33 @@ body {
   background-color: rgba(255, 145, 0, 0.55);
   border-radius: 2px;
 }
+
+/* ── Mermaid diagram styles ── */
+
+.mermaid-block {
+  user-select: none;
+}
+
+.mermaid-block .mermaid-svg-container svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.mermaid-block .mermaid-svg-container svg * {
+  max-width: 100%;
+}
+
+.mermaid-block .mermaid-source {
+  background: rgba(0, 0, 0, 0.03);
+  border-radius: 0 0 8px 8px;
+}
+
+.theme-green .mermaid-block .mermaid-source {
+  background: rgba(0, 0, 0, 0.02);
+}
+
+/* Mermaid error state */
+.mermaid-block .mermaid-error {
+  font-family: "SF Mono", "Fira Code", monospace;
+  font-size: 0.75rem;
+}
