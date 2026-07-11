@@ -1,5 +1,4 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { Command } from "@tauri-apps/plugin-shell";
 
 // ── Types ──
 
@@ -248,46 +247,69 @@ export function useHermes() {
     [settings.apiUrl, settings.model],
   );
 
-  // ── Execute task via Hermes CLI (for autonomous tasks with tool access) ──
+  // ── Execute task via Hermes API server (for autonomous tasks with tool access) ──
 
   const executeTask = useCallback(
     async (task: string): Promise<string> => {
-      const cliCmd = settings.cliCommand || "hermes";
+      const apiUrl = settings.apiUrl.trim().replace(/\/+$/, "");
+
+      if (!settings.model) {
+        throw new Error("No Hermes model selected. Configure in AI settings.");
+      }
+
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
 
       setIsGenerating(true);
 
       try {
-        const command = Command.create("bash", [
-          "-c",
-          `${cliCmd} chat -q ${JSON.stringify(task)}`,
-        ]);
-
-        let output = "";
-        command.stdout.on("data", (line: string) => {
-          output += line;
-        });
-
-        command.stderr.on("data", (line: string) => {
-          output += line;
-        });
-
-        const result = await command.execute();
-
-        if (result.code !== 0) {
-          throw new Error(`Hermes CLI exited with code ${result.code}: ${result.stderr}`);
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (settings.apiKey) {
+          headers["Authorization"] = `Bearer ${settings.apiKey}`;
         }
 
-        return output.trim();
+        const resp = await fetch(`${apiUrl}/v1/chat/completions`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            model: settings.model,
+            messages: [
+              {
+                role: "system",
+                content: `You are Hermes, an autonomous AI agent with full tool access. Complete the following task using your available tools (web search, file system, terminal, etc.). Return the complete result.`,
+              },
+              { role: "user", content: task },
+            ],
+            stream: false,
+          }),
+          signal: controller.signal,
+        });
+
+        if (!resp.ok) {
+          const errText = await resp.text().catch(() => "");
+          throw new Error(`Hermes API error: ${resp.status} ${errText}`);
+        }
+
+        const data = await resp.json();
+        const content = data.choices?.[0]?.message?.content || "";
+        return content.trim();
       } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return "";
+        }
         if (err instanceof Error) {
           throw new Error(`Hermes task failed: ${err.message}`);
         }
         throw err;
       } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
         setIsGenerating(false);
       }
     },
-    [settings.cliCommand],
+    [settings.apiUrl, settings.model, settings.apiKey],
   );
 
   return {
