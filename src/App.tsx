@@ -245,6 +245,9 @@ function App() {
         setShortcutsHelpOpen(true);
       }
       // ── Formatting shortcuts (WYSIWYG mode only) ──
+      // Note: Bold (Ctrl+B), Italic (Ctrl+I), Inline code (Ctrl+E), and
+      // Numbered list (Ctrl+Shift+7) are handled natively by TipTap's
+      // StarterKit — don't duplicate them here or they'll double-toggle.
       else if (mod && !rawMode && editor) {
         if (!e.shiftKey) {
           if (e.key === "1") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 1 }).run(); }
@@ -252,13 +255,9 @@ function App() {
           else if (e.key === "3") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 3 }).run(); }
           else if (e.key === "4") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 4 }).run(); }
           else if (e.key === ".") { e.preventDefault(); editor.chain().focus().toggleBulletList().run(); }
-          else if (e.key === "b") { e.preventDefault(); editor.chain().focus().toggleBold().run(); }
-          else if (e.key === "i") { e.preventDefault(); editor.chain().focus().toggleItalic().run(); }
-          else if (e.key === "e") { e.preventDefault(); editor.chain().focus().toggleCode().run(); }
         } else {
           // Shift combos
           if (e.key === "X" || e.key === "x") { e.preventDefault(); editor.chain().focus().toggleStrike().run(); }
-          else if (e.key === "7") { e.preventDefault(); editor.chain().focus().toggleOrderedList().run(); }
           else if (e.key === "Q" || e.key === "q") { e.preventDefault(); editor.chain().focus().toggleBlockquote().run(); }
           else if (e.key === "K" || e.key === "k") { e.preventDefault(); editor.chain().focus().toggleCodeBlock().run(); }
         }
