@@ -19,6 +19,8 @@
     "shell:default",
     "shell:allow-execute",
     "shell:allow-spawn",
-    "shell:allow-stdin-write"
+    "shell:allow-stdin-write",
+    "http:default",
+    "http:allow-fetch"
   ]
 }

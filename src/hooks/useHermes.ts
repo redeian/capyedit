@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
+import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 
 // ── Types ──
 
@@ -176,7 +177,7 @@ export function useHermes() {
           headers["Authorization"] = `Bearer ${settings.apiKey}`;
         }
 
-        const resp = await fetch(`${apiUrl}/v1/chat/completions`, {
+        const resp = await tauriFetch(`${apiUrl}/v1/chat/completions`, {
           method: "POST",
           headers,
           body: JSON.stringify({
@@ -269,7 +270,7 @@ export function useHermes() {
           headers["Authorization"] = `Bearer ${settings.apiKey}`;
         }
 
-        const resp = await fetch(`${apiUrl}/v1/chat/completions`, {
+        const resp = await tauriFetch(`${apiUrl}/v1/chat/completions`, {
           method: "POST",
           headers,
           body: JSON.stringify({
