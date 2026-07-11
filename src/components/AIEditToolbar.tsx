@@ -19,6 +19,7 @@ import {
   Heading3,
   ChevronDown,
   RefreshCw,
+  Bot,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 
@@ -40,6 +41,7 @@ interface AIEditToolbarProps {
   onInsertAtCursor: (newText: string) => void;
   onCancel: () => void;
   onClose: () => void;
+  onHermesOpen?: () => void;
 }
 
 const QUICK_ACTIONS = [
@@ -812,6 +814,16 @@ export function AIEditToolbar({
             className="flex items-center justify-center w-7 h-7 rounded-md text-accent hover:bg-accent hover:text-white transition-all"
           >
             <Sparkles size={14} />
+          </button>
+
+          {/* Hermes button */}
+          <button
+            onClick={() => onHermesOpen?.()}
+            onMouseDown={(e) => e.preventDefault()}
+            title="Send task to Hermes Agent"
+            className="flex items-center justify-center w-7 h-7 rounded-md text-hermes hover:bg-hermes hover:text-white transition-all"
+          >
+            <Bot size={14} />
           </button>
         </div>
       </div>
