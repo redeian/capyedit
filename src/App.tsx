@@ -347,6 +347,8 @@ function App() {
           onSetExpanded={setAiExpanded}
           selectedText={selectedText}
           model={ollama.settings.model}
+          models={ollama.models}
+          onSelectModel={ollama.selectModel}
           isGenerating={ollama.isGenerating}
           webSearchEnabled={ollama.settings.webSearchEnabled}
           onToggleWebSearch={ollama.toggleWebSearch}

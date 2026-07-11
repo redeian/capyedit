@@ -29,6 +29,8 @@ interface AIEditToolbarProps {
   onSetExpanded: (expanded: boolean) => void;
   selectedText: string;
   model: string;
+  models: string[];
+  onSelectModel: (model: string) => void;
   isGenerating: boolean;
   webSearchEnabled: boolean;
   onToggleWebSearch: () => void;
@@ -58,6 +60,8 @@ export function AIEditToolbar({
   onSetExpanded,
   selectedText,
   model,
+  models,
+  onSelectModel,
   isGenerating,
   webSearchEnabled,
   onToggleWebSearch,
@@ -428,11 +432,25 @@ export function AIEditToolbar({
             <span className="text-xs font-semibold text-text-primary">
               {hasSelection ? "AI Edit" : "AI Generate"}
             </span>
-            {model && (
+            {models.length > 0 ? (
+              <div className="relative" onMouseDown={(e) => e.preventDefault()}>
+                <select
+                  value={model}
+                  onChange={(e) => onSelectModel(e.target.value)}
+                  className="text-[10px] text-text-muted bg-black/5 px-1.5 py-0.5 rounded border-none outline-none cursor-pointer hover:bg-black/10 transition-colors appearance-none pr-5"
+                  title="Change model"
+                >
+                  {models.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+                <ChevronDown size={9} className="absolute right-1 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+              </div>
+            ) : model ? (
               <span className="text-[10px] text-text-muted bg-black/5 px-1.5 py-0.5 rounded">
                 {model}
               </span>
-            )}
+            ) : null}
             <button
               onClick={onToggleWebSearch}
               className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors ${webSearchEnabled ? "bg-accent/15 text-accent" : "bg-black/5 text-text-muted hover:bg-black/10"}`}
