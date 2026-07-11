@@ -384,6 +384,16 @@ function App() {
         onUpdateUrl={ollama.updateUrl}
         onSelectModel={ollama.selectModel}
         onConnect={ollama.connect}
+        hermesUrl={hermes.settings.apiUrl}
+        hermesModels={hermes.models}
+        hermesSelectedModel={hermes.settings.model}
+        hermesConnectionStatus={hermes.connectionStatus}
+        hermesConnectionError={hermes.connectionError}
+        hermesCliCommand={hermes.settings.cliCommand}
+        onHermesUpdateUrl={hermes.updateUrl}
+        onHermesSelectModel={hermes.selectModel}
+        onHermesUpdateCliCommand={hermes.updateCliCommand}
+        onHermesConnect={hermes.connect}
       />
 
       {/* Keyboard Shortcuts Help */}

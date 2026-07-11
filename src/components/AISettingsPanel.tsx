@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { X, RefreshCw, Check, AlertCircle, Loader2, Sparkles } from "lucide-react";
+import { X, RefreshCw, Check, AlertCircle, Loader2, Sparkles, Bot } from "lucide-react";
 
 interface AISettingsPanelProps {
   open: boolean;
@@ -12,6 +12,17 @@ interface AISettingsPanelProps {
   onUpdateUrl: (url: string) => void;
   onSelectModel: (model: string) => void;
   onConnect: (url?: string) => void;
+  // Hermes-specific props
+  hermesUrl: string;
+  hermesModels: string[];
+  hermesSelectedModel: string;
+  hermesConnectionStatus: "idle" | "connecting" | "connected" | "error";
+  hermesConnectionError: string | null;
+  hermesCliCommand: string;
+  onHermesUpdateUrl: (url: string) => void;
+  onHermesSelectModel: (model: string) => void;
+  onHermesUpdateCliCommand: (cmd: string) => void;
+  onHermesConnect: (url?: string) => void;
 }
 
 export function AISettingsPanel({
@@ -25,14 +36,29 @@ export function AISettingsPanel({
   onUpdateUrl,
   onSelectModel,
   onConnect,
+  hermesUrl,
+  hermesModels,
+  hermesSelectedModel,
+  hermesConnectionStatus,
+  hermesConnectionError,
+  hermesCliCommand,
+  onHermesUpdateUrl,
+  onHermesSelectModel,
+  onHermesUpdateCliCommand,
+  onHermesConnect,
 }: AISettingsPanelProps) {
   const [localUrl, setLocalUrl] = useState(url);
+  const [localHermesUrl, setLocalHermesUrl] = useState(hermesUrl);
+  const [localHermesCli, setLocalHermesCli] = useState(hermesCliCommand);
   const urlInputRef = useRef<HTMLInputElement>(null);
+  const hermesUrlInputRef = useRef<HTMLInputElement>(null);
 
   // Sync local URL when panel opens
   useEffect(() => {
     if (open) {
       setLocalUrl(url);
+      setLocalHermesUrl(hermesUrl);
+      setLocalHermesCli(hermesCliCommand);
       // Auto-connect if not yet connected
       if (connectionStatus === "idle") {
         onConnect(url);
@@ -176,6 +202,122 @@ export function AISettingsPanel({
               <li>Click Connect above</li>
               <li>Select text in the editor → AI edit toolbar appears</li>
             </ol>
+          </div>
+
+          {/* ── Divider ── */}
+          <div className="border-t border-border pt-4 mt-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Bot size={16} className="text-hermes" />
+              <h3 className="text-sm font-semibold text-text-primary">Hermes Agent</h3>
+            </div>
+
+            {/* Hermes API URL */}
+            <div className="mb-3">
+              <label className="block text-xs font-medium text-text-muted mb-1.5">
+                Hermes API URL
+              </label>
+              <div className="flex gap-2">
+                <input
+                  ref={hermesUrlInputRef}
+                  type="text"
+                  value={localHermesUrl}
+                  onChange={(e) => setLocalHermesUrl(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      onHermesUpdateUrl(localHermesUrl.trim());
+                      onHermesConnect(localHermesUrl.trim());
+                    }
+                  }}
+                  placeholder="http://localhost:8642"
+                  className="flex-1 px-3 py-2 rounded-lg border border-border bg-bg-primary text-text-primary text-sm outline-none focus:border-hermes"
+                />
+                <button
+                  onClick={() => {
+                    onHermesUpdateUrl(localHermesUrl.trim());
+                    onHermesConnect(localHermesUrl.trim());
+                  }}
+                  disabled={hermesConnectionStatus === "connecting"}
+                  className="px-3 py-2 rounded-lg bg-hermes text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                >
+                  {hermesConnectionStatus === "connecting" ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <RefreshCw size={14} />
+                  )}
+                  {hermesConnectionStatus === "connecting" ? "Connecting…" : "Connect"}
+                </button>
+              </div>
+            </div>
+
+            {/* Hermes CLI command */}
+            <div className="mb-3">
+              <label className="block text-xs font-medium text-text-muted mb-1.5">
+                Hermes CLI Command
+              </label>
+              <input
+                type="text"
+                value={localHermesCli}
+                onChange={(e) => setLocalHermesCli(e.target.value)}
+                onBlur={() => onHermesUpdateCliCommand(localHermesCli.trim())}
+                placeholder="hermes"
+                className="w-full px-3 py-2 rounded-lg border border-border bg-bg-primary text-text-primary text-sm outline-none focus:border-hermes"
+              />
+            </div>
+
+            {/* Connection Status */}
+            {hermesConnectionStatus === "connected" && (
+              <div className="flex items-center gap-2 text-sm text-green-600">
+                <Check size={16} />
+                <span>Hermes connected — {hermesModels.length} model{hermesModels.length !== 1 ? "s" : ""} available</span>
+              </div>
+            )}
+            {hermesConnectionStatus === "error" && (
+              <div className="flex items-start gap-2 text-sm text-red-500">
+                <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                <span>{hermesConnectionError || "Connection failed"}</span>
+              </div>
+            )}
+            {hermesConnectionStatus === "connecting" && (
+              <div className="flex items-center gap-2 text-sm text-text-muted">
+                <Loader2 size={16} className="animate-spin" />
+                <span>Connecting to Hermes…</span>
+              </div>
+            )}
+
+            {/* Model Selection */}
+            <div className="mb-3">
+              <label className="block text-xs font-medium text-text-muted mb-1.5">
+                Hermes Model
+              </label>
+              {hermesConnectionStatus === "connected" && hermesModels.length > 0 ? (
+                <select
+                  value={hermesSelectedModel}
+                  onChange={(e) => onHermesSelectModel(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-bg-primary text-text-primary text-sm outline-none focus:border-hermes cursor-pointer"
+                >
+                  {hermesModels.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              ) : (
+                <div className="w-full px-3 py-2 rounded-lg border border-border bg-bg-primary/50 text-text-muted text-sm">
+                  {hermesConnectionStatus === "connected"
+                    ? "No models found. Make sure Hermes API server is running."
+                    : "Connect to see available models"}
+                </div>
+              )}
+            </div>
+
+            {/* Help text */}
+            <div className="text-xs text-text-muted leading-relaxed pt-1">
+              <p className="font-medium mb-1">How to use Hermes:</p>
+              <ol className="list-decimal list-inside space-y-0.5">
+                <li>Install <a href="https://hermes-agent.nousresearch.com" target="_blank" rel="noopener" className="text-hermes underline">Hermes Agent</a></li>
+                <li>Run: <code className="text-text-primary bg-black/5 px-1 rounded">hermes gateway run</code></li>
+                <li>Click Connect above</li>
+                <li>Click the <Bot size={12} className="inline" /> button in the toolbar to send tasks</li>
+              </ol>
+            </div>
           </div>
         </div>
       </div>
