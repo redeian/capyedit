@@ -231,6 +231,7 @@ export function AISettingsPanel({
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       onHermesUpdateUrl(localHermesUrl.trim());
+                      onHermesUpdateApiKey(localHermesApiKey.trim());
                       onHermesConnect(localHermesUrl.trim());
                     }
                   }}
@@ -240,6 +241,7 @@ export function AISettingsPanel({
                 <button
                   onClick={() => {
                     onHermesUpdateUrl(localHermesUrl.trim());
+                    onHermesUpdateApiKey(localHermesApiKey.trim());
                     onHermesConnect(localHermesUrl.trim());
                   }}
                   disabled={hermesConnectionStatus === "connecting"}
