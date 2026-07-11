@@ -468,7 +468,7 @@ export function AIEditToolbar({
             {/* Divider */}
             <div className="w-px h-4 bg-border mx-0.5" />
             {/* Translate action */}
-            {QUICK_ACTIONS.slice(8).map((action) => (
+            {QUICK_ACTIONS.slice(7).map((action) => (
               <button
                 key={action.label}
                 onClick={() => handleGenerate(action.prompt)}
