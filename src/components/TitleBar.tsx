@@ -1,4 +1,4 @@
-import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Code2, Sparkles, HelpCircle } from "lucide-react";
+import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Code2, Sparkles, HelpCircle, Bot } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface TitleBarProps {
@@ -18,6 +18,8 @@ interface TitleBarProps {
   onOpenAISettings: () => void;
   onOpenShortcutsHelp: () => void;
   aiModel: string;
+  hermesConnected: boolean;
+  onOpenHermes: () => void;
 }
 
 export function TitleBar({
@@ -37,6 +39,8 @@ export function TitleBar({
   onOpenAISettings,
   onOpenShortcutsHelp,
   aiModel,
+  hermesConnected,
+  onOpenHermes,
 }: TitleBarProps) {
   return (
     <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-bg-primary select-none">
@@ -91,6 +95,13 @@ export function TitleBar({
           title={aiModel ? `AI: ${aiModel}` : "AI Settings (Ollama)"}
         >
           <Sparkles size={16} />
+        </button>
+        <button
+          onClick={onOpenHermes}
+          className={`p-1.5 rounded hover:bg-black/5 transition-colors ${hermesConnected ? "text-hermes" : "text-text-muted"}`}
+          title={hermesConnected ? "Hermes connected — click to open" : "Hermes disconnected — click to open"}
+        >
+          <Bot size={16} />
         </button>
         <button
           onClick={onOpenShortcutsHelp}
