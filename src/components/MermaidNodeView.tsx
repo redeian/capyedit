@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import type { NodeViewProps } from "@tiptap/react";
+import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { renderMermaid } from "../lib/mermaid";
 
 export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProps) {
