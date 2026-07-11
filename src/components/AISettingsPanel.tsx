@@ -98,11 +98,11 @@ export function AISettingsPanel({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-20 bg-black/20"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-12 bg-black/20"
       onClick={onClose}
     >
       <div
-        className="bg-surface border border-border rounded-xl shadow-2xl w-[440px] max-w-[90vw] overflow-hidden"
+        className="bg-surface border border-border rounded-xl shadow-2xl w-[440px] max-w-[90vw] max-h-[calc(100vh-5rem)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -120,7 +120,7 @@ export function AISettingsPanel({
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 overflow-y-auto">
           {/* Ollama URL */}
           <div>
             <label className="block text-xs font-medium text-text-muted mb-1.5">
