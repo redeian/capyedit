@@ -18,6 +18,7 @@ import {
   Heading2,
   Heading3,
   ChevronDown,
+  RefreshCw,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 
@@ -46,6 +47,7 @@ const QUICK_ACTIONS = [
   { label: "Expand", prompt: "Expand and elaborate on the following text, adding more detail and depth while keeping the same meaning." },
   { label: "Simplify", prompt: "Simplify the following text to make it easier to understand for a general audience." },
   { label: "Professional", prompt: "Rewrite the following text in a more professional and formal tone." },
+  { label: "Organize", prompt: "Organize and restructure the following ideas into a clear, logical, and concise format. Use headings, bullet points, and proper structure where appropriate. Keep all key ideas but remove redundancy and improve clarity. Respond with ONLY the reorganized text in markdown format." },
 ];
 
 export function AIEditToolbar({
@@ -73,6 +75,8 @@ export function AIEditToolbar({
   const [dialogHeight, setDialogHeight] = useState(300);
   const [searchingWeb, setSearchingWeb] = useState(false);
   const [headingMenuOpen, setHeadingMenuOpen] = useState(false);
+  const [aiResult, setAiResult] = useState<string | null>(null);
+  const [lastPrompt, setLastPrompt] = useState<{ prompt: string; system?: string } | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const headingMenuRef = useRef<HTMLDivElement>(null);
@@ -198,6 +202,8 @@ export function AIEditToolbar({
       setInstruction("");
       setError(null);
       setStreamingText("");
+      setAiResult(null);
+      setLastPrompt(null);
     }
   }, [expanded]);
 
@@ -242,6 +248,7 @@ export function AIEditToolbar({
 
       setError(null);
       setStreamingText("");
+      setAiResult(null);
 
       const userInstruction = (customPrompt || instruction.trim()).trim();
 
@@ -295,9 +302,8 @@ export function AIEditToolbar({
             onToken: (token) => setStreamingText((prev) => prev + token),
           });
           const cleaned = result.trim().replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/i, "").trim();
-          onReplaceSelection(cleaned);
-          onSetExpanded(false);
-          onClose();
+          setLastPrompt({ prompt: selectedText, system: systemPrompt });
+          setAiResult(cleaned);
         } catch (err) {
           setError(err instanceof Error ? err.message : "Failed to generate. Is Ollama running?");
         }
@@ -320,16 +326,51 @@ export function AIEditToolbar({
             onToken: (token) => setStreamingText((prev) => prev + token),
           });
           const cleaned = result.trim().replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/i, "").trim();
-          onInsertAtCursor(cleaned);
-          onSetExpanded(false);
-          onClose();
+          setLastPrompt({ prompt: userInstruction, system: systemPrompt });
+          setAiResult(cleaned);
         } catch (err) {
           setError(err instanceof Error ? err.message : "Failed to generate. Is Ollama running?");
         }
       }
     },
-    [hasSelection, selectedText, model, instruction, webSearchEnabled, onWebSearch, onGenerate, onReplaceSelection, onInsertAtCursor, onSetExpanded, onClose],
+    [hasSelection, selectedText, model, instruction, webSearchEnabled, onWebSearch, onGenerate, onSetExpanded, onClose],
   );
+
+  // ── Result action handlers ──
+  const handleReplace = useCallback(() => {
+    if (aiResult) {
+      onReplaceSelection(aiResult);
+      onSetExpanded(false);
+      onClose();
+    }
+  }, [aiResult, onReplaceSelection, onSetExpanded, onClose]);
+
+  const handleInsert = useCallback(() => {
+    if (aiResult) {
+      onInsertAtCursor(aiResult);
+      onSetExpanded(false);
+      onClose();
+    }
+  }, [aiResult, onInsertAtCursor, onSetExpanded, onClose]);
+
+  const handleRegenerate = useCallback(() => {
+    if (!lastPrompt) return;
+    setAiResult(null);
+    setStreamingText("");
+    setError(null);
+    onGenerate({
+      prompt: lastPrompt.prompt,
+      system: lastPrompt.system,
+      onToken: (token) => setStreamingText((prev) => prev + token),
+    })
+      .then((result) => {
+        const cleaned = result.trim().replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/i, "").trim();
+        setAiResult(cleaned);
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Failed to generate. Is Ollama running?");
+      });
+  }, [lastPrompt, onGenerate]);
 
   // ── Formatting command helpers ──
   const runCommand = useCallback(
@@ -461,12 +502,12 @@ export function AIEditToolbar({
           </div>
         </div>
 
-        {/* Streaming preview */}
+        {/* Streaming / Result preview */}
         {streamingText && (
           <div className="px-3 pb-2">
             <div className="flex items-center justify-between mb-1">
               <div className="text-[10px] font-medium text-text-muted uppercase tracking-wider">
-                Preview
+                {aiResult ? "Result" : "Preview"}
               </div>
               {isGenerating && (
                 <button
@@ -477,9 +518,39 @@ export function AIEditToolbar({
                 </button>
               )}
             </div>
-            <div className="text-xs text-text-primary bg-black/5 rounded-lg p-2 max-h-24 overflow-y-auto whitespace-pre-wrap leading-relaxed">
-              {streamingText}
+            <div className="text-xs text-text-primary bg-black/5 rounded-lg p-2 max-h-32 overflow-y-auto whitespace-pre-wrap leading-relaxed">
+              {aiResult || streamingText}
             </div>
+          </div>
+        )}
+
+        {/* Action buttons — shown when AI result is ready */}
+        {aiResult && !isGenerating && (
+          <div className="px-3 pb-2.5 flex gap-1.5">
+            {hasSelection && (
+              <button
+                onClick={handleReplace}
+                onMouseDown={(e) => e.preventDefault()}
+                className="flex-1 px-2 py-1.5 rounded-lg bg-accent text-white text-[11px] font-medium hover:opacity-90 transition-opacity flex items-center justify-center gap-1"
+              >
+                <span>Replace</span>
+              </button>
+            )}
+            <button
+              onClick={handleInsert}
+              onMouseDown={(e) => e.preventDefault()}
+              className={`px-2 py-1.5 rounded-lg text-[11px] font-medium transition-opacity flex items-center justify-center gap-1 ${hasSelection ? "bg-black/5 text-text-primary hover:bg-black/10" : "flex-1 bg-accent text-white hover:opacity-90"}`}
+            >
+              <span>Insert</span>
+            </button>
+            <button
+              onClick={handleRegenerate}
+              onMouseDown={(e) => e.preventDefault()}
+              className="px-2 py-1.5 rounded-lg bg-black/5 text-text-muted hover:bg-black/10 hover:text-text-primary text-[11px] font-medium transition-colors flex items-center justify-center gap-1"
+            >
+              <RefreshCw size={11} />
+              <span>Redo</span>
+            </button>
           </div>
         )}
 
