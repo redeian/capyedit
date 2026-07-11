@@ -368,7 +368,6 @@ function App() {
           onInsertAtCursor={handleInsertAtCursor}
           onCancel={ollama.cancel}
           onClose={() => setAiExpanded(false)}
-          onHermesOpen={() => setHermesDialogOpen(true)}
         />
       )}
 
