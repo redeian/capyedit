@@ -14,14 +14,6 @@ interface OllamaSettings {
   webSearchEnabled: boolean;
 }
 
-interface ChatParams {
-  url: string;
-  model: string;
-  prompt: string;
-  system?: string;
-  signal?: AbortSignal;
-}
-
 // ── Persistence ──
 
 const SETTINGS_KEY = "capyedit-ollama-settings";
