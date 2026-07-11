@@ -1,4 +1,4 @@
-use tauri::{Emitter, RunEvent};
+use tauri::{Emitter, RunEvent, menu::{MenuBuilder, SubmenuBuilder, MenuItemBuilder}};
 
 /// Emit a file path to the frontend so it can load the file.
 /// The event is emitted with a small delay to ensure the webview is ready.
@@ -18,6 +18,71 @@ pub fn run() {
     .plugin(tauri_plugin_shell::init())
     .plugin(tauri_plugin_http::init())
     .setup(|app| {
+      // Build macOS menu bar
+      let new_item = MenuItemBuilder::with_id("new", "New").accelerator("CmdOrCtrl+N").build(app)?;
+      let open_item = MenuItemBuilder::with_id("open", "Open...").accelerator("CmdOrCtrl+O").build(app)?;
+      let save_item = MenuItemBuilder::with_id("save", "Save").accelerator("CmdOrCtrl+S").build(app)?;
+      let save_as_item = MenuItemBuilder::with_id("save_as", "Save As...").accelerator("CmdOrCtrl+Shift+S").build(app)?;
+      let export_pdf_item = MenuItemBuilder::with_id("export_pdf", "Export PDF...").build(app)?;
+
+      let file_menu = SubmenuBuilder::new(app, "File")
+        .item(&new_item)
+        .item(&open_item)
+        .separator()
+        .item(&save_item)
+        .item(&save_as_item)
+        .separator()
+        .item(&export_pdf_item)
+        .build()?;
+
+      let toggle_sidebar_item = MenuItemBuilder::with_id("toggle_sidebar", "Toggle Sidebar").accelerator("CmdOrCtrl+\\").build(app)?;
+      let toggle_source_item = MenuItemBuilder::with_id("toggle_source", "Toggle Source Mode").accelerator("CmdOrCtrl+Shift+M").build(app)?;
+
+      let view_menu = SubmenuBuilder::new(app, "View")
+        .item(&toggle_sidebar_item)
+        .item(&toggle_source_item)
+        .build()?;
+
+      let ai_settings_item = MenuItemBuilder::with_id("ai_settings", "AI Settings").accelerator("CmdOrCtrl+J").build(app)?;
+      let hermes_item = MenuItemBuilder::with_id("hermes", "Hermes Agent").accelerator("CmdOrCtrl+Shift+H").build(app)?;
+
+      let tools_menu = SubmenuBuilder::new(app, "Tools")
+        .item(&ai_settings_item)
+        .item(&hermes_item)
+        .build()?;
+
+      let shortcuts_item = MenuItemBuilder::with_id("shortcuts", "Keyboard Shortcuts").accelerator("CmdOrCtrl+?").build(app)?;
+
+      let help_menu = SubmenuBuilder::new(app, "Help")
+        .item(&shortcuts_item)
+        .build()?;
+
+      let menu = MenuBuilder::new(app)
+        .item(&file_menu)
+        .item(&view_menu)
+        .item(&tools_menu)
+        .item(&help_menu)
+        .build()?;
+
+      app.set_menu(menu)?;
+
+      // Handle menu events
+      let handle = app.handle().clone();
+      app.on_menu_event(move |_app, event| {
+        match event.id().as_ref() {
+          "new" => { let _ = handle.emit("menu-new", ()); },
+          "open" => { let _ = handle.emit("menu-open", ()); },
+          "save" => { let _ = handle.emit("menu-save", ()); },
+          "save_as" => { let _ = handle.emit("menu-save-as", ()); },
+          "export_pdf" => { let _ = handle.emit("menu-export-pdf", ()); },
+          "toggle_sidebar" => { let _ = handle.emit("menu-toggle-sidebar", ()); },
+          "toggle_source" => { let _ = handle.emit("menu-toggle-source", ()); },
+          "ai_settings" => { let _ = handle.emit("menu-ai-settings", ()); },
+          "hermes" => { let _ = handle.emit("menu-hermes", ()); },
+          "shortcuts" => { let _ = handle.emit("menu-shortcuts", ()); },
+          _ => {}
+        }
+      });
       if cfg!(debug_assertions) {
         app.handle().plugin(
           tauri_plugin_log::Builder::default()

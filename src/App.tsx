@@ -287,6 +287,48 @@ function App() {
     return () => window.removeEventListener("keydown", handler);
   }, [handleNewFile, openFile, saveFile, saveFileAs, editor, rawMode]);
 
+  // Handle macOS menu bar events
+  useEffect(() => {
+    let unlistenNew: UnlistenFn | undefined;
+    let unlistenOpen: UnlistenFn | undefined;
+    let unlistenSave: UnlistenFn | undefined;
+    let unlistenSaveAs: UnlistenFn | undefined;
+    let unlistenExportPdf: UnlistenFn | undefined;
+    let unlistenSidebar: UnlistenFn | undefined;
+    let unlistenSource: UnlistenFn | undefined;
+    let unlistenHermes: UnlistenFn | undefined;
+    let unlistenAISettings: UnlistenFn | undefined;
+    let unlistenShortcuts: UnlistenFn | undefined;
+
+    const setup = async () => {
+      const { listen } = await import("@tauri-apps/api/event");
+      unlistenNew = await listen("menu-new", () => handleNewFile());
+      unlistenOpen = await listen("menu-open", () => openFile());
+      unlistenSave = await listen("menu-save", () => saveFile());
+      unlistenSaveAs = await listen("menu-save-as", () => saveFileAs());
+      unlistenExportPdf = await listen("menu-export-pdf", () => handleExportPdf());
+      unlistenSidebar = await listen("menu-toggle-sidebar", () => setSidebarVisible((v) => !v));
+      unlistenSource = await listen("menu-toggle-source", () => setRawMode((v) => !v));
+      unlistenHermes = await listen("menu-hermes", () => setHermesDialogOpen(true));
+      unlistenAISettings = await listen("menu-ai-settings", () => setAiSettingsOpen(true));
+      unlistenShortcuts = await listen("menu-shortcuts", () => setShortcutsHelpOpen(true));
+    };
+
+    setup();
+    return () => {
+      unlistenNew?.();
+      unlistenOpen?.();
+      unlistenSave?.();
+      unlistenSaveAs?.();
+      unlistenExportPdf?.();
+      unlistenSidebar?.();
+      unlistenSource?.();
+      unlistenHermes?.();
+      unlistenAISettings?.();
+      unlistenShortcuts?.();
+    };
+  }, [handleNewFile, openFile, saveFile, saveFileAs, handleExportPdf, setSidebarVisible, setRawMode, setHermesDialogOpen, setAiSettingsOpen, setShortcutsHelpOpen]);
+
   return (
     <div className="h-screen flex flex-col">
       <TitleBar
