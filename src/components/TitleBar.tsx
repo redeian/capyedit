@@ -101,13 +101,30 @@ export function TitleBar({
           <PanelRightOpen size={16} />
         </button>
         <div className="w-px h-4 bg-border mx-1" />
-        <button
-          onClick={onToggleRawMode}
-          className={`p-1.5 rounded hover:bg-black/5 transition-colors text-xs font-medium ${rawMode ? "bg-accent/10 text-accent" : ""}`}
-          title="Toggle raw markdown (Cmd+Shift+M)"
-        >
-          <Code2 size={16} />
-        </button>
+        <div className="flex items-center bg-black/5 rounded-md p-0.5">
+          <button
+            onClick={onToggleRawMode}
+            className={`text-[11px] px-2 py-1 rounded transition-colors ${
+              !rawMode
+                ? "bg-surface text-text-primary shadow-sm font-medium"
+                : "text-text-muted hover:text-text-primary"
+            }`}
+            title="WYSIWYG view (Cmd+Shift+M)"
+          >
+            Visual
+          </button>
+          <button
+            onClick={onToggleRawMode}
+            className={`text-[11px] px-2 py-1 rounded transition-colors ${
+              rawMode
+                ? "bg-surface text-text-primary shadow-sm font-medium"
+                : "text-text-muted hover:text-text-primary"
+            }`}
+            title="Raw markdown view (Cmd+Shift+M)"
+          >
+            Source
+          </button>
+        </div>
       </div>
 
       {/* Center: file name */}
