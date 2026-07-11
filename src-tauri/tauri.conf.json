@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "capyedit",
+  "productName": "CapyEdit",
   "version": "0.1.0",
-  "identifier": "com.capyedit.app",
+  "identifier": "com.markdigitalacademy.capyedit",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -34,6 +34,14 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["md", "markdown", "txt", "csv", "tsv"],
+        "name": "text",
+        "description": "Text File",
+        "role": "Editor"
+      }
     ]
   }
 }

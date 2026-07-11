@@ -32,7 +32,7 @@ export function useFileOps() {
       const selected = await open({
         multiple: false,
         filters: [
-          { name: "Markdown", extensions: ["md", "markdown"] },
+          { name: "Text Files", extensions: ["md", "markdown", "txt", "csv", "tsv"] },
           { name: "All Files", extensions: ["*"] },
         ],
       });
@@ -77,8 +77,10 @@ export function useFileOps() {
   const saveFileAs = useCallback(async () => {
     try {
       const path = await save({
-        filters: [{ name: "Markdown", extensions: ["md"] }],
-        defaultPath: fileState.name.endsWith(".md")
+        filters: [
+          { name: "Text Files", extensions: ["md", "txt", "csv", "tsv"] },
+        ],
+        defaultPath: fileState.name.endsWith(".md") || fileState.name.endsWith(".txt") || fileState.name.endsWith(".csv") || fileState.name.endsWith(".tsv")
           ? fileState.name
           : `${fileState.name}.md`,
       });
@@ -111,6 +113,23 @@ export function useFileOps() {
     });
   }, []);
 
+  const loadFile = useCallback(async (path: string) => {
+    try {
+      const content = await readTextFile(path);
+      const name = path.split("/").pop() || path.split("\\").pop() || "Untitled";
+      setFileState({
+        path,
+        name,
+        content,
+        savedContent: content,
+        isDirty: false,
+      });
+    } catch (err) {
+      console.error("Failed to load file:", err);
+      throw err;
+    }
+  }, []);
+
   return {
     fileState,
     updateContent,
@@ -118,5 +137,6 @@ export function useFileOps() {
     saveFile,
     saveFileAs,
     newFile,
+    loadFile,
   };
 }

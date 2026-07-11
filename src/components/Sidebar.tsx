@@ -15,7 +15,7 @@ export function Sidebar({ editor }: SidebarProps) {
   const [headings, setHeadings] = useState<HeadingItem[]>([]);
 
   useEffect(() => {
-    if (!editor) {
+    if (!editor || editor.isDestroyed) {
       setHeadings([]);
       return;
     }
@@ -39,7 +39,7 @@ export function Sidebar({ editor }: SidebarProps) {
   }, [editor]);
 
   const scrollToHeading = (pos: number) => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     editor.commands.focus();
     editor.commands.setTextSelection({ from: pos, to: pos });
     const { view } = editor;

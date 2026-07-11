@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { Editor } from "@tiptap/react";
-import { writeFile, mkdir } from "@tauri-apps/plugin-fs";
+import { writeFile, mkdir, readFile } from "@tauri-apps/plugin-fs";
 
 interface UseImagePasteOptions {
   editor: Editor | null;
@@ -9,9 +9,21 @@ interface UseImagePasteOptions {
   onNeedSave: () => void;
 }
 
+async function filePathToBlobUrl(filePath: string): Promise<string> {
+  const data = await readFile(filePath);
+  const ext = filePath.split(".").pop() || "png";
+  const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg"
+    : ext === "png" ? "image/png"
+    : ext === "gif" ? "image/gif"
+    : ext === "webp" ? "image/webp"
+    : "image/png";
+  const blob = new Blob([data], { type: mime });
+  return URL.createObjectURL(blob);
+}
+
 export function useImagePaste({ editor, filePath, onError, onNeedSave }: UseImagePasteOptions) {
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
 
     const handlePaste = async (event: ClipboardEvent) => {
       const items = event.clipboardData?.items;
@@ -51,17 +63,18 @@ export function useImagePaste({ editor, filePath, onError, onNeedSave }: UseImag
         const dir = filePath.substring(0, filePath.lastIndexOf("/"));
         const assetsDir = `${dir}/assets`;
 
-        // Ensure assets directory exists
         try {
           await mkdir(assetsDir, { recursive: true });
         } catch {
-          // Directory may already exist, that's fine
+          // Directory may already exist
         }
 
-        await writeFile(`${assetsDir}/${filename}`, uint8Array);
+        const fullPath = `${assetsDir}/${filename}`;
+        await writeFile(fullPath, uint8Array);
 
-        const relativePath = `assets/${filename}`;
-        editor.chain().focus().setImage({ src: relativePath }).run();
+        // Read the saved file and create a blob URL for display
+        const blobUrl = await filePathToBlobUrl(fullPath);
+        editor.chain().focus().setImage({ src: blobUrl }).run();
       } catch (err) {
         onError(`Failed to save image: ${err}`);
       }

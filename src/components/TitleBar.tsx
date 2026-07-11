@@ -1,4 +1,4 @@
-import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Code2 } from "lucide-react";
+import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Code2, Sparkles } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface TitleBarProps {
@@ -15,6 +15,8 @@ interface TitleBarProps {
   rawMode: boolean;
   onToggleRawMode: () => void;
   exporting?: boolean;
+  onOpenAISettings: () => void;
+  aiModel: string;
 }
 
 export function TitleBar({
@@ -31,6 +33,8 @@ export function TitleBar({
   rawMode,
   onToggleRawMode,
   exporting = false,
+  onOpenAISettings,
+  aiModel,
 }: TitleBarProps) {
   return (
     <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-bg-primary select-none">
@@ -78,7 +82,17 @@ export function TitleBar({
         {rawMode && <span className="text-xs bg-accent/10 text-accent px-1.5 py-0.5 rounded">Source</span>}
       </div>
 
-      <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+      <div className="flex items-center gap-1">
+        <button
+          onClick={onOpenAISettings}
+          className={`p-1.5 rounded hover:bg-black/5 transition-colors ${aiModel ? "text-accent" : ""}`}
+          title={aiModel ? `AI: ${aiModel}` : "AI Settings (Ollama)"}
+        >
+          <Sparkles size={16} />
+        </button>
+        <div className="w-px h-4 bg-border mx-1" />
+        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+      </div>
     </div>
   );
 }

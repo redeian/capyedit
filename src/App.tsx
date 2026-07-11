@@ -7,11 +7,14 @@ import { useTheme } from "./hooks/useTheme";
 import { useFileOps } from "./hooks/useFileOps";
 import { useImagePaste } from "./hooks/useImagePaste";
 import { useFileDrop } from "./hooks/useFileDrop";
+import { useOllama } from "./hooks/useOllama";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
 import { TitleBar } from "./components/TitleBar";
 import { Sidebar } from "./components/Sidebar";
 import { FindReplaceBar } from "./components/FindReplaceBar";
+import { AISettingsPanel } from "./components/AISettingsPanel";
+import { AIEditToolbar } from "./components/AIEditToolbar";
 import { exportToPdf } from "./lib/pdf";
 
 function App() {
@@ -25,6 +28,12 @@ function App() {
   const [findReplaceVisible, setFindReplaceVisible] = useState(false);
   const [rawMode, setRawMode] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [aiToolbarVisible, setAiToolbarVisible] = useState(false);
+  const [selectedText, setSelectedText] = useState("");
+  const [aiExpanded, setAiExpanded] = useState(false);
+
+  const ollama = useOllama();
 
   // Compute file directory for image path resolution
   const fileDir = fileState.path ? fileState.path.substring(0, fileState.path.lastIndexOf("/")) : null;
@@ -158,6 +167,59 @@ function App() {
     }
   }, [fileState.name]);
 
+  // Track editor selection for AI toolbar
+  useEffect(() => {
+    if (!editor) return;
+
+    const handleSelectionUpdate = () => {
+      const { from, to } = editor.state.selection;
+      if (from !== to) {
+        const text = editor.state.doc.textBetween(from, to, "\n");
+        setSelectedText(text);
+        setAiToolbarVisible(text.trim().length > 0);
+      } else {
+        setAiToolbarVisible(false);
+        setSelectedText("");
+      }
+    };
+
+    editor.on("selectionUpdate", handleSelectionUpdate);
+    return () => {
+      editor.off("selectionUpdate", handleSelectionUpdate);
+    };
+  }, [editor]);
+
+  // Replace selection with new text (AI result)
+  const handleReplaceSelection = useCallback(
+    (newText: string) => {
+      if (!editor || editor.isDestroyed) return;
+      const { from, to } = editor.state.selection;
+      if (from === to) return;
+
+      editor
+        .chain()
+        .focus()
+        .insertContentAt({ from, to }, newText)
+        .run();
+    },
+    [editor],
+  );
+
+  // Insert text at cursor position (AI generate mode — no selection)
+  const handleInsertAtCursor = useCallback(
+    (newText: string) => {
+      if (!editor || editor.isDestroyed) return;
+      const { from } = editor.state.selection;
+
+      editor
+        .chain()
+        .focus()
+        .insertContentAt(from, newText)
+        .run();
+    },
+    [editor],
+  );
+
   // Keyboard shortcuts
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -171,6 +233,11 @@ function App() {
       else if (mod && e.key === "\\") { e.preventDefault(); setSidebarVisible((v) => !v); }
       else if (mod && e.key === "f") { e.preventDefault(); setFindReplaceVisible((v) => !v); }
       else if (mod && e.shiftKey && e.key === "M") { e.preventDefault(); setRawMode((v) => !v); }
+      else if (mod && e.key === "j") { e.preventDefault(); setAiSettingsOpen(true); }
+      else if (mod && e.key === "/") {
+        e.preventDefault();
+        setAiExpanded(true);
+      }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
@@ -192,6 +259,8 @@ function App() {
         rawMode={rawMode}
         onToggleRawMode={() => setRawMode((v) => !v)}
         exporting={exporting}
+        onOpenAISettings={() => setAiSettingsOpen(true)}
+        aiModel={ollama.settings.model}
       />
       {findReplaceVisible && (
         <FindReplaceBar
@@ -243,6 +312,51 @@ function App() {
           <span>Exporting PDF…</span>
         </div>
       )}
+      {/* AI Edit Toolbar — floating on selection */}
+      {!rawMode && (
+        <AIEditToolbar
+          editor={editor}
+          isVisible={aiToolbarVisible}
+          expanded={aiExpanded}
+          onSetExpanded={setAiExpanded}
+          selectedText={selectedText}
+          model={ollama.settings.model}
+          isGenerating={ollama.isGenerating}
+          webSearchEnabled={ollama.settings.webSearchEnabled}
+          onToggleWebSearch={ollama.toggleWebSearch}
+          onWebSearch={ollama.searchWeb}
+          onGenerate={ollama.generate}
+          onReplaceSelection={handleReplaceSelection}
+          onInsertAtCursor={handleInsertAtCursor}
+          onCancel={ollama.cancel}
+          onClose={() => setAiExpanded(false)}
+        />
+      )}
+
+      {/* AI Settings Panel */}
+      <AISettingsPanel
+        open={aiSettingsOpen}
+        onClose={() => setAiSettingsOpen(false)}
+        url={ollama.settings.url}
+        models={ollama.models}
+        selectedModel={ollama.settings.model}
+        connectionStatus={ollama.connectionStatus}
+        connectionError={ollama.connectionError}
+        onUpdateUrl={ollama.updateUrl}
+        onSelectModel={ollama.selectModel}
+        onConnect={ollama.connect}
+      />
+
+      {ollama.isGenerating && (
+        <div className="fixed bottom-4 right-4 bg-accent text-white px-4 py-2.5 rounded-lg shadow-lg text-sm z-50 flex items-center gap-2.5">
+          <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+          </svg>
+          <span>AI generating…</span>
+        </div>
+      )}
+
       {error && (
         <div className="fixed bottom-4 right-4 bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm z-50 flex items-center gap-3">
           <span>{error}</span>
