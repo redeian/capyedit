@@ -250,7 +250,8 @@ function App() {
       // StarterKit — don't duplicate them here or they'll double-toggle.
       else if (mod && !rawMode && editor) {
         if (!e.shiftKey) {
-          if (e.key === "1") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 1 }).run(); }
+          if (e.key === "0") { e.preventDefault(); editor.chain().focus().setParagraph().run(); }
+          else if (e.key === "1") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 1 }).run(); }
           else if (e.key === "2") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 2 }).run(); }
           else if (e.key === "3") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 3 }).run(); }
           else if (e.key === "4") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 4 }).run(); }

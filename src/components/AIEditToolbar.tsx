@@ -589,6 +589,7 @@ export function AIEditToolbar({
                 >
                   <Type size={13} />
                   <span>Paragraph</span>
+                  <span className="ml-auto text-[10px] text-text-muted/60 font-mono">⌘0</span>
                 </button>
                 <div className="h-px bg-border my-0.5" />
                 <button

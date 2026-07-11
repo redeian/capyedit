@@ -21,6 +21,7 @@ const SHORTCUT_GROUPS: { title: string; shortcuts: { keys: string; label: string
   {
     title: "Headings & Lists",
     shortcuts: [
+      { keys: "⌘0", label: "Paragraph" },
       { keys: "⌘1", label: "Heading 1" },
       { keys: "⌘2", label: "Heading 2" },
       { keys: "⌘3", label: "Heading 3" },
