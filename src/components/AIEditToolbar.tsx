@@ -1,5 +1,24 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Sparkles, Loader2, X, Wand2, Globe } from "lucide-react";
+import {
+  Sparkles,
+  Loader2,
+  X,
+  Wand2,
+  Globe,
+  Bold,
+  Italic,
+  Strikethrough,
+  Code,
+  List,
+  ListOrdered,
+  Quote,
+  Braces,
+  Type,
+  Heading1,
+  Heading2,
+  Heading3,
+  ChevronDown,
+} from "lucide-react";
 import type { Editor } from "@tiptap/react";
 
 interface AIEditToolbarProps {
@@ -53,12 +72,17 @@ export function AIEditToolbar({
   const [streamingText, setStreamingText] = useState("");
   const [dialogHeight, setDialogHeight] = useState(300);
   const [searchingWeb, setSearchingWeb] = useState(false);
+  const [headingMenuOpen, setHeadingMenuOpen] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const headingMenuRef = useRef<HTMLDivElement>(null);
 
   const scrollContainerRef = useRef<HTMLElement | null>(null);
 
   const hasSelection = selectedText.trim().length > 0;
+
+  // Toolbar dimensions for position calculation
+  const TOOLBAR_WIDTH = 360; // approximate collapsed toolbar width
 
   // ── Position calculation ──
   // coordsAtPos() returns viewport-relative coordinates.
@@ -74,17 +98,26 @@ export function AIEditToolbar({
     const { from, to } = editor.state.selection;
     const view = editor.view;
 
-    // ── Icon position (only when there's a selection and not expanded) ──
+    // ── Toolbar position (only when there's a selection and not expanded) ──
     if (!isVisible || from === to) {
       setIconPos(null);
     } else {
       const startCoords = view.coordsAtPos(from);
       const endCoords = view.coordsAtPos(to);
 
-      const iconSize = 28;
-      const iconTop = startCoords.top - iconSize - 2;
-      const iconLeft = Math.min(endCoords.right - iconSize + 2, window.innerWidth - iconSize - 8);
-      setIconPos({ top: Math.max(2, iconTop), left: Math.max(4, iconLeft) });
+      const toolbarHeight = 36;
+      const margin = 6;
+      const centerX = (startCoords.left + endCoords.left) / 2;
+
+      // Clamp to viewport
+      const clampLeft = (left: number) => Math.max(4, Math.min(left, window.innerWidth - TOOLBAR_WIDTH - 4));
+      const clampTop = (top: number) => Math.max(2, Math.min(top, window.innerHeight - toolbarHeight - 2));
+
+      const aboveTop = startCoords.top - toolbarHeight - margin;
+      const belowTop = endCoords.bottom + margin;
+
+      const top = aboveTop >= 2 ? aboveTop : belowTop;
+      setIconPos({ top: clampTop(top), left: clampLeft(centerX - TOOLBAR_WIDTH / 2) });
     }
 
     // ── Dialog position (when expanded) ──
@@ -97,12 +130,10 @@ export function AIEditToolbar({
     const estHeight = dialogHeight;
     const margin = 8;
 
-    // Clamp helper: keep within viewport bounds
     const clampLeft = (left: number) => Math.max(8, Math.min(left, window.innerWidth - dialogWidth - 8));
     const clampTop = (top: number) => Math.max(4, Math.min(top, Math.max(4, window.innerHeight - estHeight - 4)));
 
     if (from !== to) {
-      // Selection exists — try above, flip below if no room
       const startCoords = view.coordsAtPos(from);
       const endCoords = view.coordsAtPos(to);
       const centerX = (startCoords.left + endCoords.left) / 2;
@@ -113,7 +144,6 @@ export function AIEditToolbar({
       const top = aboveTop >= 4 ? aboveTop : belowTop;
       setDialogPos({ top: clampTop(top), left: clampLeft(centerX - dialogWidth / 2) });
     } else {
-      // No selection — position at cursor
       const cursorCoords = view.coordsAtPos(from);
       const aboveTop = cursorCoords.top - estHeight - margin;
       const belowTop = cursorCoords.bottom + margin;
@@ -182,6 +212,18 @@ export function AIEditToolbar({
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [expanded, onSetExpanded]);
+
+  // Close heading menu on outside click
+  useEffect(() => {
+    if (!headingMenuOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (headingMenuRef.current && !headingMenuRef.current.contains(e.target as Node)) {
+        setHeadingMenuOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", handler);
+    return () => window.removeEventListener("mousedown", handler);
+  }, [headingMenuOpen]);
 
   // Cancel generation
   const handleCancel = useCallback(() => {
@@ -288,6 +330,35 @@ export function AIEditToolbar({
     },
     [hasSelection, selectedText, model, instruction, webSearchEnabled, onWebSearch, onGenerate, onReplaceSelection, onInsertAtCursor, onSetExpanded, onClose],
   );
+
+  // ── Formatting command helpers ──
+  const runCommand = useCallback(
+    (command: () => void) => {
+      if (!editor) return;
+      editor.chain().focus().run();
+      command();
+    },
+    [editor],
+  );
+
+  const isHeadingActive = (level: number) => editor?.isActive("heading", { level }) ?? false;
+
+  const activeHeadingLevel = (() => {
+    for (const lvl of [1, 2, 3]) {
+      if (isHeadingActive(lvl)) return lvl;
+    }
+    return 0; // 0 = paragraph
+  })();
+
+  const toggleHeading = (level: 1 | 2 | 3) => {
+    if (!editor) return;
+    if (isHeadingActive(level)) {
+      editor.chain().focus().setParagraph().run();
+    } else {
+      editor.chain().focus().toggleHeading({ level }).run();
+    }
+    setHeadingMenuOpen(false);
+  };
 
   // ── Render: expanded dialog takes priority ──
 
@@ -444,22 +515,201 @@ export function AIEditToolbar({
     );
   }
 
-  // ── Collapsed: small floating icon (only with selection) ──
+  // ── Collapsed: formatting toolbar popup (with selection) ──
 
-  if (isVisible && iconPos) {
+  if (isVisible && iconPos && editor) {
+    // Formatting button helper component
+    const FormatButton = ({
+      onClick,
+      isActive,
+      title,
+      children,
+    }: {
+      onClick: () => void;
+      isActive: boolean;
+      title: string;
+      children: React.ReactNode;
+    }) => (
+      <button
+        onClick={(e) => {
+          e.preventDefault();
+          onClick();
+        }}
+        onMouseDown={(e) => e.preventDefault()}
+        title={title}
+        className={`flex items-center justify-center w-7 h-7 rounded-md transition-colors ${
+          isActive
+            ? "bg-accent/15 text-accent"
+            : "text-text-muted hover:bg-black/8 hover:text-text-primary"
+        }`}
+      >
+        {children}
+      </button>
+    );
+
     return (
       <div
         className="fixed z-50"
         style={{ top: iconPos.top, left: iconPos.left }}
         onMouseDown={(e) => e.preventDefault()}
       >
-        <button
-          onClick={() => onSetExpanded(true)}
-          className="flex items-center justify-center w-7 h-7 rounded-lg bg-surface border border-border shadow-lg text-accent hover:bg-accent hover:text-white transition-all group"
-          title="AI edit selected text"
+        <div
+          className="flex items-center gap-0.5 bg-surface border border-border rounded-lg shadow-xl px-1 py-0.5"
+          style={{ width: "fit-content" }}
         >
-          <Sparkles size={15} />
-        </button>
+          {/* Heading / paragraph dropdown */}
+          <div ref={headingMenuRef} className="relative">
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                setHeadingMenuOpen((v) => !v);
+              }}
+              onMouseDown={(e) => e.preventDefault()}
+              title="Text style"
+              className={`flex items-center gap-0.5 px-1.5 h-7 rounded-md transition-colors ${
+                activeHeadingLevel > 0
+                  ? "bg-accent/15 text-accent"
+                  : "text-text-muted hover:bg-black/8 hover:text-text-primary"
+              }`}
+            >
+              {activeHeadingLevel === 1 && <Heading1 size={14} />}
+              {activeHeadingLevel === 2 && <Heading2 size={14} />}
+              {activeHeadingLevel === 3 && <Heading3 size={14} />}
+              {activeHeadingLevel === 0 && <Type size={14} />}
+              <ChevronDown size={10} />
+            </button>
+
+            {/* Heading dropdown menu */}
+            {headingMenuOpen && (
+              <div className="absolute top-full left-0 mt-1 bg-surface border border-border rounded-lg shadow-xl py-1 min-w-[120px] z-50">
+                <button
+                  onClick={(e) => { e.preventDefault(); runCommand(() => editor.chain().focus().setParagraph().run()); setHeadingMenuOpen(false); }}
+                  onMouseDown={(e) => e.preventDefault()}
+                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors ${activeHeadingLevel === 0 ? "text-accent" : "text-text-muted"}`}
+                >
+                  <Type size={13} />
+                  <span>Paragraph</span>
+                </button>
+                <div className="h-px bg-border my-0.5" />
+                <button
+                  onClick={(e) => { e.preventDefault(); toggleHeading(1); }}
+                  onMouseDown={(e) => e.preventDefault()}
+                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors ${isHeadingActive(1) ? "text-accent" : "text-text-muted"}`}
+                >
+                  <Heading1 size={13} />
+                  <span>Heading 1</span>
+                </button>
+                <button
+                  onClick={(e) => { e.preventDefault(); toggleHeading(2); }}
+                  onMouseDown={(e) => e.preventDefault()}
+                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors ${isHeadingActive(2) ? "text-accent" : "text-text-muted"}`}
+                >
+                  <Heading2 size={13} />
+                  <span>Heading 2</span>
+                </button>
+                <button
+                  onClick={(e) => { e.preventDefault(); toggleHeading(3); }}
+                  onMouseDown={(e) => e.preventDefault()}
+                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors ${isHeadingActive(3) ? "text-accent" : "text-text-muted"}`}
+                >
+                  <Heading3 size={13} />
+                  <span>Heading 3</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Divider */}
+          <div className="w-px h-5 bg-border mx-0.5" />
+
+          {/* Bold */}
+          <FormatButton
+            onClick={() => runCommand(() => editor.chain().focus().toggleBold().run())}
+            isActive={editor.isActive("bold")}
+            title="Bold (⌘B)"
+          >
+            <Bold size={14} />
+          </FormatButton>
+
+          {/* Italic */}
+          <FormatButton
+            onClick={() => runCommand(() => editor.chain().focus().toggleItalic().run())}
+            isActive={editor.isActive("italic")}
+            title="Italic (⌘I)"
+          >
+            <Italic size={14} />
+          </FormatButton>
+
+          {/* Strikethrough */}
+          <FormatButton
+            onClick={() => runCommand(() => editor.chain().focus().toggleStrike().run())}
+            isActive={editor.isActive("strike")}
+            title="Strikethrough"
+          >
+            <Strikethrough size={14} />
+          </FormatButton>
+
+          {/* Inline code */}
+          <FormatButton
+            onClick={() => runCommand(() => editor.chain().focus().toggleCode().run())}
+            isActive={editor.isActive("code")}
+            title="Inline code"
+          >
+            <Code size={14} />
+          </FormatButton>
+
+          {/* Divider */}
+          <div className="w-px h-5 bg-border mx-0.5" />
+
+          {/* Bullet list */}
+          <FormatButton
+            onClick={() => runCommand(() => editor.chain().focus().toggleBulletList().run())}
+            isActive={editor.isActive("bulletList")}
+            title="Bullet list"
+          >
+            <List size={14} />
+          </FormatButton>
+
+          {/* Ordered list */}
+          <FormatButton
+            onClick={() => runCommand(() => editor.chain().focus().toggleOrderedList().run())}
+            isActive={editor.isActive("orderedList")}
+            title="Numbered list"
+          >
+            <ListOrdered size={14} />
+          </FormatButton>
+
+          {/* Blockquote */}
+          <FormatButton
+            onClick={() => runCommand(() => editor.chain().focus().toggleBlockquote().run())}
+            isActive={editor.isActive("blockquote")}
+            title="Quote"
+          >
+            <Quote size={14} />
+          </FormatButton>
+
+          {/* Code block */}
+          <FormatButton
+            onClick={() => runCommand(() => editor.chain().focus().toggleCodeBlock().run())}
+            isActive={editor.isActive("codeBlock")}
+            title="Code block"
+          >
+            <Braces size={14} />
+          </FormatButton>
+
+          {/* Divider */}
+          <div className="w-px h-5 bg-border mx-0.5" />
+
+          {/* AI button */}
+          <button
+            onClick={() => onSetExpanded(true)}
+            onMouseDown={(e) => e.preventDefault()}
+            title="AI edit selected text"
+            className="flex items-center justify-center w-7 h-7 rounded-md text-accent hover:bg-accent hover:text-white transition-all"
+          >
+            <Sparkles size={14} />
+          </button>
+        </div>
       </div>
     );
   }

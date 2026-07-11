@@ -58,8 +58,15 @@ body {
 
 .ProseMirror p { margin: 0.5rem 0; line-height: 1.7; }
 
-.ProseMirror ul, .ProseMirror ol { margin: 0.5rem 0; padding-left: 1.5rem; }
+.ProseMirror ul { margin: 0.5rem 0; padding-left: 1.5rem; list-style-type: disc; }
+.ProseMirror ol { margin: 0.5rem 0; padding-left: 1.5rem; list-style-type: decimal; }
+.ProseMirror ul ul { list-style-type: circle; }
+.ProseMirror ul ul ul { list-style-type: square; }
+.ProseMirror ol ol { list-style-type: lower-alpha; }
+.ProseMirror ol ol ol { list-style-type: lower-roman; }
 .ProseMirror li { margin: 0.25rem 0; }
+.ProseMirror li::marker { color: var(--text-muted); }
+.ProseMirror ul li p, .ProseMirror ol li p { margin: 0; }
 
 .ProseMirror blockquote {
   border-left: 3px solid var(--accent);
