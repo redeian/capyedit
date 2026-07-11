@@ -8,6 +8,7 @@ import { useFileOps } from "./hooks/useFileOps";
 import { useImagePaste } from "./hooks/useImagePaste";
 import { useFileDrop } from "./hooks/useFileDrop";
 import { useOllama } from "./hooks/useOllama";
+import { useHermes } from "./hooks/useHermes";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
 import { TitleBar } from "./components/TitleBar";
@@ -15,6 +16,7 @@ import { Sidebar } from "./components/Sidebar";
 import { FindReplaceBar } from "./components/FindReplaceBar";
 import { AISettingsPanel } from "./components/AISettingsPanel";
 import { AIEditToolbar } from "./components/AIEditToolbar";
+import { HermesTaskDialog } from "./components/HermesTaskDialog";
 import { ShortcutsHelp } from "./components/ShortcutsHelp";
 import { exportToPdf } from "./lib/pdf";
 
@@ -34,8 +36,10 @@ function App() {
   const [selectedText, setSelectedText] = useState("");
   const [aiExpanded, setAiExpanded] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
+  const [hermesDialogOpen, setHermesDialogOpen] = useState(false);
 
   const ollama = useOllama();
+  const hermes = useHermes();
 
   // Compute file directory for image path resolution
   const fileDir = fileState.path ? fileState.path.substring(0, fileState.path.lastIndexOf("/")) : null;
@@ -244,6 +248,10 @@ function App() {
         e.preventDefault();
         setShortcutsHelpOpen(true);
       }
+      else if (mod && e.shiftKey && e.key === "H") {
+        e.preventDefault();
+        setHermesDialogOpen(true);
+      }
       // ── Formatting shortcuts (WYSIWYG mode only) ──
       // Note: Bold (Ctrl+B), Italic (Ctrl+I), Inline code (Ctrl+E), and
       // Numbered list (Ctrl+Shift+7) are handled natively by TipTap's
@@ -287,6 +295,8 @@ function App() {
         onOpenAISettings={() => setAiSettingsOpen(true)}
         onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
         aiModel={ollama.settings.model}
+        hermesConnected={hermes.connectionStatus === "connected"}
+        onOpenHermes={() => setHermesDialogOpen(true)}
       />
       {findReplaceVisible && (
         <FindReplaceBar
@@ -358,6 +368,7 @@ function App() {
           onInsertAtCursor={handleInsertAtCursor}
           onCancel={ollama.cancel}
           onClose={() => setAiExpanded(false)}
+          onHermesOpen={() => setHermesDialogOpen(true)}
         />
       )}
 
@@ -379,6 +390,23 @@ function App() {
       <ShortcutsHelp
         open={shortcutsHelpOpen}
         onClose={() => setShortcutsHelpOpen(false)}
+      />
+
+      {/* Hermes Task Dialog */}
+      <HermesTaskDialog
+        open={hermesDialogOpen}
+        onClose={() => setHermesDialogOpen(false)}
+        model={hermes.settings.model}
+        models={hermes.models}
+        onSelectModel={hermes.selectModel}
+        isGenerating={hermes.isGenerating}
+        connectionStatus={hermes.connectionStatus}
+        connectionError={hermes.connectionError}
+        onConnect={hermes.connect}
+        onGenerate={hermes.generate}
+        onExecuteTask={hermes.executeTask}
+        onInsertAtCursor={handleInsertAtCursor}
+        onCancel={hermes.cancel}
       />
 
       {ollama.isGenerating && (
