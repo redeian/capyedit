@@ -15,6 +15,10 @@
     "fs:allow-write-text-file",
     "fs:allow-write-file",
     "fs:allow-mkdir",
-    "fs:scope-home-recursive"
+    "fs:scope-home-recursive",
+    "shell:default",
+    "shell:allow-execute",
+    "shell:allow-spawn",
+    "shell:allow-stdin-write"
   ]
 }
