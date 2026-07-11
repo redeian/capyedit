@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Code2, Sparkles, HelpCircle, Bot, Settings, Sun } from "lucide-react";
+import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Sparkles, HelpCircle, Bot, Settings, Sun } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface TitleBarProps {

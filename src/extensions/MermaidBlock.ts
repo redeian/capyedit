@@ -57,10 +57,10 @@ export const MermaidBlock = Node.create({
     return {
       setMermaidBlock:
         (attributes?: Record<string, string>) =>
-        ({ commands }) => {
+        ({ commands }: { commands: any }) => {
           return commands.setNode(this.name, attributes);
         },
-    };
+    } as any;
   },
 
   // ── Markdown token name ──
