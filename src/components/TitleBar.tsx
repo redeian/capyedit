@@ -46,7 +46,6 @@ export function TitleBar({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Close menu on outside click
   useEffect(() => {
     if (!menuOpen) return;
     const handler = (e: MouseEvent) => {
@@ -58,7 +57,6 @@ export function TitleBar({
     return () => window.removeEventListener("mousedown", handler);
   }, [menuOpen]);
 
-  // Close menu on Escape
   useEffect(() => {
     if (!menuOpen) return;
     const handler = (e: KeyboardEvent) => {
@@ -100,7 +98,16 @@ export function TitleBar({
         >
           <PanelRightOpen size={16} />
         </button>
-        <div className="w-px h-4 bg-border mx-1" />
+      </div>
+
+      {/* Center: file name + Visual/Source toggle */}
+      <div className="flex items-center gap-3 text-sm text-text-muted">
+        <div className="flex items-center gap-2">
+          <FileText size={14} />
+          <span>{fileName}</span>
+          {isDirty && <span className="text-accent font-bold">●</span>}
+        </div>
+        <div className="w-px h-4 bg-border" />
         <div className="flex items-center bg-black/5 rounded-md p-0.5">
           <button
             onClick={onToggleRawMode}
@@ -127,70 +134,57 @@ export function TitleBar({
         </div>
       </div>
 
-      {/* Center: file name */}
-      <div className="flex items-center gap-2 text-sm text-text-muted">
-        <FileText size={14} />
-        <span>{fileName}</span>
-        {isDirty && <span className="text-accent font-bold">●</span>}
-        {rawMode && <span className="text-xs bg-accent/10 text-accent px-1.5 py-0.5 rounded">Source</span>}
-      </div>
-
-      {/* Right: settings menu */}
-      <div className="relative" ref={menuRef}>
+      {/* Right: Hermes + settings menu */}
+      <div className="flex items-center gap-1">
         <button
-          onClick={() => setMenuOpen(!menuOpen)}
-          className="p-1.5 rounded hover:bg-black/5 transition-colors"
-          title="Settings & tools"
+          onClick={onOpenHermes}
+          className={`p-1.5 rounded hover:bg-black/5 transition-colors ${hermesConnected ? "text-hermes" : "text-text-muted"}`}
+          title={hermesConnected ? "Hermes connected — click to open" : "Hermes — click to open"}
         >
-          <Settings size={16} className="text-text-muted" />
+          <Bot size={16} />
         </button>
 
-        {menuOpen && (
-          <div className="absolute right-0 top-full mt-1 bg-surface border border-border rounded-lg shadow-xl py-1 min-w-[180px] z-50">
-            {/* AI Settings */}
-            <button
-              onClick={() => { closeMenu(); onOpenAISettings(); }}
-              className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors"
-            >
-              <Sparkles size={14} className={aiModel ? "text-accent" : "text-text-muted"} />
-              <span>AI Settings</span>
-              {aiModel && <span className="ml-auto text-[10px] text-text-muted truncate max-w-[80px]">{aiModel}</span>}
-            </button>
+        <div className="relative" ref={menuRef}>
+          <button
+            onClick={() => setMenuOpen(!menuOpen)}
+            className="p-1.5 rounded hover:bg-black/5 transition-colors"
+            title="Settings"
+          >
+            <Settings size={16} className="text-text-muted" />
+          </button>
 
-            {/* Hermes */}
-            <button
-              onClick={() => { closeMenu(); onOpenHermes(); }}
-              className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors"
-            >
-              <Bot size={14} className={hermesConnected ? "text-hermes" : "text-text-muted"} />
-              <span>Hermes Agent</span>
-              {hermesConnected && <span className="ml-auto text-[10px] text-green-600">Connected</span>}
-            </button>
+          {menuOpen && (
+            <div className="absolute right-0 top-full mt-1 bg-surface border border-border rounded-lg shadow-xl py-1 min-w-[180px] z-50">
+              <button
+                onClick={() => { closeMenu(); onOpenAISettings(); }}
+                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors"
+              >
+                <Sparkles size={14} className={aiModel ? "text-accent" : "text-text-muted"} />
+                <span>AI Settings</span>
+                {aiModel && <span className="ml-auto text-[10px] text-text-muted truncate max-w-[80px]">{aiModel}</span>}
+              </button>
 
-            {/* Divider */}
-            <div className="h-px bg-border my-1" />
+              <div className="h-px bg-border my-1" />
 
-            {/* Keyboard Shortcuts */}
-            <button
-              onClick={() => { closeMenu(); onOpenShortcutsHelp(); }}
-              className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors"
-            >
-              <HelpCircle size={14} className="text-text-muted" />
-              <span>Keyboard Shortcuts</span>
-              <span className="ml-auto text-[10px] text-text-muted font-mono">⌘?</span>
-            </button>
+              <button
+                onClick={() => { closeMenu(); onOpenShortcutsHelp(); }}
+                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors"
+              >
+                <HelpCircle size={14} className="text-text-muted" />
+                <span>Keyboard Shortcuts</span>
+                <span className="ml-auto text-[10px] text-text-muted font-mono">⌘?</span>
+              </button>
 
-            {/* Divider */}
-            <div className="h-px bg-border my-1" />
+              <div className="h-px bg-border my-1" />
 
-            {/* Theme */}
-            <div className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary">
-              <Sun size={14} className="text-text-muted" />
-              <span className="flex-1">Theme</span>
-              <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+              <div className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary">
+                <Sun size={14} className="text-text-muted" />
+                <span className="flex-1">Theme</span>
+                <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
