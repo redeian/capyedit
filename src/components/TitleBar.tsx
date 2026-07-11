@@ -100,14 +100,15 @@ export function TitleBar({
         </button>
       </div>
 
-      {/* Center: file name + Visual/Source toggle */}
-      <div className="flex items-center gap-3 text-sm text-text-muted">
-        <div className="flex items-center gap-2">
-          <FileText size={14} />
-          <span>{fileName}</span>
-          {isDirty && <span className="text-accent font-bold">●</span>}
-        </div>
-        <div className="w-px h-4 bg-border" />
+      {/* Center: file name */}
+      <div className="flex items-center gap-2 text-sm text-text-muted">
+        <FileText size={14} />
+        <span>{fileName}</span>
+        {isDirty && <span className="text-accent font-bold">●</span>}
+      </div>
+
+      {/* Right: Visual/Source toggle + Hermes + settings menu */}
+      <div className="flex items-center gap-1">
         <div className="flex items-center bg-black/5 rounded-md p-0.5">
           <button
             onClick={onToggleRawMode}
@@ -132,10 +133,7 @@ export function TitleBar({
             Source
           </button>
         </div>
-      </div>
 
-      {/* Right: Hermes + settings menu */}
-      <div className="flex items-center gap-1">
         <button
           onClick={onOpenHermes}
           className={`p-1.5 rounded hover:bg-black/5 transition-colors ${hermesConnected ? "text-hermes" : "text-text-muted"}`}
