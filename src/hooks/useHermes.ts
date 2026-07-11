@@ -22,7 +22,7 @@ interface HermesModel {
 const SETTINGS_KEY = "capyedit-hermes-settings";
 
 function loadSettings(): HermesSettings {
-  const defaults = { apiUrl: "http://localhost:9090", model: "", cliCommand: "hermes", apiKey: "" };
+  const defaults = { apiUrl: "http://localhost:8642", model: "", cliCommand: "hermes", apiKey: "" };
   if (typeof window === "undefined") return defaults;
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
