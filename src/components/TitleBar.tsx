@@ -1,4 +1,4 @@
-import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Code2, Sparkles } from "lucide-react";
+import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Code2, Sparkles, HelpCircle } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface TitleBarProps {
@@ -16,6 +16,7 @@ interface TitleBarProps {
   onToggleRawMode: () => void;
   exporting?: boolean;
   onOpenAISettings: () => void;
+  onOpenShortcutsHelp: () => void;
   aiModel: string;
 }
 
@@ -34,6 +35,7 @@ export function TitleBar({
   onToggleRawMode,
   exporting = false,
   onOpenAISettings,
+  onOpenShortcutsHelp,
   aiModel,
 }: TitleBarProps) {
   return (
@@ -89,6 +91,13 @@ export function TitleBar({
           title={aiModel ? `AI: ${aiModel}` : "AI Settings (Ollama)"}
         >
           <Sparkles size={16} />
+        </button>
+        <button
+          onClick={onOpenShortcutsHelp}
+          className="p-1.5 rounded hover:bg-black/5 transition-colors text-text-muted"
+          title="Keyboard shortcuts (Cmd+?)"
+        >
+          <HelpCircle size={16} />
         </button>
         <div className="w-px h-4 bg-border mx-1" />
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />

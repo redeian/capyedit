@@ -285,6 +285,7 @@ function App() {
         onToggleRawMode={() => setRawMode((v) => !v)}
         exporting={exporting}
         onOpenAISettings={() => setAiSettingsOpen(true)}
+        onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
         aiModel={ollama.settings.model}
       />
       {findReplaceVisible && (
