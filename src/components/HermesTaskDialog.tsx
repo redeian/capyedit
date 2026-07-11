@@ -5,8 +5,8 @@ import {
   ChevronDown,
   RefreshCw,
   Bot,
-  Terminal,
   FileText,
+  Sparkles,
 } from "lucide-react";
 
 interface HermesTaskDialogProps {
@@ -29,9 +29,7 @@ interface HermesTaskDialogProps {
   onCancel: () => void;
 }
 
-type TaskMode = "quick" | "autonomous";
-
-const QUICK_SYSTEM_PROMPT = `You are a helpful writing assistant. Respond with ONLY the generated text. No explanations, no preamble, no markdown code fences — just the text.`;
+const SYSTEM_PROMPT = `You are Hermes, an autonomous AI agent with full tool access (web search, file system, terminal). Complete the user's request using your tools when needed. For writing tasks, respond with ONLY the generated text — no explanations, no preamble, no markdown code fences. For research or file tasks, use your tools and return the complete result.`;
 
 export function HermesTaskDialog({
   open,
@@ -49,7 +47,6 @@ export function HermesTaskDialog({
   onCancel,
 }: HermesTaskDialogProps) {
   const [instruction, setInstruction] = useState("");
-  const [mode, setMode] = useState<TaskMode>("autonomous");
   const [streamingText, setStreamingText] = useState("");
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -99,32 +96,23 @@ export function HermesTaskDialog({
     setLastTask(task);
 
     try {
-      if (mode === "quick") {
-        // Quick mode: use API server for text generation
-        const resultText = await onGenerate({
-          prompt: task,
-          system: QUICK_SYSTEM_PROMPT,
-          onToken: (token) => setStreamingText((prev) => prev + token),
-        });
-        const cleaned = resultText
-          .trim()
-          .replace(/^```[a-z]*\n?/i, "")
-          .replace(/\n?```$/i, "")
-          .trim();
-        setResult(cleaned);
-      } else {
-        // Autonomous mode: use Hermes CLI with full tool access
-        setStreamingText(
-          "Hermes is working on your task...\n\nThis may take a moment as Hermes uses its tools (web search, file system, etc.) to complete your request.\n\n",
-        );
-        const resultText = await onExecuteTask(task);
-        setStreamingText((prev) => prev + resultText);
-        setResult(resultText);
-      }
+      // Use streaming generate for real-time feedback
+      setStreamingText("Hermes is working...\n\n");
+      const resultText = await onGenerate({
+        prompt: task,
+        system: SYSTEM_PROMPT,
+        onToken: (token) => setStreamingText((prev) => prev + token),
+      });
+      const cleaned = resultText
+        .trim()
+        .replace(/^```[a-z]*\n?/i, "")
+        .replace(/\n?```$/i, "")
+        .trim();
+      setResult(cleaned);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Hermes task failed.");
     }
-  }, [instruction, mode, onGenerate, onExecuteTask]);
+  }, [instruction, onGenerate]);
 
   const handleInsert = useCallback(() => {
     if (result) {
@@ -143,12 +131,9 @@ export function HermesTaskDialog({
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 bg-black/20"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 pointer-events-none">
       <div
-        className="bg-surface border border-border rounded-xl shadow-2xl w-[520px] max-w-[90vw] overflow-hidden"
+        className="bg-surface border border-border rounded-xl shadow-2xl w-[520px] max-w-[90vw] overflow-hidden pointer-events-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -202,53 +187,12 @@ export function HermesTaskDialog({
           </div>
         </div>
 
-        {/* Mode toggle */}
-        <div className="px-4 pt-3 pb-1 flex gap-1">
-          <button
-            onClick={() => setMode("autonomous")}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              mode === "autonomous"
-                ? "bg-hermes/15 text-hermes border border-hermes/30"
-                : "bg-black/5 text-text-muted hover:bg-black/10"
-            }`}
-          >
-            <Terminal size={13} />
-            <span>Autonomous Task</span>
-          </button>
-          <button
-            onClick={() => setMode("quick")}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              mode === "quick"
-                ? "bg-accent/15 text-accent border border-accent/30"
-                : "bg-black/5 text-text-muted hover:bg-black/10"
-            }`}
-          >
-            <FileText size={13} />
-            <span>Quick Text</span>
-          </button>
-        </div>
-
-        {/* Mode description */}
-        <div className="px-4 pb-1">
-          {mode === "autonomous" ? (
-            <p className="text-[11px] text-text-muted leading-relaxed">
-              Hermes uses its tools (web search, file system, terminal) to complete complex tasks
-              autonomously. Examples:{" "}
-              <span className="text-text-primary">
-                "Research the latest AI papers and write a summary"
-              </span>
-              ,{" "}
-              <span className="text-text-primary">"Count all .md files in ~/Documents"</span>
-            </p>
-          ) : (
-            <p className="text-[11px] text-text-muted leading-relaxed">
-              Quick text generation via Hermes API. Good for writing, editing, and content creation.
-              Examples:{" "}
-              <span className="text-text-primary">
-                "Write a paragraph about quantum computing"
-              </span>
-            </p>
-          )}
+        {/* Description */}
+        <div className="px-4 pt-3 pb-1">
+          <p className="text-[11px] text-text-muted leading-relaxed">
+            Tell Hermes what to do — write content, research a topic, count files, or anything else.
+            Hermes uses its tools (web search, file system, terminal) to complete your request.
+          </p>
         </div>
 
         {/* Input area */}
@@ -258,11 +202,7 @@ export function HermesTaskDialog({
             value={instruction}
             onChange={(e) => setInstruction(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder={
-              mode === "autonomous"
-                ? "What should Hermes do? (e.g. 'Research topic X and write a draft')"
-                : "What should Hermes write? (e.g. 'a paragraph about cats')"
-            }
+            placeholder='e.g. "Research the latest AI papers and write a summary" or "Write a paragraph about quantum computing"'
             disabled={isGenerating}
             rows={3}
             className="w-full px-3 py-2 rounded-lg border border-border bg-bg-primary text-text-primary text-sm outline-none focus:border-hermes resize-none disabled:opacity-50"
@@ -287,8 +227,8 @@ export function HermesTaskDialog({
               </>
             ) : (
               <>
-                <Bot size={14} />
-                <span>{mode === "autonomous" ? "Run Task" : "Generate"}</span>
+                <Sparkles size={14} />
+                <span>Run</span>
               </>
             )}
           </button>
@@ -303,10 +243,6 @@ export function HermesTaskDialog({
                 <p className="font-medium">Hermes not reachable</p>
                 <p className="text-red-400 mt-0.5">
                   {connectionError || "Check that Hermes gateway is running."}
-                </p>
-                <p className="text-red-400 mt-0.5">
-                  Run <code className="bg-red-100 dark:bg-red-900/50 px-1 rounded">hermes gateway run</code> in your
-                  terminal.
                 </p>
               </div>
             </div>
@@ -365,9 +301,7 @@ export function HermesTaskDialog({
         {!streamingText && !error && (
           <div className="px-4 pb-3">
             <p className="text-[10px] text-text-muted/60 text-center">
-              {mode === "autonomous"
-                ? "Hermes will use its tools to complete this task. Results may take a moment."
-                : "Press ⌘⏎ to generate, Esc to close"}
+              Press ⌘⏎ to run, Esc to close
             </p>
           </div>
         )}
