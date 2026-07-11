@@ -1,4 +1,4 @@
-import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen } from "lucide-react";
+import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Code2 } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface TitleBarProps {
@@ -12,6 +12,9 @@ interface TitleBarProps {
   onExportPdf: () => void;
   onToggleSidebar: () => void;
   sidebarVisible: boolean;
+  rawMode: boolean;
+  onToggleRawMode: () => void;
+  exporting?: boolean;
 }
 
 export function TitleBar({
@@ -25,6 +28,9 @@ export function TitleBar({
   onExportPdf,
   onToggleSidebar,
   sidebarVisible,
+  rawMode,
+  onToggleRawMode,
+  exporting = false,
 }: TitleBarProps) {
   return (
     <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-bg-primary select-none">
@@ -39,7 +45,12 @@ export function TitleBar({
           <Save size={16} />
         </button>
         <div className="w-px h-4 bg-border mx-1" />
-        <button onClick={onExportPdf} className="p-1.5 rounded hover:bg-black/5 transition-colors" title="Export PDF">
+        <button
+          onClick={onExportPdf}
+          disabled={exporting}
+          className={`p-1.5 rounded transition-colors ${exporting ? "opacity-40 cursor-not-allowed" : "hover:bg-black/5"}`}
+          title={exporting ? "Exporting PDF…" : "Export PDF"}
+        >
           <FileDown size={16} />
         </button>
         <div className="w-px h-4 bg-border mx-1" />
@@ -50,12 +61,21 @@ export function TitleBar({
         >
           <PanelRightOpen size={16} />
         </button>
+        <div className="w-px h-4 bg-border mx-1" />
+        <button
+          onClick={onToggleRawMode}
+          className={`p-1.5 rounded hover:bg-black/5 transition-colors text-xs font-medium ${rawMode ? "bg-accent/10 text-accent" : ""}`}
+          title="Toggle raw markdown (Cmd+Shift+M)"
+        >
+          <Code2 size={16} />
+        </button>
       </div>
 
       <div className="flex items-center gap-2 text-sm text-text-muted">
         <FileText size={14} />
         <span>{fileName}</span>
         {isDirty && <span className="text-accent font-bold">●</span>}
+        {rawMode && <span className="text-xs bg-accent/10 text-accent px-1.5 py-0.5 rounded">Source</span>}
       </div>
 
       <ThemeToggle theme={theme} onToggle={onToggleTheme} />
