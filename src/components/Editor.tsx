@@ -6,6 +6,7 @@ import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { Markdown } from "@tiptap/markdown";
+import { MermaidBlock } from "../extensions/MermaidBlock";
 import { TableContextMenu } from "./TableContextMenu";
 import { useEffect, useRef } from "react";
 import { readFile } from "@tauri-apps/plugin-fs";
@@ -103,6 +104,7 @@ export function TipTapEditor({ content, onUpdate, editorRef, fileDir, onEditorRe
       TableRow,
       TableCell,
       TableHeader,
+      MermaidBlock,
     ],
     content: "",
     contentType: "markdown",
