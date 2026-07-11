@@ -66,9 +66,9 @@ export function useHermes() {
     saveSettings(settings);
   }, [settings]);
 
-  // Auto-connect on startup
+  // Auto-connect on startup if URL and API key are configured
   useEffect(() => {
-    if (settings.apiUrl && connectionStatus === "idle") {
+    if (settings.apiUrl && settings.apiKey && connectionStatus === "idle") {
       connect();
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
