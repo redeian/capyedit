@@ -24,7 +24,6 @@ interface HermesTaskDialogProps {
     system?: string;
     onToken?: (token: string) => void;
   }) => Promise<string>;
-  onExecuteTask: (task: string) => Promise<string>;
   onInsertAtCursor: (text: string) => void;
   onCancel: () => void;
 }
@@ -42,7 +41,6 @@ export function HermesTaskDialog({
   connectionError,
   onConnect,
   onGenerate,
-  onExecuteTask,
   onInsertAtCursor,
   onCancel,
 }: HermesTaskDialogProps) {
@@ -50,7 +48,6 @@ export function HermesTaskDialog({
   const [streamingText, setStreamingText] = useState("");
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [lastTask, setLastTask] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Reset state when dialog opens/closes
@@ -62,7 +59,6 @@ export function HermesTaskDialog({
       setStreamingText("");
       setResult(null);
       setError(null);
-      setLastTask(null);
     }
   }, [open]);
 
@@ -93,7 +89,6 @@ export function HermesTaskDialog({
     setError(null);
     setStreamingText("");
     setResult(null);
-    setLastTask(task);
 
     try {
       // Use streaming generate for real-time feedback

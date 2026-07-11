@@ -416,7 +416,6 @@ function App() {
         connectionError={hermes.connectionError}
         onConnect={hermes.connect}
         onGenerate={hermes.generate}
-        onExecuteTask={hermes.executeTask}
         onInsertAtCursor={handleInsertAtCursor}
         onCancel={hermes.cancel}
       />

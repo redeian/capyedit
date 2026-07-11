@@ -73,6 +73,7 @@ export function AIEditToolbar({
   onInsertAtCursor,
   onCancel,
   onClose,
+  onHermesOpen,
 }: AIEditToolbarProps) {
   const [instruction, setInstruction] = useState("");
   const [iconPos, setIconPos] = useState<{ top: number; left: number } | null>(null);
