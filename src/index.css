@@ -9,6 +9,7 @@
   --color-accent: var(--accent);
   --color-border: var(--border);
   --color-surface: var(--surface);
+  --color-hermes: var(--hermes);
 }
 
 /* Light theme (default) */
@@ -22,6 +23,7 @@
   --accent: #3b82f6;
   --border: #e5e7eb;
   --surface: #ffffff;
+  --hermes: #8B5CF6;
 }
 
 /* Green theme */
@@ -34,6 +36,7 @@
   --accent: #4caf50;
   --border: #c8e6c9;
   --surface: #f5faf5;
+  --hermes: #A78BFA;
 }
 
 body {
