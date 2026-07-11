@@ -7,6 +7,7 @@ import {
   Bot,
   FileText,
   Sparkles,
+  TextSelect,
 } from "lucide-react";
 
 interface HermesTaskDialogProps {
@@ -26,6 +27,8 @@ interface HermesTaskDialogProps {
   }) => Promise<string>;
   onInsertAtCursor: (text: string) => void;
   onCancel: () => void;
+  selectedText?: string;
+  editorContent?: string;
 }
 
 const SYSTEM_PROMPT = `You are Hermes, an autonomous AI agent with full tool access (web search, file system, terminal). Complete the user's request using your tools when needed. For writing tasks, respond with ONLY the generated text — no explanations, no preamble, no markdown code fences. For research or file tasks, use your tools and return the complete result.`;
@@ -43,12 +46,18 @@ export function HermesTaskDialog({
   onGenerate,
   onInsertAtCursor,
   onCancel,
+  selectedText = "",
+  editorContent = "",
 }: HermesTaskDialogProps) {
   const [instruction, setInstruction] = useState("");
   const [streamingText, setStreamingText] = useState("");
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [includeText, setIncludeText] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  const hasSelection = selectedText.trim().length > 0;
+  const contextText = hasSelection ? selectedText : editorContent;
 
   // Reset state when dialog opens/closes
   useEffect(() => {
@@ -59,6 +68,7 @@ export function HermesTaskDialog({
       setStreamingText("");
       setResult(null);
       setError(null);
+      setIncludeText(false);
     }
   }, [open]);
 
@@ -90,11 +100,17 @@ export function HermesTaskDialog({
     setStreamingText("");
     setResult(null);
 
+    // Build the prompt with optional context
+    let fullPrompt = task;
+    if (includeText && contextText) {
+      const label = hasSelection ? "SELECTED TEXT" : "DOCUMENT CONTENT";
+      fullPrompt = `${task}\n\n---\n${label}:\n${contextText}`;
+    }
+
     try {
-      // Use streaming generate for real-time feedback
       setStreamingText("Hermes is working...\n\n");
       const resultText = await onGenerate({
-        prompt: task,
+        prompt: fullPrompt,
         system: SYSTEM_PROMPT,
         onToken: (token) => setStreamingText((prev) => prev + token),
       });
@@ -107,7 +123,7 @@ export function HermesTaskDialog({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Hermes task failed.");
     }
-  }, [instruction, onGenerate]);
+  }, [instruction, includeText, contextText, hasSelection, onGenerate]);
 
   const handleInsert = useCallback(() => {
     if (result) {
@@ -154,7 +170,6 @@ export function HermesTaskDialog({
             )}
           </div>
           <div className="flex items-center gap-2">
-            {/* Connection status */}
             {connectionStatus === "connected" && (
               <span className="text-[10px] text-green-600 font-medium flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
@@ -173,10 +188,7 @@ export function HermesTaskDialog({
                 Connecting…
               </span>
             )}
-            <button
-              onClick={onClose}
-              className="p-0.5 rounded hover:bg-black/5 transition-colors"
-            >
+            <button onClick={onClose} className="p-0.5 rounded hover:bg-black/5 transition-colors">
               <X size={14} className="text-text-muted" />
             </button>
           </div>
@@ -186,9 +198,39 @@ export function HermesTaskDialog({
         <div className="px-4 pt-3 pb-1">
           <p className="text-[11px] text-text-muted leading-relaxed">
             Tell Hermes what to do — write content, research a topic, count files, or anything else.
-            Hermes uses its tools (web search, file system, terminal) to complete your request.
           </p>
         </div>
+
+        {/* Include text toggle */}
+        {contextText && (
+          <div className="px-4 pb-1">
+            <button
+              onClick={() => setIncludeText(!includeText)}
+              className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+                includeText
+                  ? "bg-hermes/15 text-hermes border border-hermes/30"
+                  : "bg-black/5 text-text-muted hover:bg-black/10"
+              }`}
+            >
+              <TextSelect size={12} />
+              <span>
+                {includeText ? "Include" : "Include"}{" "}
+                {hasSelection
+                  ? `selected text (${selectedText.length} chars)`
+                  : `page content (${editorContent.length} chars)`}
+              </span>
+            </button>
+          </div>
+        )}
+
+        {/* Context preview when toggled on */}
+        {includeText && contextText && (
+          <div className="px-4 pb-1">
+            <div className="text-[10px] text-text-muted bg-black/5 rounded-lg p-2 max-h-20 overflow-y-auto whitespace-pre-wrap leading-relaxed line-clamp-3 font-mono">
+              {contextText.slice(0, 300)}{contextText.length > 300 ? "…" : ""}
+            </div>
+          </div>
+        )}
 
         {/* Input area */}
         <div className="px-4 py-2">
@@ -197,7 +239,11 @@ export function HermesTaskDialog({
             value={instruction}
             onChange={(e) => setInstruction(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder='e.g. "Research the latest AI papers and write a summary" or "Write a paragraph about quantum computing"'
+            placeholder={
+              hasSelection
+                ? 'e.g. "Improve this text" or "Translate to Thai"'
+                : 'e.g. "Research the latest AI papers" or "Write a paragraph about quantum computing"'
+            }
             disabled={isGenerating}
             rows={3}
             className="w-full px-3 py-2 rounded-lg border border-border bg-bg-primary text-text-primary text-sm outline-none focus:border-hermes resize-none disabled:opacity-50"

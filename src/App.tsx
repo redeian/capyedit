@@ -417,6 +417,8 @@ function App() {
         onGenerate={hermes.generate}
         onInsertAtCursor={handleInsertAtCursor}
         onCancel={hermes.cancel}
+        selectedText={selectedText}
+        editorContent={fileState.content}
       />
 
       {ollama.isGenerating && (
