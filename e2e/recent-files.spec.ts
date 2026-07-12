@@ -42,14 +42,16 @@ test.describe("Recent Files", () => {
     await page.locator('button[title*="Open file"]').click();
     await page.waitForTimeout(500);
 
-    // Accept the confirm dialog
-    page.on("dialog", (d) => d.accept());
-
     // Hover the "Recent" header to reveal the hidden "Clear all" button
     await page.getByText("Recent").hover();
     await page.waitForTimeout(100);
 
+    // First click: "Clear all" changes to "Clear?"
     await page.getByText("Clear all").click();
+    await page.waitForTimeout(100);
+
+    // Second click: confirm
+    await page.getByText("Clear?").click();
     await page.waitForTimeout(200);
 
     await expect(page.getByText("Recent")).not.toBeVisible();

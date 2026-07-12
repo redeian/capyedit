@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { X, FileText, Clock } from "lucide-react";
+import { X, FileText } from "lucide-react";
 import type { RecentFile } from "../hooks/useRecentFiles";
 
 interface HeadingItem {
@@ -25,6 +25,7 @@ export function Sidebar({
   onClearRecent,
 }: SidebarProps) {
   const [headings, setHeadings] = useState<HeadingItem[]>([]);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) {
@@ -89,14 +90,22 @@ export function Sidebar({
             </span>
             <button
               onClick={() => {
-                if (window.confirm("Clear all recent files?")) {
+                if (confirmClear) {
                   onClearRecent();
+                  setConfirmClear(false);
+                } else {
+                  setConfirmClear(true);
                 }
               }}
-              className="opacity-0 group-hover:opacity-100 text-[10px] text-text-muted/30 hover:text-red-500 transition-all px-1.5 py-0.5 rounded-[4px] hover:bg-black/[0.04]"
-              title="Clear all recent files"
+              onBlur={() => setConfirmClear(false)}
+              className={`opacity-0 group-hover:opacity-100 text-[10px] transition-all px-1.5 py-0.5 rounded-[4px] ${
+                confirmClear
+                  ? "text-red-500 bg-red-500/10 hover:bg-red-500/20"
+                  : "text-text-muted/30 hover:text-red-500 hover:bg-black/[0.04]"
+              }`}
+              title={confirmClear ? "Click again to confirm" : "Clear all recent files"}
             >
-              Clear all
+              {confirmClear ? "Clear?" : "Clear all"}
             </button>
           </div>
           <div className="space-y-[1px]">
