@@ -298,6 +298,10 @@ function App() {
       // Numbered list (Ctrl+Shift+7) are handled natively by TipTap's
       // StarterKit — don't duplicate them here or they'll double-toggle.
       else if (mod && !rawMode && editor) {
+        // Skip standard browser shortcuts — let them pass through
+        const browserShortcuts = ["c", "v", "x", "a", "z", "y"];
+        if (!e.shiftKey && browserShortcuts.includes(e.key)) return;
+
         if (!e.shiftKey) {
           if (e.key === "0") { e.preventDefault(); editor.chain().focus().setParagraph().run(); }
           else if (e.key === "1") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 1 }).run(); }
