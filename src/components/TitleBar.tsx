@@ -154,33 +154,6 @@ export function TitleBar({
           {menuOpen && (
             <div className="absolute right-0 top-full mt-1 bg-surface border border-border rounded-lg shadow-xl py-1 min-w-[180px] z-50">
               <button
-                onClick={() => { closeMenu(); onNew(); }}
-                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors"
-              >
-                <Plus size={14} className="text-text-muted" />
-                <span>New</span>
-                <span className="ml-auto text-[10px] text-text-muted font-mono">⌘N</span>
-              </button>
-              <button
-                onClick={() => { closeMenu(); onOpen(); }}
-                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors"
-              >
-                <FolderOpen size={14} className="text-text-muted" />
-                <span>Open</span>
-                <span className="ml-auto text-[10px] text-text-muted font-mono">⌘O</span>
-              </button>
-              <button
-                onClick={() => { closeMenu(); onSave(); }}
-                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors"
-              >
-                <Save size={14} className="text-text-muted" />
-                <span>Save</span>
-                <span className="ml-auto text-[10px] text-text-muted font-mono">⌘S</span>
-              </button>
-
-              <div className="h-px bg-border my-1" />
-
-              <button
                 onClick={() => { closeMenu(); onOpenAISettings(); }}
                 className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors"
               >

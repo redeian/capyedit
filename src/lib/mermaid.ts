@@ -2,6 +2,11 @@ import mermaid from "mermaid";
 
 let initialized = false;
 
+// Exported for testing — allows tests to reset module state between runs
+export function __resetMermaidInit(): void {
+  initialized = false;
+}
+
 type MermaidTheme = "default" | "forest";
 
 const themeMap: Record<string, MermaidTheme> = {

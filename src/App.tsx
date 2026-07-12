@@ -5,6 +5,7 @@ import { writeFile } from "@tauri-apps/plugin-fs";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { useTheme } from "./hooks/useTheme";
 import { useFileOps } from "./hooks/useFileOps";
+import { useRecentFiles } from "./hooks/useRecentFiles";
 import { useImagePaste } from "./hooks/useImagePaste";
 import { useFileDrop } from "./hooks/useFileDrop";
 import { useOllama } from "./hooks/useOllama";
@@ -23,6 +24,7 @@ import { exportToPdf } from "./lib/pdf";
 function App() {
   const { theme, toggleTheme } = useTheme();
   const { fileState, updateContent, openFile, saveFile, saveFileAs, newFile, loadFile } = useFileOps();
+  const { recentFiles, addRecentFile, removeRecentFile, clearRecentFiles } = useRecentFiles();
   const editorRef = useRef<Editor | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [sidebarVisible, setSidebarVisible] = useState(true);
@@ -63,6 +65,34 @@ function App() {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [fileState.isDirty]);
 
+  // ── File open/load wrappers (defined before use) ──
+
+  const handleLoadFile = useCallback(
+    async (path: string) => {
+      try {
+        await loadFile(path);
+      } catch (err) {
+        setError(`Failed to open file: ${err}`);
+      }
+    },
+    [loadFile],
+  );
+
+  const handleOpenFile = useCallback(async () => {
+    try {
+      await openFile();
+    } catch (err) {
+      setError(`Failed to open file: ${err}`);
+    }
+  }, [openFile]);
+
+  // Track file in recent files whenever fileState.path changes (file opened/loaded)
+  useEffect(() => {
+    if (fileState.path && fileState.name) {
+      addRecentFile(fileState.path, fileState.name);
+    }
+  }, [fileState.path, fileState.name, addRecentFile]);
+
   // Image paste (only in WYSIWYG mode)
   useImagePaste({
     editor: rawMode ? null : editor,
@@ -74,11 +104,11 @@ function App() {
   // File drag-and-drop
   const handleDropOpen = useCallback(async (path: string) => {
     try {
-      await loadFile(path);
+      await handleLoadFile(path);
     } catch (err) {
       setError(`Failed to open dropped file: ${err}`);
     }
-  }, [loadFile]);
+  }, [handleLoadFile]);
 
   useFileDrop({
     editor: rawMode ? null : editor,
@@ -136,14 +166,14 @@ function App() {
       unlisten = await getCurrentWebview().listen("tauri://open-file", (event: any) => {
         const path = event.payload;
         if (path && typeof path === "string") {
-          loadFile(path).catch((err) => setError(`Failed to open file: ${err}`));
+          handleLoadFile(path);
         }
       });
     };
 
     setup();
     return () => { unlisten?.(); };
-  }, [loadFile]);
+  }, [handleLoadFile]);
 
   // PDF export
   const handleExportPdf = useCallback(async () => {
@@ -242,7 +272,7 @@ function App() {
     const handler = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key === "n") { e.preventDefault(); handleNewFile(); }
-      else if (mod && e.key === "o") { e.preventDefault(); openFile(); }
+      else if (mod && e.key === "o") { e.preventDefault(); handleOpenFile(); }
       else if (mod && e.key === "s") {
         e.preventDefault();
         if (e.shiftKey) saveFileAs(); else saveFile();
@@ -285,7 +315,7 @@ function App() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [handleNewFile, openFile, saveFile, saveFileAs, editor, rawMode]);
+  }, [handleNewFile, handleOpenFile, saveFile, saveFileAs, editor, rawMode]);
 
   // Handle macOS menu bar events
   useEffect(() => {
@@ -303,7 +333,7 @@ function App() {
     const setup = async () => {
       const { listen } = await import("@tauri-apps/api/event");
       unlistenNew = await listen("menu-new", () => handleNewFile());
-      unlistenOpen = await listen("menu-open", () => openFile());
+      unlistenOpen = await listen("menu-open", () => handleOpenFile());
       unlistenSave = await listen("menu-save", () => saveFile());
       unlistenSaveAs = await listen("menu-save-as", () => saveFileAs());
       unlistenExportPdf = await listen("menu-export-pdf", () => handleExportPdf());
@@ -327,7 +357,7 @@ function App() {
       unlistenAISettings?.();
       unlistenShortcuts?.();
     };
-  }, [handleNewFile, openFile, saveFile, saveFileAs, handleExportPdf, setSidebarVisible, setRawMode, setHermesDialogOpen, setAiSettingsOpen, setShortcutsHelpOpen]);
+  }, [handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, setSidebarVisible, setRawMode, setHermesDialogOpen, setAiSettingsOpen, setShortcutsHelpOpen]);
 
   return (
     <div className="h-screen flex flex-col">
@@ -337,7 +367,7 @@ function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onNew={handleNewFile}
-        onOpen={openFile}
+        onOpen={handleOpenFile}
         onSave={saveFile}
         onExportPdf={handleExportPdf}
         onToggleSidebar={() => setSidebarVisible((v) => !v)}
@@ -360,10 +390,13 @@ function App() {
       <div className="flex flex-1 overflow-hidden">
         {sidebarVisible && (
           <aside className="w-56 border-r border-border bg-bg-sidebar overflow-y-auto flex flex-col shrink-0">
-            <div className="p-3 text-xs font-medium text-text-muted uppercase tracking-wider border-b border-border">
-              Outline
-            </div>
-            <Sidebar editor={editor} />
+            <Sidebar
+              editor={editor}
+              recentFiles={recentFiles}
+              onOpenRecent={handleLoadFile}
+              onRemoveRecent={removeRecentFile}
+              onClearRecent={clearRecentFiles}
+            />
           </aside>
         )}
         {rawMode ? (

@@ -1,0 +1,110 @@
+import { describe, it, expect } from "vitest";
+import { markdownToHtml } from "./markdown";
+
+describe("markdownToHtml", () => {
+  it("returns empty string for empty input", () => {
+    expect(markdownToHtml("")).toBe("");
+    expect(markdownToHtml(null as unknown as string)).toBe("");
+    expect(markdownToHtml(undefined as unknown as string)).toBe("");
+  });
+
+  it("converts headings", () => {
+    expect(markdownToHtml("# H1")).toBe("<h1>H1</h1>");
+    expect(markdownToHtml("## H2")).toBe("<h2>H2</h2>");
+    expect(markdownToHtml("### H3")).toBe("<h3>H3</h3>");
+    expect(markdownToHtml("#### H4")).toBe("<h4>H4</h4>");
+    expect(markdownToHtml("##### H5")).toBe("<h5>H5</h5>");
+    expect(markdownToHtml("###### H6")).toBe("<h6>H6</h6>");
+  });
+
+  it("converts bold and italic", () => {
+    expect(markdownToHtml("**bold**")).toBe("<p><strong>bold</strong></p>");
+    expect(markdownToHtml("*italic*")).toBe("<p><em>italic</em></p>");
+    expect(markdownToHtml("***bold italic***")).toBe("<p><strong><em>bold italic</em></strong></p>");
+  });
+
+  it("converts inline code", () => {
+    expect(markdownToHtml("`code`")).toBe("<p><code>code</code></p>");
+  });
+
+  it("converts images", () => {
+    expect(markdownToHtml("![alt](img.png)")).toBe('<p><img src="img.png" alt="alt" /></p>');
+  });
+
+  it("converts links", () => {
+    expect(markdownToHtml("[text](url)")).toBe('<p><a href="url">text</a></p>');
+  });
+
+  it("converts unordered lists", () => {
+    const input = "- item 1\n- item 2";
+    const result = markdownToHtml(input);
+    expect(result).toContain("<ul>");
+    expect(result).toContain("<li>item 1</li>");
+    expect(result).toContain("<li>item 2</li>");
+    expect(result).toContain("</ul>");
+  });
+
+  it("converts ordered lists", () => {
+    const input = "1. first\n2. second";
+    const result = markdownToHtml(input);
+    expect(result).toContain("<ol>");
+    expect(result).toContain("<li>first</li>");
+    expect(result).toContain("<li>second</li>");
+    expect(result).toContain("</ol>");
+  });
+
+  it("wraps paragraphs", () => {
+    expect(markdownToHtml("Hello world")).toBe("<p>Hello world</p>");
+  });
+
+  it("converts horizontal rules", () => {
+    expect(markdownToHtml("---")).toBe("<hr />");
+  });
+
+  it("handles mixed content", () => {
+    const input = `# Title\n\nSome **bold** text with *italic*.\n\n- list item\n- another item`;
+
+    const result = markdownToHtml(input);
+    expect(result).toContain("<h1>Title</h1>");
+    expect(result).toContain("<strong>bold</strong>");
+    expect(result).toContain("<em>italic</em>");
+    expect(result).toContain("<ul>");
+  });
+
+  it("escapes HTML in markdown source", () => {
+    const result = markdownToHtml("<script>alert('xss')</script>");
+    expect(result).not.toContain("<script>");
+    expect(result).toContain("&lt;script&gt;");
+  });
+
+  it("handles list with asterisk syntax", () => {
+    const result = markdownToHtml("* item");
+    expect(result).toContain("<ul>");
+    expect(result).toContain("<li>item</li>");
+  });
+
+  it("closes lists properly when transitioning to paragraph", () => {
+    const input = "- item\n\nparagraph";
+    const result = markdownToHtml(input);
+    expect(result).toContain("</ul>");
+    expect(result).toContain("<p>paragraph</p>");
+  });
+
+  // ── Known parser limitations (documented behavior) ──
+
+  it("blockquotes: > is HTML-escaped before parsing, so not converted", () => {
+    // The parser escapes HTML entities BEFORE markdown parsing,
+    // so > becomes &gt; and the blockquote regex never matches.
+    expect(markdownToHtml("> quote")).toBe("<p>&gt; quote</p>");
+  });
+
+  it("code blocks: inline backtick regex fires before fenced block regex", () => {
+    // The inline code regex `([^`]+)` matches the first pair of backticks
+    // inside ```lang, so fenced code blocks are not handled correctly.
+    const input = "```js\nconsole.log('hi')\n```";
+    const result = markdownToHtml(input);
+    // Inline code matches the opening backticks first
+    expect(result).toContain("<code>");
+    expect(result).not.toContain("<pre>");
+  });
+});
