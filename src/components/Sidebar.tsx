@@ -83,8 +83,21 @@ export function Sidebar({
       {/* Recent Files — Apple Notes style */}
       {recentFiles.length > 0 && (
         <div className="pt-3 pb-1.5">
-          <div className="px-4 pb-1.5 text-[11px] font-medium text-text-muted/60 tracking-normal select-none">
-            Recent
+          <div className="group flex items-center justify-between px-4 pb-1.5">
+            <span className="text-[11px] font-medium text-text-muted/60 tracking-normal select-none">
+              Recent
+            </span>
+            <button
+              onClick={() => {
+                if (window.confirm("Clear all recent files?")) {
+                  onClearRecent();
+                }
+              }}
+              className="opacity-0 group-hover:opacity-100 text-[10px] text-text-muted/30 hover:text-red-500 transition-all px-1.5 py-0.5 rounded-[4px] hover:bg-black/[0.04]"
+              title="Clear all recent files"
+            >
+              Clear all
+            </button>
           </div>
           <div className="space-y-[1px]">
             {recentFiles.map((file) => (
@@ -118,14 +131,6 @@ export function Sidebar({
               </div>
             ))}
           </div>
-          {recentFiles.length > 0 && (
-            <button
-              onClick={onClearRecent}
-              className="w-full px-4 pt-1.5 pb-0 text-[11px] text-text-muted/40 hover:text-text-muted/70 transition-colors text-left"
-            >
-              Clear all
-            </button>
-          )}
         </div>
       )}
 
