@@ -17,6 +17,7 @@ pub fn run() {
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_shell::init())
     .plugin(tauri_plugin_http::init())
+    .plugin(tauri_plugin_clipboard_manager::init())
     .setup(|app| {
       // Build macOS menu bar
       let new_item = MenuItemBuilder::with_id("new", "New").accelerator("CmdOrCtrl+N").build(app)?;
@@ -43,6 +44,18 @@ pub fn run() {
         .item(&toggle_source_item)
         .build()?;
 
+      // Edit menu — required on macOS for Cmd+C/V/X/A/Z to work
+      let edit_menu = SubmenuBuilder::new(app, "Edit")
+        .undo()
+        .redo()
+        .separator()
+        .cut()
+        .copy()
+        .paste()
+        .separator()
+        .select_all()
+        .build()?;
+
       let ai_settings_item = MenuItemBuilder::with_id("ai_settings", "AI Settings").accelerator("CmdOrCtrl+J").build(app)?;
       let hermes_item = MenuItemBuilder::with_id("hermes", "Hermes Agent").accelerator("CmdOrCtrl+Shift+H").build(app)?;
 
@@ -59,6 +72,7 @@ pub fn run() {
 
       let menu = MenuBuilder::new(app)
         .item(&file_menu)
+        .item(&edit_menu)
         .item(&view_menu)
         .item(&tools_menu)
         .item(&help_menu)
