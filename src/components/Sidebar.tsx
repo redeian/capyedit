@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { Clock, X, Trash2, FileText } from "lucide-react";
+import { X, FileText, Clock } from "lucide-react";
 import type { RecentFile } from "../hooks/useRecentFiles";
 
 interface HeadingItem {
@@ -25,7 +25,6 @@ export function Sidebar({
   onClearRecent,
 }: SidebarProps) {
   const [headings, setHeadings] = useState<HeadingItem[]>([]);
-  const [showRecent, setShowRecent] = useState(true);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) {
@@ -76,96 +75,82 @@ export function Sidebar({
     if (diffMins < 60) return `${diffMins}m ago`;
     if (diffHours < 24) return `${diffHours}h ago`;
     if (diffDays < 7) return `${diffDays}d ago`;
-    return date.toLocaleDateString();
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   };
 
   return (
     <div className="flex flex-col h-full">
-      {/* Recent Files */}
+      {/* Recent Files — Apple Notes style */}
       {recentFiles.length > 0 && (
-        <div className="border-b border-border">
-          <button
-            onClick={() => setShowRecent(!showRecent)}
-            className="flex items-center gap-1.5 w-full px-3 py-2 text-xs font-medium text-text-muted uppercase tracking-wider hover:text-text-primary transition-colors"
-          >
-            <Clock size={12} />
-            <span className="flex-1 text-left">Recent</span>
-            <span className="text-[10px] text-text-muted">{recentFiles.length}</span>
-            <svg
-              className={`w-3 h-3 transition-transform ${showRecent ? "rotate-90" : ""}`}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-          </button>
-
-          {showRecent && (
-            <div className="pb-2">
-              {recentFiles.map((file) => (
-                <div
-                  key={file.path}
-                  className="group flex items-center gap-1.5 px-2 py-1 mx-1.5 rounded hover:bg-black/5 transition-colors cursor-pointer"
-                  onClick={() => onOpenRecent(file.path)}
-                  title={file.path}
-                >
-                  <FileText size={12} className="text-text-muted shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <div className="text-xs text-text-primary truncate">
-                      {file.name}
-                    </div>
-                    <div className="text-[10px] text-text-muted">
-                      {formatDate(file.openedAt)}
-                    </div>
-                  </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRemoveRecent(file.path);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-black/10 transition-all shrink-0"
-                    title="Remove from recent"
-                  >
-                    <X size={10} className="text-text-muted" />
-                  </button>
-                </div>
-              ))}
-              <button
-                onClick={onClearRecent}
-                className="flex items-center gap-1 w-full px-3 py-1 text-[10px] text-text-muted hover:text-red-500 transition-colors"
+        <div className="pt-3 pb-1.5">
+          <div className="px-4 pb-1.5 text-[11px] font-medium text-text-muted/60 tracking-normal select-none">
+            Recent
+          </div>
+          <div className="space-y-[1px]">
+            {recentFiles.map((file) => (
+              <div
+                key={file.path}
+                className="group relative flex items-center gap-2.5 px-4 py-2 rounded-none cursor-pointer transition-colors hover:bg-black/[0.03] active:bg-black/[0.06]"
+                onClick={() => onOpenRecent(file.path)}
+                title={file.path}
               >
-                <Trash2 size={10} />
-                <span>Clear all</span>
-              </button>
-            </div>
+                <div className="shrink-0 w-7 h-7 rounded-[7px] bg-black/[0.04] flex items-center justify-center">
+                  <FileText size={13} className="text-text-muted/70" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[13px] font-medium text-text-primary leading-tight truncate">
+                    {file.name.replace(/\.(md|txt|markdown)$/, "")}
+                  </div>
+                  <div className="text-[11px] text-text-muted/50 mt-0.5">
+                    {formatDate(file.openedAt)}
+                  </div>
+                </div>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemoveRecent(file.path);
+                  }}
+                  className="opacity-0 group-hover:opacity-100 absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-black/[0.06] transition-all"
+                  title="Remove"
+                >
+                  <X size={12} className="text-text-muted/40" />
+                </button>
+              </div>
+            ))}
+          </div>
+          {recentFiles.length > 0 && (
+            <button
+              onClick={onClearRecent}
+              className="w-full px-4 pt-1.5 pb-0 text-[11px] text-text-muted/40 hover:text-text-muted/70 transition-colors text-left"
+            >
+              Clear all
+            </button>
           )}
         </div>
       )}
 
+      {/* Divider */}
+      <div className="mx-4 h-px bg-border/60" />
+
       {/* Outline */}
-      <div className="p-3 text-xs font-medium text-text-muted uppercase tracking-wider border-b border-border">
+      <div className="px-4 pt-3 pb-1.5 text-[11px] font-medium text-text-muted/60 tracking-normal select-none">
         Outline
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto px-3 pb-3">
         {headings.length === 0 ? (
-          <div className="p-4 text-sm text-text-muted text-center">
-            No headings found
+          <div className="px-1 pt-4 text-[13px] text-text-muted/40 text-center leading-relaxed">
+            No headings yet
           </div>
         ) : (
-          <nav className="p-2 space-y-0.5">
+          <nav className="space-y-[1px]">
             {headings.map((h, i) => (
               <button
                 key={`${h.pos}-${i}`}
                 onClick={() => scrollToHeading(h.pos)}
-                className="w-full text-left px-2 py-1 rounded text-sm hover:bg-black/5 transition-colors truncate"
-                style={{ paddingLeft: `${8 + (h.level - 1) * 16}px` }}
+                className="w-full text-left px-3 py-1.5 rounded-[6px] text-[13px] text-text-muted/80 hover:text-text-primary hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors truncate"
+                style={{ paddingLeft: `${12 + (h.level - 1) * 14}px` }}
               >
-                <span className="text-xs text-text-muted mr-1.5 font-mono">
-                  H{h.level}
-                </span>
                 {h.text}
               </button>
             ))}
