@@ -1,6 +1,6 @@
 import { useRef, useEffect, useCallback, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { save } from "@tauri-apps/plugin-dialog";
+import { save, confirm } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { useTheme } from "./hooks/useTheme";
@@ -257,11 +257,11 @@ function App() {
   );
 
   // Confirm before discarding unsaved changes
-  const handleNewFile = useCallback(() => {
+  const handleNewFile = useCallback(async () => {
     const message = fileState.isDirty
       ? "You have unsaved changes. Create a new document anyway?"
       : "Clear the current document and start a new one?";
-    const confirmed = window.confirm(message);
+    const confirmed = await confirm(message, { title: "New Document", kind: "warning" });
     if (!confirmed) return;
     newFile();
   }, [fileState.isDirty, newFile]);
