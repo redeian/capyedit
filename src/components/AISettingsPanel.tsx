@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { X, RefreshCw, Check, AlertCircle, Loader2, Sparkles, Bot } from "lucide-react";
+import { X, RefreshCw, Check, AlertCircle, Loader2, Sparkles, Bot, HelpCircle } from "lucide-react";
 
 interface AISettingsPanelProps {
   open: boolean;
@@ -55,6 +55,7 @@ export function AISettingsPanel({
   const [localHermesUrl, setLocalHermesUrl] = useState(hermesUrl);
   const [localHermesCli, setLocalHermesCli] = useState(hermesCliCommand);
   const [localHermesApiKey, setLocalHermesApiKey] = useState(hermesApiKey);
+  const [helpOpen, setHelpOpen] = useState(false);
   const urlInputRef = useRef<HTMLInputElement>(null);
   const hermesUrlInputRef = useRef<HTMLInputElement>(null);
 
@@ -111,12 +112,21 @@ export function AISettingsPanel({
             <Sparkles size={18} className="text-accent" />
             <h2 className="text-sm font-semibold text-text-primary">AI Settings</h2>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded hover:bg-black/5 transition-colors active:scale-[0.97]"
-          >
-            <X size={16} className="text-text-muted" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setHelpOpen(!helpOpen)}
+              className={`p-1 rounded transition-colors active:scale-[0.97] ${helpOpen ? "bg-accent/10 text-accent" : "hover:bg-black/5 text-text-muted"}`}
+              title={helpOpen ? "Hide setup instructions" : "Show setup instructions"}
+            >
+              <HelpCircle size={16} />
+            </button>
+            <button
+              onClick={onClose}
+              className="p-1 rounded hover:bg-black/5 transition-colors active:scale-[0.97]"
+            >
+              <X size={16} className="text-text-muted" />
+            </button>
+          </div>
         </div>
 
         {/* Body */}
@@ -199,16 +209,29 @@ export function AISettingsPanel({
             )}
           </div>
 
-          {/* Help text */}
-          <div className="text-xs text-text-muted leading-relaxed pt-1">
-            <p className="font-medium mb-1">How to use:</p>
-            <ol className="list-decimal list-inside space-y-0.5">
-              <li>Install & run <a href="https://ollama.com" target="_blank" rel="noopener" className="text-accent underline">Ollama</a></li>
-              <li>Pull a model: <code className="text-text-primary bg-black/5 px-1 rounded">ollama pull llama3.2</code></li>
-              <li>Click Connect above</li>
-              <li>Select text in the editor → AI edit toolbar appears</li>
-            </ol>
-          </div>
+          {/* Help section — collapsible */}
+          {helpOpen && (
+            <div className="text-xs text-text-muted leading-relaxed space-y-4">
+              <div>
+                <p className="font-medium mb-1">How to use Ollama:</p>
+                <ol className="list-decimal list-inside space-y-0.5">
+                  <li>Install & run <a href="https://ollama.com" target="_blank" rel="noopener" className="text-accent underline">Ollama</a></li>
+                  <li>Pull a model: <code className="text-text-primary bg-black/5 px-1 rounded">ollama pull llama3.2</code></li>
+                  <li>Click Connect above</li>
+                  <li>Select text in the editor → AI edit toolbar appears</li>
+                </ol>
+              </div>
+              <div>
+                <p className="font-medium mb-1">How to use Hermes:</p>
+                <ol className="list-decimal list-inside space-y-0.5">
+                  <li>Install <a href="https://hermes-agent.nousresearch.com" target="_blank" rel="noopener" className="text-hermes underline">Hermes Agent</a></li>
+                  <li>Run: <code className="text-text-primary bg-black/5 px-1 rounded">hermes gateway run</code></li>
+                  <li>Click Connect above</li>
+                  <li>Click the <Bot size={12} className="inline" /> button in the toolbar to send tasks</li>
+                </ol>
+              </div>
+            </div>
+          )}
 
           {/* ── Divider ── */}
           <div className="border-t border-border pt-4 mt-4">
@@ -331,16 +354,18 @@ export function AISettingsPanel({
               )}
             </div>
 
-            {/* Help text */}
-            <div className="text-xs text-text-muted leading-relaxed pt-1">
-              <p className="font-medium mb-1">How to use Hermes:</p>
-              <ol className="list-decimal list-inside space-y-0.5">
-                <li>Install <a href="https://hermes-agent.nousresearch.com" target="_blank" rel="noopener" className="text-hermes underline">Hermes Agent</a></li>
-                <li>Run: <code className="text-text-primary bg-black/5 px-1 rounded">hermes gateway run</code></li>
-                <li>Click Connect above</li>
-                <li>Click the <Bot size={12} className="inline" /> button in the toolbar to send tasks</li>
-              </ol>
-            </div>
+            {/* Help section — collapsible */}
+            {helpOpen && (
+              <div className="text-xs text-text-muted leading-relaxed pt-1">
+                <p className="font-medium mb-1">How to use Hermes:</p>
+                <ol className="list-decimal list-inside space-y-0.5">
+                  <li>Install <a href="https://hermes-agent.nousresearch.com" target="_blank" rel="noopener" className="text-hermes underline">Hermes Agent</a></li>
+                  <li>Run: <code className="text-text-primary bg-black/5 px-1 rounded">hermes gateway run</code></li>
+                  <li>Click Connect above</li>
+                  <li>Click the <Bot size={12} className="inline" /> button in the toolbar to send tasks</li>
+                </ol>
+              </div>
+            )}
           </div>
         </div>
       </div>
