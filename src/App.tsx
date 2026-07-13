@@ -258,11 +258,13 @@ function App() {
 
   // Confirm before discarding unsaved changes
   const handleNewFile = useCallback(async () => {
-    const message = fileState.isDirty
-      ? "You have unsaved changes. Create a new document anyway?"
-      : "Clear the current document and start a new one?";
-    const confirmed = await confirm(message, { title: "New Document", kind: "warning" });
-    if (!confirmed) return;
+    if (fileState.isDirty) {
+      const confirmed = await confirm(
+        "You have unsaved changes. Create a new document anyway?",
+        { title: "New Document", kind: "warning" },
+      );
+      if (!confirmed) return;
+    }
     newFile();
   }, [fileState.isDirty, newFile]);
 
