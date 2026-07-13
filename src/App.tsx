@@ -57,24 +57,19 @@ function App() {
   }, [fileState.name]);
 
   // Confirm before closing window with unsaved changes
-  const closeConfirmedRef = useRef(false);
   useEffect(() => {
     const appWindow = getCurrentWebviewWindow();
     const unlisten = appWindow.onCloseRequested(async (event) => {
-      // If user already confirmed via a previous dialog, allow close
-      if (closeConfirmedRef.current) return;
-
       if (fileState.isDirty) {
-        event.preventDefault();
         const { confirm } = await import("@tauri-apps/plugin-dialog");
         const confirmed = await confirm(
           "You have unsaved changes. Close anyway?",
           { title: "Unsaved Changes", kind: "warning" },
         );
-        if (confirmed) {
-          closeConfirmedRef.current = true;
-          appWindow.close();
+        if (!confirmed) {
+          event.preventDefault();
         }
+        // If confirmed, don't prevent default — Tauri auto-destroys the window
       }
     });
     return () => { unlisten.then((fn) => fn()); };
