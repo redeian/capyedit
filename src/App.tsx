@@ -1,8 +1,9 @@
 import { useRef, useEffect, useCallback, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { save, confirm } from "@tauri-apps/plugin-dialog";
+import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import type { UnlistenFn } from "@tauri-apps/api/event";
+import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useTheme } from "./hooks/useTheme";
 import { useFileOps } from "./hooks/useFileOps";
 import { useRecentFiles } from "./hooks/useRecentFiles";
@@ -24,7 +25,7 @@ import { exportToPdf } from "./lib/pdf";
 
 function App() {
   const { theme, toggleTheme } = useTheme();
-  const { fileState, updateContent, openFile, saveFile, saveFileAs, newFile, loadFile, restoreState } = useFileOps();
+  const { fileState, updateContent, openFile, saveFile, saveFileAs, loadFile, restoreState } = useFileOps();
   const autoSave = useAutoSave();
   const { recentFiles, addRecentFile, removeRecentFile, clearRecentFiles } = useRecentFiles();
   const editorRef = useRef<Editor | null>(null);
@@ -50,8 +51,10 @@ function App() {
   // Compute file directory for image path resolution
   const fileDir = fileState.path ? fileState.path.substring(0, fileState.path.lastIndexOf("/")) : null;
 
-  // Restore auto-saved session on mount
+  // Restore auto-saved session on mount (skip for blank new windows)
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("blank")) return;
     const saved = autoSave.load();
     if (saved && saved.content) {
       restoreState({
@@ -285,18 +288,23 @@ function App() {
     [editor],
   );
 
-  // Confirm before discarding unsaved changes
+  // Open a new blank window instead of replacing the current document
   const handleNewFile = useCallback(async () => {
-    if (fileState.isDirty) {
-      const confirmed = await confirm(
-        "You have unsaved changes. Create a new document anyway?",
-        { title: "New Document", kind: "warning" },
-      );
-      if (!confirmed) return;
+    const label = `editor-${Date.now()}`;
+    try {
+      await new WebviewWindow(label, {
+        url: "/?blank=true",
+        title: "CapyEdit",
+        width: 1000,
+        height: 700,
+        minWidth: 600,
+        minHeight: 400,
+        resizable: true,
+      });
+    } catch (err) {
+      setError(`Failed to open new window: ${err}`);
     }
-    newFile();
-    autoSave.clear();
-  }, [fileState.isDirty, newFile, autoSave]);
+  }, []);
 
   // Keyboard shortcuts
   useEffect(() => {
