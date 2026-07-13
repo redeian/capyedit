@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import type { UnlistenFn } from "@tauri-apps/api/event";
-import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { WebviewWindow, getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useTheme } from "./hooks/useTheme";
 import { useFileOps } from "./hooks/useFileOps";
 import { useRecentFiles } from "./hooks/useRecentFiles";
@@ -76,6 +76,13 @@ function App() {
       });
     }
   }, [fileState.content, fileState.name, fileState.path, autoSave]);
+
+  // Update window title to show the file name
+  useEffect(() => {
+    const appWindow = getCurrentWebviewWindow();
+    const displayName = fileState.name.replace(/\.(md|txt|markdown|csv|tsv)$/, "");
+    appWindow.setTitle(`${displayName} \u2014 CapyEdit`);
+  }, [fileState.name]);
 
   // Auto-dismiss error toasts
   useEffect(() => {
