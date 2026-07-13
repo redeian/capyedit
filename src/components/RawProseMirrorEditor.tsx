@@ -26,7 +26,7 @@ function docToText(editor: Editor): string {
 }
 
 export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEditorProps>(
-  function RawProseMirrorEditor({ content, onUpdate, onEditorReady }, editorRef) {
+  function RawProseMirrorEditor({ content, onUpdate, onEditorReady, scrollRef, initialScrollTop }, editorRef) {
     const isExternalChange = useRef(false);
 
     const editor = useEditor({
@@ -75,8 +75,19 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
       return null;
     }
 
+    // Restore scroll position after editor is ready
+    useEffect(() => {
+      if (!editor || !scrollRef?.current || !initialScrollTop) return;
+      const raf = requestAnimationFrame(() => {
+        if (scrollRef.current && initialScrollTop > 0) {
+          scrollRef.current.scrollTop = initialScrollTop;
+        }
+      });
+      return () => cancelAnimationFrame(raf);
+    }, [editor, initialScrollTop, scrollRef]);
+
     return (
-      <div className="flex-1 overflow-y-auto bg-bg-editor relative">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto bg-bg-editor relative">
         <EditorContent editor={editor} />
       </div>
     );

@@ -17,6 +17,8 @@ interface EditorProps {
   editorRef: React.MutableRefObject<Editor | null>;
   fileDir?: string | null;
   onEditorReady?: (editor: Editor | null) => void;
+  scrollRef?: React.RefObject<HTMLDivElement | null>;
+  initialScrollTop?: number;
 }
 
 // Cache for blob URLs so we can revoke them later
@@ -83,7 +85,7 @@ function relativizeMarkdownImages(markdown: string): string {
   });
 }
 
-export function TipTapEditor({ content, onUpdate, editorRef, fileDir, onEditorReady }: EditorProps) {
+export function TipTapEditor({ content, onUpdate, editorRef, fileDir, onEditorReady, scrollRef, initialScrollTop }: EditorProps) {
   const contentResolvedRef = useRef(false);
 
   const editor = useEditor({
@@ -149,12 +151,23 @@ export function TipTapEditor({ content, onUpdate, editorRef, fileDir, onEditorRe
     loadContent();
   }, [content, editor, fileDir]);
 
+  // Restore scroll position after editor and content are ready
+  useEffect(() => {
+    if (!editor || !scrollRef?.current || !initialScrollTop) return;
+    const raf = requestAnimationFrame(() => {
+      if (scrollRef.current && initialScrollTop > 0) {
+        scrollRef.current.scrollTop = initialScrollTop;
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [editor, initialScrollTop, scrollRef]);
+
   if (!editor) {
     return null;
   }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-bg-editor relative">
+    <div ref={scrollRef} className="flex-1 overflow-y-auto bg-bg-editor relative">
       <TableContextMenu editor={editor} />
       <EditorContent editor={editor} />
     </div>

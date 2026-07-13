@@ -10,6 +10,7 @@ import { useImagePaste } from "./hooks/useImagePaste";
 import { useFileDrop } from "./hooks/useFileDrop";
 import { useOllama } from "./hooks/useOllama";
 import { useHermes } from "./hooks/useHermes";
+import { useAutoSave } from "./hooks/useAutoSave";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
 import { TitleBar } from "./components/TitleBar";
@@ -23,7 +24,8 @@ import { exportToPdf } from "./lib/pdf";
 
 function App() {
   const { theme, toggleTheme } = useTheme();
-  const { fileState, updateContent, openFile, saveFile, saveFileAs, newFile, loadFile } = useFileOps();
+  const { fileState, updateContent, openFile, saveFile, saveFileAs, newFile, loadFile, restoreState } = useFileOps();
+  const autoSave = useAutoSave();
   const { recentFiles, addRecentFile, removeRecentFile, clearRecentFiles } = useRecentFiles();
   const editorRef = useRef<Editor | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -32,6 +34,8 @@ function App() {
   const [isDragOver, setIsDragOver] = useState(false);
   const [findReplaceVisible, setFindReplaceVisible] = useState(false);
   const [rawMode, setRawMode] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [savedScrollTop, setSavedScrollTop] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [aiToolbarVisible, setAiToolbarVisible] = useState(false);
@@ -46,6 +50,30 @@ function App() {
   // Compute file directory for image path resolution
   const fileDir = fileState.path ? fileState.path.substring(0, fileState.path.lastIndexOf("/")) : null;
 
+  // Restore auto-saved session on mount
+  useEffect(() => {
+    const saved = autoSave.load();
+    if (saved && saved.content) {
+      restoreState({
+        path: saved.path,
+        name: saved.name,
+        content: saved.content,
+      });
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Auto-save to localStorage on content change (debounced)
+  useEffect(() => {
+    if (fileState.content) {
+      autoSave.save({
+        content: fileState.content,
+        name: fileState.name,
+        path: fileState.path,
+        timestamp: Date.now(),
+      });
+    }
+  }, [fileState.content, fileState.name, fileState.path, autoSave]);
+
   // Auto-dismiss error toasts
   useEffect(() => {
     if (error) {
@@ -53,6 +81,14 @@ function App() {
       return () => clearTimeout(timer);
     }
   }, [error]);
+
+  // Capture scroll position before toggling raw/source mode
+  const handleToggleRawMode = useCallback(() => {
+    if (scrollContainerRef.current) {
+      setSavedScrollTop(scrollContainerRef.current.scrollTop);
+    }
+    setRawMode((v) => !v);
+  }, []);
 
   // Close confirmation for unsaved changes
   useEffect(() => {
@@ -71,20 +107,22 @@ function App() {
     async (path: string) => {
       try {
         await loadFile(path);
+        autoSave.clear();
       } catch (err) {
         setError(`Failed to open file: ${err}`);
       }
     },
-    [loadFile],
+    [loadFile, autoSave],
   );
 
   const handleOpenFile = useCallback(async () => {
     try {
       await openFile();
+      autoSave.clear();
     } catch (err) {
       setError(`Failed to open file: ${err}`);
     }
-  }, [openFile]);
+  }, [openFile, autoSave]);
 
   // Track file in recent files whenever fileState.path changes (file opened/loaded)
   useEffect(() => {
@@ -266,7 +304,8 @@ function App() {
       if (!confirmed) return;
     }
     newFile();
-  }, [fileState.isDirty, newFile]);
+    autoSave.clear();
+  }, [fileState.isDirty, newFile, autoSave]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -280,7 +319,7 @@ function App() {
       }
       else if (mod && e.key === "\\") { e.preventDefault(); setSidebarVisible((v) => !v); }
       else if (mod && e.key === "f") { e.preventDefault(); setFindReplaceVisible((v) => !v); }
-      else if (mod && e.shiftKey && e.key === "M") { e.preventDefault(); setRawMode((v) => !v); }
+      else if (mod && e.shiftKey && e.key === "M") { e.preventDefault(); handleToggleRawMode(); }
       else if (mod && e.key === "j") { e.preventDefault(); setAiSettingsOpen(true); }
       else if (mod && e.key === "/") {
         e.preventDefault();
@@ -339,7 +378,7 @@ function App() {
       unlistenSaveAs = await listen("menu-save-as", () => saveFileAs());
       unlistenExportPdf = await listen("menu-export-pdf", () => handleExportPdf());
       unlistenSidebar = await listen("menu-toggle-sidebar", () => setSidebarVisible((v) => !v));
-      unlistenSource = await listen("menu-toggle-source", () => setRawMode((v) => !v));
+      unlistenSource = await listen("menu-toggle-source", () => handleToggleRawMode());
       unlistenHermes = await listen("menu-hermes", () => setHermesDialogOpen(true));
       unlistenAISettings = await listen("menu-ai-settings", () => setAiSettingsOpen(true));
       unlistenShortcuts = await listen("menu-shortcuts", () => setShortcutsHelpOpen(true));
@@ -374,7 +413,7 @@ function App() {
         onToggleSidebar={() => setSidebarVisible((v) => !v)}
         sidebarVisible={sidebarVisible}
         rawMode={rawMode}
-        onToggleRawMode={() => setRawMode((v) => !v)}
+        onToggleRawMode={handleToggleRawMode}
         exporting={exporting}
         onOpenAISettings={() => setAiSettingsOpen(true)}
         onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
@@ -406,6 +445,8 @@ function App() {
             content={fileState.content}
             onUpdate={updateContent}
             onEditorReady={setEditor}
+            scrollRef={scrollContainerRef}
+            initialScrollTop={savedScrollTop}
           />
         ) : (
           <TipTapEditor
@@ -414,6 +455,8 @@ function App() {
             editorRef={editorRef}
             fileDir={fileDir}
             onEditorReady={setEditor}
+            scrollRef={scrollContainerRef}
+            initialScrollTop={savedScrollTop}
           />
         )}
       </div>
