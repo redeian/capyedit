@@ -82,7 +82,7 @@ export function ShortcutsHelp({ open, onClose }: ShortcutsHelpProps) {
           <h2 className="text-sm font-semibold text-text-primary">Keyboard Shortcuts</h2>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-black/5 transition-colors"
+            className="p-1 rounded-lg hover:bg-black/5 transition-colors active:scale-[0.97]"
             title="Close (Esc)"
           >
             <X size={16} className="text-text-muted" />

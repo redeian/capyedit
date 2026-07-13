@@ -251,7 +251,7 @@ export function FindReplaceBar({ editor, onClose }: FindReplaceBarProps) {
         />
         <button
           onClick={() => setCaseSensitive((v) => !v)}
-          className={`p-1 rounded transition-colors ${
+          className={`p-1 rounded transition-colors active:scale-[0.97] ${
             caseSensitive ? "bg-accent text-white" : "hover:bg-black/5 text-text-muted"
           }`}
           title="Match case"
@@ -262,7 +262,7 @@ export function FindReplaceBar({ editor, onClose }: FindReplaceBarProps) {
         <button
           onClick={() => goToMatch(currentIndex - 1)}
           disabled={matches.length === 0}
-          className="p-1 rounded hover:bg-black/5 disabled:opacity-30 transition-colors"
+          className="p-1 rounded hover:bg-black/5 disabled:opacity-30 transition-colors active:scale-[0.97]"
           title="Previous (Shift+Enter)"
         >
           <ChevronUp size={14} />
@@ -270,7 +270,7 @@ export function FindReplaceBar({ editor, onClose }: FindReplaceBarProps) {
         <button
           onClick={() => goToMatch(currentIndex + 1)}
           disabled={matches.length === 0}
-          className="p-1 rounded hover:bg-black/5 disabled:opacity-30 transition-colors"
+          className="p-1 rounded hover:bg-black/5 disabled:opacity-30 transition-colors active:scale-[0.97]"
           title="Next (Enter)"
         >
           <ChevronDown size={14} />
@@ -292,7 +292,7 @@ export function FindReplaceBar({ editor, onClose }: FindReplaceBarProps) {
         <button
           onClick={replaceCurrent}
           disabled={matches.length === 0}
-          className="p-1 rounded hover:bg-black/5 disabled:opacity-30 transition-colors text-xs"
+          className="p-1 rounded hover:bg-black/5 disabled:opacity-30 transition-colors active:scale-[0.97] text-xs"
           title="Replace current (Enter)"
         >
           <Replace size={14} />
@@ -300,7 +300,7 @@ export function FindReplaceBar({ editor, onClose }: FindReplaceBarProps) {
         <button
           onClick={replaceAll}
           disabled={!searchQuery}
-          className="px-2 py-1 rounded hover:bg-black/5 disabled:opacity-30 transition-colors text-xs text-text-muted"
+          className="px-2 py-1 rounded hover:bg-black/5 disabled:opacity-30 transition-colors active:scale-[0.97] text-xs text-text-muted"
           title="Replace all"
         >
           All
@@ -309,7 +309,7 @@ export function FindReplaceBar({ editor, onClose }: FindReplaceBarProps) {
 
       <div className="flex-1" />
 
-      <button onClick={onClose} className="p-1 rounded hover:bg-black/5 transition-colors" title="Close (Esc)">
+      <button onClick={onClose} className="p-1 rounded hover:bg-black/5 transition-colors active:scale-[0.97]" title="Close (Esc)">
         <X size={14} />
       </button>
     </div>

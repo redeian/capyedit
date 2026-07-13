@@ -113,7 +113,7 @@ export function AISettingsPanel({
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded hover:bg-black/5 transition-colors"
+            className="p-1 rounded hover:bg-black/5 transition-colors active:scale-[0.97]"
           >
             <X size={16} className="text-text-muted" />
           </button>
@@ -141,7 +141,7 @@ export function AISettingsPanel({
               <button
                 onClick={handleConnect}
                 disabled={connectionStatus === "connecting"}
-                className="px-3 py-2 rounded-lg bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                className="px-3 py-2 rounded-lg bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1.5 shrink-0 active:scale-[0.97]"
               >
                 {connectionStatus === "connecting" ? (
                   <Loader2 size={14} className="animate-spin" />
@@ -245,7 +245,7 @@ export function AISettingsPanel({
                     onHermesConnect(localHermesUrl.trim());
                   }}
                   disabled={hermesConnectionStatus === "connecting"}
-                  className="px-3 py-2 rounded-lg bg-hermes text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                  className="px-3 py-2 rounded-lg bg-hermes text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1.5 shrink-0 active:scale-[0.97]"
                 >
                   {hermesConnectionStatus === "connecting" ? (
                     <Loader2 size={14} className="animate-spin" />

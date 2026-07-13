@@ -8,6 +8,8 @@ interface RawProseMirrorEditorProps {
   content: string;
   onUpdate: (text: string) => void;
   onEditorReady?: (editor: Editor | null) => void;
+  scrollRef?: React.RefObject<HTMLDivElement | null>;
+  initialScrollTop?: number;
 }
 
 function textToDoc(text: string): object {

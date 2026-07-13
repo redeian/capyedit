@@ -98,7 +98,7 @@ export function Sidebar({
                 }
               }}
               onBlur={() => setConfirmClear(false)}
-              className={`opacity-0 group-hover:opacity-100 text-[10px] transition-all px-1.5 py-0.5 rounded-[4px] ${
+              className={`opacity-0 group-hover:opacity-100 text-[10px] transition-opacity px-1.5 py-0.5 rounded-[4px] ${
                 confirmClear
                   ? "text-red-500 bg-red-500/10 hover:bg-red-500/20"
                   : "text-text-muted/30 hover:text-red-500 hover:bg-black/[0.04]"
@@ -112,7 +112,7 @@ export function Sidebar({
             {recentFiles.map((file) => (
               <div
                 key={file.path}
-                className="group relative flex items-center gap-2.5 px-4 py-2 rounded-none cursor-pointer transition-colors hover:bg-black/[0.03] active:bg-black/[0.06]"
+                className="group relative flex items-center gap-2.5 px-4 py-2 rounded-none cursor-pointer transition-colors hover:bg-black/[0.03] active:bg-black/[0.06] active:scale-[0.99]"
                 onClick={() => onOpenRecent(file.path)}
                 title={file.path}
               >
@@ -132,7 +132,7 @@ export function Sidebar({
                     e.stopPropagation();
                     onRemoveRecent(file.path);
                   }}
-                  className="opacity-0 group-hover:opacity-100 absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-black/[0.06] transition-all"
+                  className="opacity-0 group-hover:opacity-100 absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-black/[0.06] transition-opacity"
                   title="Remove"
                 >
                   <X size={12} className="text-text-muted/40" />
@@ -162,7 +162,7 @@ export function Sidebar({
               <button
                 key={`${h.pos}-${i}`}
                 onClick={() => scrollToHeading(h.pos)}
-                className="w-full text-left px-3 py-1.5 rounded-[6px] text-[13px] text-text-muted/80 hover:text-text-primary hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors truncate"
+                className="w-full text-left px-3 py-1.5 rounded-[6px] text-[13px] text-text-muted/80 hover:text-text-primary hover:bg-black/[0.03] active:bg-black/[0.06] transition-colors truncate active:scale-[0.99]"
                 style={{ paddingLeft: `${12 + (h.level - 1) * 14}px` }}
               >
                 {h.text}

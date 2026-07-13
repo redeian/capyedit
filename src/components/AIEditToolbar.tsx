@@ -478,7 +478,7 @@ export function AIEditToolbar({
                 key={action.label}
                 onClick={() => handleGenerate(action.prompt)}
                 disabled={isGenerating}
-                className="text-[11px] px-2 py-1 rounded-md bg-black/5 hover:bg-accent/10 hover:text-accent text-text-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                className="text-[11px] px-2 py-1 rounded-md bg-black/5 hover:bg-accent/10 hover:text-accent text-text-muted transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {action.label}
               </button>
@@ -491,7 +491,7 @@ export function AIEditToolbar({
                 key={action.label}
                 onClick={() => handleGenerate(action.prompt)}
                 disabled={isGenerating}
-                className="text-[11px] px-2 py-1 rounded-md bg-accent/8 hover:bg-accent/15 text-accent border border-accent/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                className="text-[11px] px-2 py-1 rounded-md bg-accent/8 hover:bg-accent/15 text-accent border border-accent/20 transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {action.label}
               </button>
@@ -527,7 +527,7 @@ export function AIEditToolbar({
             <button
               onClick={() => (isGenerating ? handleCancel() : handleGenerate())}
               disabled={false}
-              className={`px-2.5 py-1.5 rounded-lg text-white text-xs font-medium transition-opacity flex items-center gap-1 shrink-0 ${isGenerating ? "bg-red-500 hover:bg-red-600" : "bg-accent hover:opacity-90"}`}
+              className={`px-2.5 py-1.5 rounded-lg text-white text-xs font-medium transition-opacity flex items-center gap-1 shrink-0 active:scale-[0.97] ${isGenerating ? "bg-red-500 hover:bg-red-600" : "bg-accent hover:opacity-90"}`}
             >
               {isGenerating ? <><Loader2 size={12} className="animate-spin" /><span>Cancel</span></> : <><Sparkles size={12} /><span>Run</span></>}
             </button>
@@ -563,7 +563,7 @@ export function AIEditToolbar({
               <button
                 onClick={handleReplace}
                 onMouseDown={(e) => e.preventDefault()}
-                className="flex-1 px-2 py-1.5 rounded-lg bg-accent text-white text-[11px] font-medium hover:opacity-90 transition-opacity flex items-center justify-center gap-1"
+                className="flex-1 px-2 py-1.5 rounded-lg bg-accent text-white text-[11px] font-medium hover:opacity-90 transition-opacity flex items-center justify-center gap-1 active:scale-[0.97]"
               >
                 <span>Replace</span>
               </button>
@@ -571,14 +571,14 @@ export function AIEditToolbar({
             <button
               onClick={handleInsert}
               onMouseDown={(e) => e.preventDefault()}
-              className={`px-2 py-1.5 rounded-lg text-[11px] font-medium transition-opacity flex items-center justify-center gap-1 ${hasSelection ? "bg-black/5 text-text-primary hover:bg-black/10" : "flex-1 bg-accent text-white hover:opacity-90"}`}
+              className={`px-2 py-1.5 rounded-lg text-[11px] font-medium transition-opacity flex items-center justify-center gap-1 active:scale-[0.97] ${hasSelection ? "bg-black/5 text-text-primary hover:bg-black/10" : "flex-1 bg-accent text-white hover:opacity-90"}`}
             >
               <span>Insert</span>
             </button>
             <button
               onClick={handleRegenerate}
               onMouseDown={(e) => e.preventDefault()}
-              className="px-2 py-1.5 rounded-lg bg-black/5 text-text-muted hover:bg-black/10 hover:text-text-primary text-[11px] font-medium transition-colors flex items-center justify-center gap-1"
+              className="px-2 py-1.5 rounded-lg bg-black/5 text-text-muted hover:bg-black/10 hover:text-text-primary text-[11px] font-medium transition-colors flex items-center justify-center gap-1 active:scale-[0.97]"
             >
               <RefreshCw size={11} />
               <span>Redo</span>
@@ -640,7 +640,7 @@ export function AIEditToolbar({
         }}
         onMouseDown={(e) => e.preventDefault()}
         title={title}
-        className={`flex items-center justify-center w-7 h-7 rounded-md transition-colors ${
+        className={`flex items-center justify-center w-7 h-7 rounded-md transition-colors active:scale-[0.97] ${
           isActive
             ? "bg-accent/15 text-accent"
             : "text-text-muted hover:bg-black/8 hover:text-text-primary"
@@ -669,7 +669,7 @@ export function AIEditToolbar({
               }}
               onMouseDown={(e) => e.preventDefault()}
               title="Text style"
-              className={`flex items-center gap-0.5 px-1.5 h-7 rounded-md transition-colors ${
+              className={`flex items-center gap-0.5 px-1.5 h-7 rounded-md transition-colors active:scale-[0.97] ${
                 activeHeadingLevel > 0
                   ? "bg-accent/15 text-accent"
                   : "text-text-muted hover:bg-black/8 hover:text-text-primary"
@@ -688,7 +688,7 @@ export function AIEditToolbar({
                 <button
                   onClick={(e) => { e.preventDefault(); runCommand(() => editor.chain().focus().setParagraph().run()); setHeadingMenuOpen(false); }}
                   onMouseDown={(e) => e.preventDefault()}
-                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors ${activeHeadingLevel === 0 ? "text-accent" : "text-text-muted"}`}
+                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors active:scale-[0.97] ${activeHeadingLevel === 0 ? "text-accent" : "text-text-muted"}`}
                 >
                   <Type size={13} />
                   <span>Paragraph</span>
@@ -698,7 +698,7 @@ export function AIEditToolbar({
                 <button
                   onClick={(e) => { e.preventDefault(); toggleHeading(1); }}
                   onMouseDown={(e) => e.preventDefault()}
-                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors ${isHeadingActive(1) ? "text-accent" : "text-text-muted"}`}
+                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors active:scale-[0.97] ${isHeadingActive(1) ? "text-accent" : "text-text-muted"}`}
                 >
                   <Heading1 size={13} />
                   <span>Heading 1</span>
@@ -706,7 +706,7 @@ export function AIEditToolbar({
                 <button
                   onClick={(e) => { e.preventDefault(); toggleHeading(2); }}
                   onMouseDown={(e) => e.preventDefault()}
-                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors ${isHeadingActive(2) ? "text-accent" : "text-text-muted"}`}
+                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors active:scale-[0.97] ${isHeadingActive(2) ? "text-accent" : "text-text-muted"}`}
                 >
                   <Heading2 size={13} />
                   <span>Heading 2</span>
@@ -714,7 +714,7 @@ export function AIEditToolbar({
                 <button
                   onClick={(e) => { e.preventDefault(); toggleHeading(3); }}
                   onMouseDown={(e) => e.preventDefault()}
-                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors ${isHeadingActive(3) ? "text-accent" : "text-text-muted"}`}
+                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors active:scale-[0.97] ${isHeadingActive(3) ? "text-accent" : "text-text-muted"}`}
                 >
                   <Heading3 size={13} />
                   <span>Heading 3</span>
@@ -809,7 +809,7 @@ export function AIEditToolbar({
             onClick={() => onSetExpanded(true)}
             onMouseDown={(e) => e.preventDefault()}
             title="AI edit selected text"
-            className="flex items-center justify-center w-7 h-7 rounded-md text-accent hover:bg-accent hover:text-white transition-all"
+            className="flex items-center justify-center w-7 h-7 rounded-md text-accent hover:bg-accent hover:text-white transition-all active:scale-[0.97]"
           >
             <Sparkles size={14} />
           </button>

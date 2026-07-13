@@ -112,7 +112,7 @@ export function TitleBar({
         <div className="flex items-center bg-black/5 rounded-md p-0.5">
           <button
             onClick={onToggleRawMode}
-            className={`text-[11px] px-2 py-1 rounded transition-colors ${
+            className={`text-[11px] px-2 py-1 rounded transition-colors active:scale-[0.97] ${
               !rawMode
                 ? "bg-surface text-text-primary shadow-sm font-medium"
                 : "text-text-muted hover:text-text-primary"
@@ -123,7 +123,7 @@ export function TitleBar({
           </button>
           <button
             onClick={onToggleRawMode}
-            className={`text-[11px] px-2 py-1 rounded transition-colors ${
+            className={`text-[11px] px-2 py-1 rounded transition-colors active:scale-[0.97] ${
               rawMode
                 ? "bg-surface text-text-primary shadow-sm font-medium"
                 : "text-text-muted hover:text-text-primary"
@@ -155,7 +155,7 @@ export function TitleBar({
             <div className="absolute right-0 top-full mt-1 bg-surface border border-border rounded-lg shadow-xl py-1 min-w-[180px] z-50">
               <button
                 onClick={() => { closeMenu(); onOpenAISettings(); }}
-                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors"
+                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors active:scale-[0.97]"
               >
                 <Sparkles size={14} className={aiModel ? "text-accent" : "text-text-muted"} />
                 <span>AI Settings</span>
@@ -166,7 +166,7 @@ export function TitleBar({
 
               <button
                 onClick={() => { closeMenu(); onOpenShortcutsHelp(); }}
-                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors"
+                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors active:scale-[0.97]"
               >
                 <HelpCircle size={14} className="text-text-muted" />
                 <span>Keyboard Shortcuts</span>

@@ -9,7 +9,7 @@ export function ThemeToggle({ theme, onToggle }: ThemeToggleProps) {
   return (
     <button
       onClick={onToggle}
-      className="p-2 rounded-md hover:bg-black/5 transition-colors"
+      className="p-2 rounded-md hover:bg-black/5 transition-colors active:scale-[0.97]"
       title={`Switch to ${theme === "light" ? "green" : "light"} theme`}
     >
       {theme === "light" ? <Leaf size={18} /> : <Sun size={18} />}

@@ -255,7 +255,7 @@ export function HermesTaskDialog({
           <button
             onClick={() => (isGenerating ? onCancel() : handleSubmit())}
             disabled={!instruction.trim() && !isGenerating}
-            className={`flex-1 px-3 py-2 rounded-lg text-white text-sm font-medium transition-opacity flex items-center justify-center gap-1.5 ${
+            className={`flex-1 px-3 py-2 rounded-lg text-white text-sm font-medium transition-opacity flex items-center justify-center gap-1.5 active:scale-[0.97] ${
               isGenerating
                 ? "bg-red-500 hover:bg-red-600"
                 : "bg-hermes hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
