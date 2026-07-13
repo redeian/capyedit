@@ -11,7 +11,6 @@ import { useImagePaste } from "./hooks/useImagePaste";
 import { useFileDrop } from "./hooks/useFileDrop";
 import { useOllama } from "./hooks/useOllama";
 import { useHermes } from "./hooks/useHermes";
-import { useAutoSave } from "./hooks/useAutoSave";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
 import { TitleBar } from "./components/TitleBar";
@@ -25,8 +24,7 @@ import { exportToPdf } from "./lib/pdf";
 
 function App() {
   const { theme, toggleTheme } = useTheme();
-  const { fileState, updateContent, openFile, saveFile, saveFileAs, loadFile, restoreState } = useFileOps();
-  const autoSave = useAutoSave();
+  const { fileState, updateContent, openFile, saveFile, saveFileAs, loadFile } = useFileOps();
   const { recentFiles, addRecentFile, removeRecentFile, clearRecentFiles } = useRecentFiles();
   const editorRef = useRef<Editor | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -51,38 +49,30 @@ function App() {
   // Compute file directory for image path resolution
   const fileDir = fileState.path ? fileState.path.substring(0, fileState.path.lastIndexOf("/")) : null;
 
-  // Restore auto-saved session on mount (skip for blank new windows)
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.has("blank")) return;
-    const saved = autoSave.load();
-    if (saved && saved.content) {
-      restoreState({
-        path: saved.path,
-        name: saved.name,
-        content: saved.content,
-      });
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Auto-save to localStorage on content change (debounced)
-  useEffect(() => {
-    if (fileState.content) {
-      autoSave.save({
-        content: fileState.content,
-        name: fileState.name,
-        path: fileState.path,
-        timestamp: Date.now(),
-      });
-    }
-  }, [fileState.content, fileState.name, fileState.path, autoSave]);
-
   // Update window title to show the file name
   useEffect(() => {
     const appWindow = getCurrentWebviewWindow();
     const displayName = fileState.name.replace(/\.(md|txt|markdown|csv|tsv)$/, "");
     appWindow.setTitle(`${displayName} \u2014 CapyEdit`);
   }, [fileState.name]);
+
+  // Confirm before closing window with unsaved changes
+  useEffect(() => {
+    const appWindow = getCurrentWebviewWindow();
+    const unlisten = appWindow.onCloseRequested(async (event) => {
+      if (fileState.isDirty) {
+        const { confirm } = await import("@tauri-apps/plugin-dialog");
+        const confirmed = await confirm(
+          "You have unsaved changes. Close anyway?",
+          { title: "Unsaved Changes", kind: "warning" },
+        );
+        if (!confirmed) {
+          event.preventDefault();
+        }
+      }
+    });
+    return () => { unlisten.then((fn) => fn()); };
+  }, [fileState.isDirty]);
 
   // Auto-dismiss error toasts
   useEffect(() => {
@@ -100,39 +90,26 @@ function App() {
     setRawMode((v) => !v);
   }, []);
 
-  // Close confirmation for unsaved changes
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (fileState.isDirty) {
-        e.preventDefault();
-      }
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [fileState.isDirty]);
-
   // ── File open/load wrappers (defined before use) ──
 
   const handleLoadFile = useCallback(
     async (path: string) => {
       try {
         await loadFile(path);
-        autoSave.clear();
       } catch (err) {
         setError(`Failed to open file: ${err}`);
       }
     },
-    [loadFile, autoSave],
+    [loadFile],
   );
 
   const handleOpenFile = useCallback(async () => {
     try {
       await openFile();
-      autoSave.clear();
     } catch (err) {
       setError(`Failed to open file: ${err}`);
     }
-  }, [openFile, autoSave]);
+  }, [openFile]);
 
   // Track file in recent files whenever fileState.path changes (file opened/loaded)
   useEffect(() => {

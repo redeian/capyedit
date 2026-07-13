@@ -130,16 +130,6 @@ export function useFileOps() {
     }
   }, []);
 
-  const restoreState = useCallback((state: { path: string | null; name: string; content: string }) => {
-    setFileState({
-      path: state.path,
-      name: state.name,
-      content: state.content,
-      savedContent: "", // empty = not saved to disk → dirty
-      isDirty: true,
-    });
-  }, []);
-
   return {
     fileState,
     updateContent,
@@ -148,6 +138,5 @@ export function useFileOps() {
     saveFileAs,
     newFile,
     loadFile,
-    restoreState,
   };
 }
