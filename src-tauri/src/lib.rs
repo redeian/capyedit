@@ -1,13 +1,36 @@
-use tauri::{Emitter, RunEvent, menu::{MenuBuilder, SubmenuBuilder, MenuItemBuilder}};
+use tauri::{Emitter, RunEvent, WebviewUrl, WebviewWindowBuilder, menu::{MenuBuilder, SubmenuBuilder, MenuItemBuilder}};
+use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Emit a file path to the frontend so it can load the file.
-/// The event is emitted with a small delay to ensure the webview is ready.
-fn emit_open_file(handle: &tauri::AppHandle, path: String) {
-  let handle = handle.clone();
-  std::thread::spawn(move || {
-    std::thread::sleep(std::time::Duration::from_millis(500));
-    let _ = handle.emit("tauri://open-file", path);
-  });
+static WINDOW_COUNTER: AtomicU64 = AtomicU64::new(1);
+
+/// URL-encode a string for use in a query parameter.
+fn url_encode(s: &str) -> String {
+  let mut result = String::new();
+  for byte in s.bytes() {
+    match byte {
+      b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+        result.push(byte as char);
+      }
+      b' ' => result.push_str("%20"),
+      _ => result.push_str(&format!("%{:02X}", byte)),
+    }
+  }
+  result
+}
+
+/// Open a file in a new editor window instead of loading it in the current one.
+fn open_file_in_new_window(handle: &tauri::AppHandle, path: String) {
+  let counter = WINDOW_COUNTER.fetch_add(1, Ordering::SeqCst);
+  let label = format!("editor-{}", counter);
+  let encoded = url_encode(&path);
+  let url = format!("index.html?file={}", encoded);
+
+  let _ = WebviewWindowBuilder::new(handle, &label, WebviewUrl::App(url.into()))
+    .title("CapyEdit")
+    .inner_size(1000.0, 700.0)
+    .min_inner_size(600.0, 400.0)
+    .resizable(true)
+    .build();
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -111,7 +134,7 @@ pub fn run() {
       let args: Vec<String> = std::env::args().collect();
       for arg in args.iter().skip(1) {
         if !arg.starts_with('-') {
-          emit_open_file(&handle, arg.clone());
+          open_file_in_new_window(&handle, arg.clone());
         }
       }
 
@@ -126,7 +149,7 @@ pub fn run() {
         for url in urls {
           if let Ok(path) = url.to_file_path() {
             let path_str = path.to_string_lossy().to_string();
-            emit_open_file(app_handle, path_str);
+            open_file_in_new_window(app_handle, path_str);
           }
         }
       }

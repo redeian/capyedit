@@ -195,22 +195,13 @@ function App() {
     };
   }, []);
 
-  // Handle files opened with the app (double-click .md file)
+  // Handle files opened in a new window via ?file= URL parameter
   useEffect(() => {
-    let unlisten: UnlistenFn | undefined;
-
-    const setup = async () => {
-      const { getCurrentWebview } = await import("@tauri-apps/api/webview");
-      unlisten = await getCurrentWebview().listen("tauri://open-file", (event: any) => {
-        const path = event.payload;
-        if (path && typeof path === "string") {
-          handleLoadFile(path);
-        }
-      });
-    };
-
-    setup();
-    return () => { unlisten?.(); };
+    const params = new URLSearchParams(window.location.search);
+    const filePath = params.get("file");
+    if (filePath) {
+      handleLoadFile(filePath);
+    }
   }, [handleLoadFile]);
 
   // PDF export
