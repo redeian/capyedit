@@ -98,12 +98,14 @@ export function PresentMode({ content, theme, onExit }: PresentModeProps) {
           break;
         case "Escape":
           e.preventDefault();
+          e.stopImmediatePropagation();
           onExit();
           break;
         default:
           // Cmd+Shift+P to exit
-          if (e.key === "p" && e.metaKey && e.shiftKey) {
+          if ((e.key === "p" || e.key === "P") && e.metaKey && e.shiftKey) {
             e.preventDefault();
+            e.stopImmediatePropagation();
             onExit();
           }
           break;

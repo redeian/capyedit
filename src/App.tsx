@@ -44,6 +44,8 @@ function App() {
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
   const [hermesDialogOpen, setHermesDialogOpen] = useState(false);
   const [presentMode, setPresentMode] = useState(false);
+  const presentModeRef = useRef(false);
+  presentModeRef.current = presentMode;
 
   const ollama = useOllama();
   const hermes = useHermes();
@@ -325,7 +327,9 @@ function App() {
       }
       else if (mod && e.shiftKey && e.key === "P") {
         e.preventDefault();
-        setPresentMode(true);
+        if (!presentModeRef.current) {
+          setPresentMode(true);
+        }
       }
       // ── Formatting shortcuts (WYSIWYG mode only) ──
       // Note: Bold (Ctrl+B), Italic (Ctrl+I), Inline code (Ctrl+E), and
