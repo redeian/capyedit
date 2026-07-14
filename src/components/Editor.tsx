@@ -183,7 +183,6 @@ export function TipTapEditor({
 
             // Prefer below, flip above if not enough room
             const spaceBelow = window.innerHeight - coords.bottom;
-            const spaceAbove = coords.top;
             const top =
               spaceBelow >= menuHeight + margin
                 ? coords.bottom + margin
