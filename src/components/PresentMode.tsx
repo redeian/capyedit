@@ -62,14 +62,22 @@ export function PresentMode({ content, theme, onExit }: PresentModeProps) {
     (direction: "next" | "prev") => {
       if (isTransitioning || slides.length <= 1) return;
 
-      // Long slide: check if there's more content to scroll
+      // Long slide: scroll content first, advance only when at edge
       if (scrollRef.current) {
         const el = scrollRef.current;
-        if (direction === "next" && el.scrollTop < el.scrollHeight - el.clientHeight - 1) {
-          return; // Let the browser scroll the content
-        }
-        if (direction === "prev" && el.scrollTop > 0) {
-          return; // Let the browser scroll up
+        const maxScroll = el.scrollHeight - el.clientHeight;
+        if (direction === "next") {
+          // Not at bottom yet — scroll down by one viewport, don't advance
+          if (el.scrollTop < maxScroll - 1) {
+            el.scrollTop = Math.min(el.scrollTop + el.clientHeight, maxScroll);
+            return;
+          }
+        } else {
+          // Not at top yet — scroll up by one viewport, don't go to previous
+          if (el.scrollTop > 0) {
+            el.scrollTop = Math.max(el.scrollTop - el.clientHeight, 0);
+            return;
+          }
         }
       }
 

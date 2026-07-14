@@ -23,6 +23,16 @@ describe("PresentMode", () => {
     });
   }
 
+  /** Helper: mock scroll dimensions on the scroll container */
+  function mockScrollDims(scrollHeight: number, clientHeight: number, scrollTop = 0) {
+    const el = document.querySelector(".present-slide-scroll") as HTMLElement;
+    if (!el) throw new Error("scroll container not found");
+    Object.defineProperty(el, "scrollHeight", { value: scrollHeight, configurable: true });
+    Object.defineProperty(el, "clientHeight", { value: clientHeight, configurable: true });
+    Object.defineProperty(el, "scrollTop", { value: scrollTop, configurable: true, writable: true });
+    return el;
+  }
+
   it("renders first slide content", () => {
     render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
     expect(screen.getByText("Slide 1")).toBeInTheDocument();
@@ -169,5 +179,90 @@ describe("PresentMode", () => {
     expect(screen.getByText("Value")).toBeInTheDocument();
     expect(screen.getByText("Foo")).toBeInTheDocument();
     expect(screen.getByText("42")).toBeInTheDocument();
+  });
+
+  // ── Long slide scrolling ──
+
+  it("scrolls down instead of advancing when slide content overflows", () => {
+    render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
+
+    // Mock: content is 2000px tall, viewport is 500px
+    mockScrollDims(2000, 500, 0);
+
+    // Press ArrowDown — should scroll, not advance
+    act(() => {
+      fireEvent.keyDown(window, { key: "ArrowDown" });
+    });
+
+    // Still on slide 1 (didn't advance)
+    expect(screen.getByText("Slide 1")).toBeInTheDocument();
+    expect(screen.queryByText("Slide 2")).not.toBeInTheDocument();
+
+    // Scroll position should have increased
+    const el = document.querySelector(".present-slide-scroll") as HTMLElement;
+    expect(el.scrollTop).toBeGreaterThan(0);
+  });
+
+  it("advances to next slide when at bottom of long slide", () => {
+    render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
+
+    // Mock: content is 2000px, viewport is 500px, already scrolled to bottom
+    mockScrollDims(2000, 500, 1500);
+
+    // Press ArrowDown — should advance now (at bottom)
+    act(() => {
+      fireEvent.keyDown(window, { key: "ArrowDown" });
+    });
+
+    // Should have advanced to slide 2
+    expect(screen.getByText("Slide 2")).toBeInTheDocument();
+  });
+
+  it("scrolls up instead of going to previous when not at top", () => {
+    render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
+
+    // Mock: scrolled to middle
+    const el = mockScrollDims(2000, 500, 800);
+
+    // Press ArrowUp — should scroll up, not go to previous slide
+    act(() => {
+      fireEvent.keyDown(window, { key: "ArrowUp" });
+    });
+
+    expect(screen.getByText("Slide 1")).toBeInTheDocument();
+    expect(el.scrollTop).toBeLessThan(800);
+  });
+
+  it("goes to previous slide when at top of long slide", () => {
+    render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
+
+    // Mock: at top
+    mockScrollDims(2000, 500, 0);
+
+    // Press ArrowUp — should go to previous slide (wrap to slide 3)
+    act(() => {
+      fireEvent.keyDown(window, { key: "ArrowUp" });
+    });
+
+    expect(screen.getByText("Slide 3")).toBeInTheDocument();
+  });
+
+  it("resets scroll position after advancing to next slide", () => {
+    render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
+
+    // Start at bottom of long slide
+    const el = mockScrollDims(2000, 500, 1500);
+
+    // Advance to next slide
+    act(() => {
+      fireEvent.keyDown(window, { key: "ArrowDown" });
+    });
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+
+    // Now on slide 2 — scroll should be reset to 0
+    expect(screen.getByText("Slide 2")).toBeInTheDocument();
+    expect(el.scrollTop).toBe(0);
   });
 });
