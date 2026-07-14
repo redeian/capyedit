@@ -107,4 +107,57 @@ describe("markdownToHtml", () => {
     expect(result).toContain("<code>");
     expect(result).not.toContain("<pre>");
   });
+
+  // ── Table support ──
+
+  it("converts markdown tables to HTML", () => {
+    const input = "| Header 1 | Header 2 |\n|----------|----------|\n| Cell 1   | Cell 2   |";
+    const result = markdownToHtml(input);
+    expect(result).toContain("<table>");
+    expect(result).toContain("<thead>");
+    expect(result).toContain("<th>Header 1</th>");
+    expect(result).toContain("<th>Header 2</th>");
+    expect(result).toContain("<tbody>");
+    expect(result).toContain("<td>Cell 1</td>");
+    expect(result).toContain("<td>Cell 2</td>");
+  });
+
+  it("handles tables with multiple body rows", () => {
+    const input = "| H1 | H2 |\n|----|----|\n| A  | B  |\n| C  | D  |";
+    const result = markdownToHtml(input);
+    expect(result).toContain("<td>A</td>");
+    expect(result).toContain("<td>B</td>");
+    expect(result).toContain("<td>C</td>");
+    expect(result).toContain("<td>D</td>");
+  });
+
+  it("renders inline formatting inside table cells", () => {
+    const input = "| Header |\n|--------|\n| **bold** |";
+    const result = markdownToHtml(input);
+    expect(result).toContain("<td><strong>bold</strong></td>");
+  });
+
+  it("handles table with no body rows", () => {
+    const input = "| Header 1 | Header 2 |\n|----------|----------|";
+    const result = markdownToHtml(input);
+    expect(result).toContain("<table>");
+    expect(result).toContain("<thead>");
+    expect(result).toContain("<tbody></tbody>");
+  });
+
+  it("preserves table when mixed with other content", () => {
+    const input = "# Title\n\n| H1 | H2 |\n|----|----|\n| A  | B  |\n\nParagraph after table.";
+    const result = markdownToHtml(input);
+    expect(result).toContain("<h1>Title</h1>");
+    expect(result).toContain("<table>");
+    expect(result).toContain("<td>A</td>");
+    expect(result).toContain("<p>Paragraph after table.</p>");
+  });
+
+  it("does not treat non-table lines as tables", () => {
+    const input = "Some text | with pipe\nNext line";
+    const result = markdownToHtml(input);
+    expect(result).not.toContain("<table>");
+    expect(result).toContain("<p>Some text | with pipe</p>");
+  });
 });

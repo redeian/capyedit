@@ -160,4 +160,14 @@ describe("PresentMode", () => {
     expect(screen.getByText("item 1")).toBeInTheDocument();
     expect(screen.getByText("item 2")).toBeInTheDocument();
   });
+
+  it("renders tables in slides", () => {
+    const content = "# Slide with Table\n\n| Name | Value |\n|------|-------|\n| Foo  | 42    |";
+    render(<PresentMode content={content} theme="light" onExit={vi.fn()} />);
+    expect(screen.getByText("Slide with Table")).toBeInTheDocument();
+    expect(screen.getByText("Name")).toBeInTheDocument();
+    expect(screen.getByText("Value")).toBeInTheDocument();
+    expect(screen.getByText("Foo")).toBeInTheDocument();
+    expect(screen.getByText("42")).toBeInTheDocument();
+  });
 });

@@ -41,6 +41,9 @@ export function markdownToHtml(markdown: string): string {
   // Horizontal rules
   html = html.replace(/^---$/gm, "<hr />");
 
+  // Tables (before line-by-line paragraph/list processing)
+  html = parseTables(html);
+
   // Paragraphs and lists
   const lines = html.split("\n");
   let result = "";
@@ -86,6 +89,7 @@ export function markdownToHtml(markdown: string): string {
     if (trimmed.startsWith("<h") || trimmed.startsWith("<blockquote") ||
         trimmed.startsWith("<pre") || trimmed.startsWith("<hr") ||
         trimmed.startsWith("<ul") || trimmed.startsWith("<ol") ||
+        trimmed.startsWith("<table") ||
         trimmed.startsWith("</")) {
       result += trimmed + "\n";
     } else {
@@ -96,4 +100,84 @@ export function markdownToHtml(markdown: string): string {
   if (inList) result += `</${listType}>\n`;
 
   return result.trim();
+}
+
+// ── Table parsing helpers ──
+
+/**
+ * Scan content for markdown table blocks and replace them with HTML.
+ * A table block is a line starting with `|` followed by a separator line
+ * (containing only `|`, `-`, `:`, and whitespace), then one or more body rows.
+ */
+function parseTables(content: string): string {
+  const lines = content.split("\n");
+  const result: string[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const trimmed = lines[i].trim();
+
+    // Detect table: line starts with | and next line is a separator
+    if (
+      trimmed.startsWith("|") &&
+      i + 1 < lines.length &&
+      isTableSeparator(lines[i + 1].trim())
+    ) {
+      // Collect header + separator + body rows
+      const tableLines = [lines[i], lines[i + 1]];
+      i += 2;
+      while (i < lines.length && lines[i].trim().startsWith("|")) {
+        tableLines.push(lines[i]);
+        i++;
+      }
+      result.push(parseTableBlock(tableLines));
+    } else {
+      result.push(lines[i]);
+      i++;
+    }
+  }
+
+  return result.join("\n");
+}
+
+/**
+ * Check if a line is a table separator (contains only `|`, `-`, `:`, whitespace).
+ */
+function isTableSeparator(line: string): boolean {
+  return /^\|?[\s:|-]+$/.test(line) && line.includes("-") && line.includes("|");
+}
+
+/**
+ * Parse a block of table lines into a single-line HTML string.
+ * Line 0 is the header, line 1 is the separator, lines 2+ are body rows.
+ */
+function parseTableBlock(lines: string[]): string {
+  const headerCells = parseTableRow(lines[0]);
+  const bodyRows = lines.slice(2).map(parseTableRow);
+
+  let html = "<table><thead><tr>";
+  for (const cell of headerCells) {
+    html += `<th>${cell}</th>`;
+  }
+  html += "</tr></thead><tbody>";
+  for (const row of bodyRows) {
+    html += "<tr>";
+    for (const cell of row) {
+      html += `<td>${cell}</td>`;
+    }
+    html += "</tr>";
+  }
+  html += "</tbody></table>";
+  return html;
+}
+
+/**
+ * Parse a single table row into an array of cell contents.
+ * Splits by `|`, removes empty leading/trailing elements from pipes.
+ */
+function parseTableRow(line: string): string[] {
+  const cells = line.split("|");
+  if (cells.length > 0 && cells[0].trim() === "") cells.shift();
+  if (cells.length > 0 && cells[cells.length - 1].trim() === "") cells.pop();
+  return cells.map((c) => c.trim());
 }

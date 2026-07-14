@@ -114,4 +114,26 @@ test.describe("Present Mode", () => {
     const slideNumber = page.getByTestId("present-slide-number");
     await expect(slideNumber).toContainText("1 / 3");
   });
+
+  test("renders tables in present mode", async ({ page }) => {
+    await page.getByText("Source").click();
+    await page.waitForTimeout(200);
+
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await editor.fill("");
+    await editor.type("# Table Slide\n\n| Name | Value |\n|------|-------|\n| Foo  | 42    |", { delay: 20 });
+    await page.waitForTimeout(300);
+
+    await page.getByTitle("Present (Cmd+Shift+P)").click();
+    await page.waitForTimeout(500);
+
+    const overlay = page.getByTestId("present-mode-overlay");
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toContainText("Table Slide");
+    await expect(overlay).toContainText("Name");
+    await expect(overlay).toContainText("Value");
+    await expect(overlay).toContainText("Foo");
+    await expect(overlay).toContainText("42");
+  });
 });
