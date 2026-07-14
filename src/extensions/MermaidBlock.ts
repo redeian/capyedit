@@ -11,13 +11,18 @@ export const MermaidBlock = Node.create({
 
   group: "block",
 
-  content: "text*",
+  // No inline content — source is stored in the `source` attribute.
+  // This prevents the cursor from entering the node, so backspace
+  // deletes the entire block instead of nibbling at text inside it.
+  content: "",
 
   marks: "",
 
   code: true,
 
   defining: true,
+
+  atom: true,
 
   addAttributes() {
     return {
@@ -27,6 +32,14 @@ export const MermaidBlock = Node.create({
         renderHTML: (attrs) => {
           if (!attrs.language) return {};
           return { "data-language": attrs.language };
+        },
+      },
+      source: {
+        default: "",
+        parseHTML: (el) => el.getAttribute("data-source") || "",
+        renderHTML: (attrs) => {
+          if (!attrs.source) return {};
+          return { "data-source": attrs.source };
         },
       },
     };
@@ -45,7 +58,6 @@ export const MermaidBlock = Node.create({
     return [
       "div",
       mergeAttributes(HTMLAttributes, { "data-language": "mermaid" }),
-      0,
     ];
   },
 
@@ -56,9 +68,18 @@ export const MermaidBlock = Node.create({
   addCommands() {
     return {
       setMermaidBlock:
-        (attributes?: Record<string, string>) =>
-        ({ commands }: { commands: any }) => {
-          return commands.setNode(this.name, attributes);
+        (options?: { source?: string } & Record<string, string>) =>
+        ({ commands, editor }: { commands: any; editor: any }) => {
+          const { source, ...attrs } = options || {};
+          const src =
+            source ||
+            `graph TD\n    A[Start] --> B{Is it working?}\n    B -->|Yes| C[Great!]\n    B -->|No| D[Fix it]\n    D --> A`;
+          const node = editor.schema.nodes.mermaidBlock.create({
+            language: "mermaid",
+            source: src,
+            ...attrs,
+          });
+          return commands.replaceSelectionWith(node);
         },
     } as any;
   },
@@ -78,19 +99,15 @@ export const MermaidBlock = Node.create({
     }
     return helpers.createNode(
       "mermaidBlock",
-      { language: "mermaid" },
-      token.text ? [helpers.createTextNode(token.text)] : [],
+      { language: "mermaid", source: token.text || "" },
+      [],
     );
   },
 
   // ── Markdown serialization ──
   // Called when a mermaidBlock node is serialized to markdown.
-  renderMarkdown: (node: any, helpers: any) => {
-    const lines = ["```mermaid"];
-    if (node.content) {
-      lines.push(helpers.renderChildren(node.content));
-    }
-    lines.push("```");
-    return lines.join("\n");
+  renderMarkdown: (node: any, _helpers: any) => {
+    const source = node.attrs?.source || "";
+    return "```mermaid\n" + source + "\n```";
   },
 });

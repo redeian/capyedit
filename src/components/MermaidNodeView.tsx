@@ -11,7 +11,9 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const renderIdRef = useRef(0);
 
-  const source = node.textContent || "";
+  // Source is stored in the node attribute (not as text content),
+  // so the cursor can never enter the block — backspace deletes the whole node.
+  const source = node.attrs.source || "";
 
   // Detect theme from the DOM
   const getTheme = useCallback(() => {
@@ -64,26 +66,21 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
     }
   }, [editing]);
 
-  // Click to toggle source view
-  const handleClick = () => {
-    if (!editing) {
-      setShowSource((v) => !v);
-    }
-  };
-
   // Double-click to enter edit mode
   const handleDoubleClick = () => {
     setEditing(true);
     setEditCode(source);
   };
 
-  // Save edited code — replace the node's text content in the ProseMirror doc
+  // Save edited code — update the node's `source` attribute in the ProseMirror doc
   const handleSave = () => {
     const pos = getPos();
     if (pos === undefined) return;
     const { tr } = editor.state;
-    const newTextNode = editor.schema.text(editCode);
-    const newNode = node.type.create(node.attrs, newTextNode);
+    const newNode = node.type.create(
+      { ...node.attrs, source: editCode },
+      undefined,
+    );
     const newTr = tr.replaceWith(pos, pos + node.nodeSize, newNode);
     editor.view.dispatch(newTr);
     setEditing(false);
@@ -114,7 +111,6 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
           ? "border-accent bg-accent/5"
           : "border-border bg-bg-sidebar/50"
       }`}
-      onClick={handleClick}
       onDoubleClick={handleDoubleClick}
     >
       {/* Header bar */}
@@ -216,8 +212,6 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
       {!editing && (
         <div className="px-3 py-1 border-t border-border text-[10px] text-text-muted/60 flex items-center gap-2">
           <span>Double-click to edit</span>
-          <span>·</span>
-          <span>Toggle between Diagram and Source view</span>
         </div>
       )}
     </NodeViewWrapper>

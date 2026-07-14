@@ -2,6 +2,30 @@
 let mermaidModule: typeof import("mermaid")["default"] | null = null;
 let initialized = false;
 
+// Hidden container used for all mermaid renders so it never touches document.body
+let renderContainer: HTMLDivElement | null = null;
+
+function getRenderContainer(): HTMLDivElement {
+  if (!renderContainer || !renderContainer.parentNode) {
+    renderContainer = document.createElement("div");
+    renderContainer.id = "mermaid-render-container";
+    renderContainer.style.cssText =
+      "position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;overflow:hidden;pointer-events:none;opacity:0;z-index:-1";
+    document.body.appendChild(renderContainer);
+  }
+  return renderContainer;
+}
+
+/** Clean up any orphaned DOM elements Mermaid may have left behind. */
+function cleanupOrphans(id: string): void {
+  // Mermaid creates a div with id "d" + id in the container (or body if no container given)
+  const orphan = document.getElementById("d" + id);
+  if (orphan) orphan.remove();
+  // Also clean up any iframe it may have created
+  const iframe = document.getElementById("i" + id);
+  if (iframe) iframe.remove();
+}
+
 async function getMermaid() {
   if (!mermaidModule) {
     const mod = await import("mermaid");
@@ -14,6 +38,10 @@ async function getMermaid() {
 export function __resetMermaidInit(): void {
   initialized = false;
   mermaidModule = null;
+  if (renderContainer && renderContainer.parentNode) {
+    renderContainer.remove();
+  }
+  renderContainer = null;
 }
 
 type MermaidTheme = "default" | "forest";
@@ -30,7 +58,9 @@ export async function initMermaid(theme: string = "light"): Promise<void> {
     startOnLoad: false,
     theme: themeMap[theme] || "default",
     securityLevel: "strict",
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontFamily:
+      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    suppressErrorRendering: true,
   });
   initialized = true;
 }
@@ -55,6 +85,10 @@ export type MermaidRenderResult = MermaidRenderSuccess | MermaidRenderError;
 /**
  * Render mermaid source to SVG string.
  * Returns { svg: string } on success, { error: string } on failure.
+ *
+ * Uses a hidden off-screen container so Mermaid never appends elements to
+ * document.body. Also cleans up any orphaned DOM elements on both success
+ * and error paths.
  */
 export async function renderMermaid(
   id: string,
@@ -63,11 +97,16 @@ export async function renderMermaid(
 ): Promise<MermaidRenderResult> {
   await initMermaid(theme);
   const mermaid = await getMermaid();
+  const container = getRenderContainer();
   try {
-    const { svg } = await mermaid.render(id, source);
+    const { svg } = await mermaid.render(id, source, container);
     return { svg, error: null };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return { svg: null, error: message };
+  } finally {
+    // Always clean up orphaned DOM elements Mermaid may have left behind,
+    // especially on parse errors where Mermaid throws before its own cleanup.
+    cleanupOrphans(id);
   }
 }

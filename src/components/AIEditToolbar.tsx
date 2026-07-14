@@ -19,6 +19,7 @@ import {
   Heading3,
   ChevronDown,
   RefreshCw,
+  Workflow,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 
@@ -806,6 +807,30 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             title="Code block"
           >
             <Braces size={14} />
+          </FormatButton>
+
+          {/* Mermaid diagram */}
+          <FormatButton
+            onClick={() => {
+              if (!editor) return;
+              if (editor.isActive("mermaidBlock")) {
+                editor.chain().focus().deleteSelection().run();
+              } else {
+                const { tr } = editor.state;
+                const node = editor.schema.nodes.mermaidBlock.create({
+                  language: "mermaid",
+                  source:
+                    `graph TD\n    A[Start] --> B{Is it working?}\n    B -->|Yes| C[Great!]\n    B -->|No| D[Fix it]\n    D --> A`,
+                });
+                tr.replaceSelectionWith(node);
+                editor.view.dispatch(tr);
+                editor.view.focus();
+              }
+            }}
+            isActive={editor.isActive("mermaidBlock")}
+            title="Mermaid diagram"
+          >
+            <Workflow size={14} />
           </FormatButton>
 
           {/* Divider */}

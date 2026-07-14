@@ -8,7 +8,8 @@ import { TableHeader } from "@tiptap/extension-table-header";
 import { Markdown } from "@tiptap/markdown";
 import { MermaidBlock } from "../extensions/MermaidBlock";
 import { TableContextMenu } from "./TableContextMenu";
-import { useEffect, useRef } from "react";
+import { SlashCommandMenu } from "./SlashCommandMenu";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { readFile } from "@tauri-apps/plugin-fs";
 
 interface EditorProps {
@@ -100,9 +101,26 @@ function relativizeMarkdownImages(markdown: string): string {
   });
 }
 
-export function TipTapEditor({ content, onUpdate, editorRef, fileDir, onEditorReady, scrollRef, initialScrollTop }: EditorProps) {
+export function TipTapEditor({
+  content,
+  onUpdate,
+  editorRef,
+  fileDir,
+  onEditorReady,
+  scrollRef,
+  initialScrollTop,
+}: EditorProps) {
   const contentResolvedRef = useRef(false);
   const lastResolvedFileDirRef = useRef<string | null>(null);
+
+  // ── Slash command menu state ──
+  const [slashMenuPos, setSlashMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const slashQueryRef = useRef("");
+
+  const closeSlashMenu = useCallback(() => {
+    setSlashMenuPos(null);
+    slashQueryRef.current = "";
+  }, []);
 
   const editor = useEditor({
     extensions: [
@@ -134,7 +152,62 @@ export function TipTapEditor({ content, onUpdate, editorRef, fileDir, onEditorRe
     },
     editorProps: {
       attributes: {
-        class: "prose prose-sm max-w-none focus:outline-none min-h-full px-8 py-6",
+        class:
+          "prose prose-sm max-w-none focus:outline-none min-h-full px-8 py-6",
+      },
+      handleKeyDown: (view, event) => {
+        // ── Slash command: "/" at start of paragraph ──
+        if (
+          event.key === "/" &&
+          !event.shiftKey &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.altKey
+        ) {
+          const { state } = view;
+          const { selection } = state;
+          const { $from } = selection;
+
+          // Only trigger at the start of a paragraph
+          const isAtStart = $from.parentOffset === 0;
+          const isParagraph = $from.parent.type.name === "paragraph";
+
+          if (isAtStart && isParagraph) {
+            event.preventDefault();
+
+            // Position the menu near the cursor, clamped to viewport
+            const coords = view.coordsAtPos(selection.from);
+            const menuWidth = 280;
+            const menuHeight = 320; // estimate: max-h-[280px] + search + padding
+            const margin = 6;
+
+            // Prefer below, flip above if not enough room
+            const spaceBelow = window.innerHeight - coords.bottom;
+            const spaceAbove = coords.top;
+            const top =
+              spaceBelow >= menuHeight + margin
+                ? coords.bottom + margin
+                : Math.max(margin, coords.top - menuHeight - margin);
+
+            // Clamp left so menu doesn't overflow right edge
+            const left = Math.max(
+              margin,
+              Math.min(coords.left - 8, window.innerWidth - menuWidth - margin),
+            );
+
+            setSlashMenuPos({ top, left });
+            slashQueryRef.current = "";
+            return true;
+          }
+        }
+
+        // Close slash menu on Escape if it's open
+        if (event.key === "Escape" && slashMenuPos) {
+          closeSlashMenu();
+          return true;
+        }
+
+        return false;
       },
     },
   });
@@ -166,7 +239,9 @@ export function TipTapEditor({ content, onUpdate, editorRef, fileDir, onEditorRe
       const currentMd = (editor as any).getMarkdown?.() || "";
       const resolved = await resolveMarkdownImages(currentMd, fileDir);
       if (resolved !== currentMd) {
-        editor.commands.setContent(resolved || "", { contentType: "markdown" });
+        editor.commands.setContent(resolved || "", {
+          contentType: "markdown",
+        });
       }
     };
     resolveImages();
@@ -184,7 +259,9 @@ export function TipTapEditor({ content, onUpdate, editorRef, fileDir, onEditorRe
       }
       const currentMd = (editor as any).getMarkdown?.() || "";
       if (resolvedContent !== currentMd) {
-        editor.commands.setContent(resolvedContent || "", { contentType: "markdown" });
+        editor.commands.setContent(resolvedContent || "", {
+          contentType: "markdown",
+        });
       }
       contentResolvedRef.current = true;
     };
@@ -208,9 +285,21 @@ export function TipTapEditor({ content, onUpdate, editorRef, fileDir, onEditorRe
   }
 
   return (
-    <div ref={scrollRef} className="flex-1 overflow-y-auto bg-bg-editor relative">
+    <div
+      ref={scrollRef}
+      className="flex-1 overflow-y-auto bg-bg-editor relative"
+    >
       <TableContextMenu editor={editor} />
       <EditorContent editor={editor} />
+
+      {/* Slash command menu */}
+      {slashMenuPos && (
+        <SlashCommandMenu
+          editor={editor}
+          position={slashMenuPos}
+          onClose={closeSlashMenu}
+        />
+      )}
     </div>
   );
 }
