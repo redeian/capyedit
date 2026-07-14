@@ -62,9 +62,13 @@ pub fn run() {
       let toggle_sidebar_item = MenuItemBuilder::with_id("toggle_sidebar", "Toggle Sidebar").accelerator("CmdOrCtrl+\\").build(app)?;
       let toggle_source_item = MenuItemBuilder::with_id("toggle_source", "Toggle Source Mode").accelerator("CmdOrCtrl+Shift+M").build(app)?;
 
+      let present_item = MenuItemBuilder::with_id("present", "Present").accelerator("CmdOrCtrl+Shift+P").build(app)?;
+
       let view_menu = SubmenuBuilder::new(app, "View")
         .item(&toggle_sidebar_item)
         .item(&toggle_source_item)
+        .separator()
+        .item(&present_item)
         .build()?;
 
       // Edit menu — required on macOS for Cmd+C/V/X/A/Z to work
@@ -117,6 +121,7 @@ pub fn run() {
           "ai_settings" => { let _ = handle.emit("menu-ai-settings", ()); },
           "hermes" => { let _ = handle.emit("menu-hermes", ()); },
           "shortcuts" => { let _ = handle.emit("menu-shortcuts", ()); },
+          "present" => { let _ = handle.emit("menu-present", ()); },
           _ => {}
         }
       });
