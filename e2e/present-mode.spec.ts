@@ -136,4 +136,37 @@ test.describe("Present Mode", () => {
     await expect(overlay).toContainText("Foo");
     await expect(overlay).toContainText("42");
   });
+
+  test("can advance from long slide that overflows", async ({ page }) => {
+    // Create a slide with lots of content (longer than viewport)
+    // followed by a second slide
+    const longContent = "# Long Slide\n\n" +
+      Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of content`.repeat(3)).join("\n\n") +
+      "\n---\n# Short Slide";
+
+    await page.getByText("Source").click();
+    await page.waitForTimeout(200);
+
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await editor.fill("");
+    await editor.type(longContent, { delay: 5 });
+    await page.waitForTimeout(500);
+
+    await page.getByTitle("Present (Cmd+Shift+P)").click();
+    await page.waitForTimeout(500);
+
+    const overlay = page.getByTestId("present-mode-overlay");
+    await expect(overlay).toContainText("Long Slide");
+
+    // Press ArrowDown multiple times to scroll through the long slide
+    // then advance to the next slide
+    for (let i = 0; i < 15; i++) {
+      await page.keyboard.press("ArrowDown");
+      await page.waitForTimeout(200);
+    }
+
+    // Should have advanced to "Short Slide"
+    await expect(overlay).toContainText("Short Slide");
+  });
 });

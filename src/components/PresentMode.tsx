@@ -68,7 +68,7 @@ export function PresentMode({ content, theme, onExit }: PresentModeProps) {
         const maxScroll = el.scrollHeight - el.clientHeight;
         if (direction === "next") {
           // Not at bottom yet — scroll down by one viewport, don't advance
-          if (el.scrollTop < maxScroll - 1) {
+          if (el.scrollTop < maxScroll - 10) {
             el.scrollTop = Math.min(el.scrollTop + el.clientHeight, maxScroll);
             return;
           }
@@ -186,11 +186,11 @@ export function PresentMode({ content, theme, onExit }: PresentModeProps) {
       <div className="relative w-full h-full flex items-center justify-center p-8">
         <div
           ref={scrollRef}
-          className="present-slide-scroll overflow-y-auto max-w-[90vw] max-h-[90vh] w-full flex flex-col items-center justify-center px-16 py-12"
+          className="present-slide-scroll overflow-y-auto max-w-[90vw] max-h-[90vh] w-full flex flex-col items-center px-16 py-12"
         >
           <div
             key={currentSlide}
-            className={`prose-present ${animationClass}`}
+            className={`prose-present my-auto ${animationClass}`}
             dangerouslySetInnerHTML={{ __html: slide.html }}
           />
         </div>
