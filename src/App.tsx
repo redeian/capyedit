@@ -20,6 +20,7 @@ import { AISettingsPanel } from "./components/AISettingsPanel";
 import { AIEditToolbar } from "./components/AIEditToolbar";
 import { HermesTaskDialog } from "./components/HermesTaskDialog";
 import { ShortcutsHelp } from "./components/ShortcutsHelp";
+import { PresentMode } from "./components/PresentMode";
 // PDF export is lazy-loaded on demand to keep initial bundle small
 
 function App() {
@@ -42,6 +43,7 @@ function App() {
   const [aiExpanded, setAiExpanded] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
   const [hermesDialogOpen, setHermesDialogOpen] = useState(false);
+  const [presentMode, setPresentMode] = useState(false);
 
   const ollama = useOllama();
   const hermes = useHermes();
@@ -321,6 +323,10 @@ function App() {
         e.preventDefault();
         setHermesDialogOpen(true);
       }
+      else if (mod && e.shiftKey && e.key === "P") {
+        e.preventDefault();
+        setPresentMode(true);
+      }
       // ── Formatting shortcuts (WYSIWYG mode only) ──
       // Note: Bold (Ctrl+B), Italic (Ctrl+I), Inline code (Ctrl+E), and
       // Numbered list (Ctrl+Shift+7) are handled natively by TipTap's
@@ -346,8 +352,8 @@ function App() {
   }, [handleNewFile, handleOpenFile, saveFile, saveFileAs, editor, rawMode]);
 
   // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
-  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode });
-  menuHandlersRef.current = { handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode };
+  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode, setPresentMode });
+  menuHandlersRef.current = { handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode, setPresentMode };
 
   useEffect(() => {
     let unlistenNew: UnlistenFn | undefined;
@@ -360,6 +366,7 @@ function App() {
     let unlistenHermes: UnlistenFn | undefined;
     let unlistenAISettings: UnlistenFn | undefined;
     let unlistenShortcuts: UnlistenFn | undefined;
+    let unlistenPresent: UnlistenFn | undefined;
 
     const setup = async () => {
       const { listen } = await import("@tauri-apps/api/event");
@@ -374,6 +381,7 @@ function App() {
       unlistenHermes = await listen("menu-hermes", () => setHermesDialogOpen(true));
       unlistenAISettings = await listen("menu-ai-settings", () => setAiSettingsOpen(true));
       unlistenShortcuts = await listen("menu-shortcuts", () => setShortcutsHelpOpen(true));
+      unlistenPresent = await listen("menu-present", () => setPresentMode(true));
     };
 
     setup();
@@ -388,6 +396,7 @@ function App() {
       unlistenHermes?.();
       unlistenAISettings?.();
       unlistenShortcuts?.();
+      unlistenPresent?.();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -413,6 +422,7 @@ function App() {
         aiModel={ollama.settings.model}
         hermesConnected={hermes.connectionStatus === "connected"}
         onOpenHermes={() => setHermesDialogOpen(true)}
+        onPresent={() => setPresentMode(true)}
       />
       {findReplaceVisible && (
         <FindReplaceBar
@@ -559,6 +569,14 @@ function App() {
           <span>{error}</span>
           <button onClick={() => setError(null)} className="font-bold hover:opacity-80">&times;</button>
         </div>
+      )}
+
+      {presentMode && (
+        <PresentMode
+          content={fileState.content}
+          theme={theme}
+          onExit={() => setPresentMode(false)}
+        />
       )}
     </div>
   );
