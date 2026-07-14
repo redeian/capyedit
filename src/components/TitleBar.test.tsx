@@ -22,6 +22,7 @@ const defaultProps = {
   aiModel: "",
   hermesConnected: false,
   onOpenHermes: vi.fn(),
+  onPresent: vi.fn(),
 };
 
 describe("TitleBar", () => {
@@ -194,5 +195,17 @@ describe("TitleBar", () => {
       await userEvent.keyboard("{Escape}");
       expect(screen.queryByText("AI Settings")).not.toBeInTheDocument();
     });
+  });
+
+  it("renders present button", () => {
+    render(<TitleBar {...defaultProps} />);
+    expect(screen.getByTitle("Present (Cmd+Shift+P)")).toBeInTheDocument();
+  });
+
+  it("calls onPresent when present button is clicked", async () => {
+    const onPresent = vi.fn();
+    render(<TitleBar {...defaultProps} onPresent={onPresent} />);
+    await userEvent.click(screen.getByTitle("Present (Cmd+Shift+P)"));
+    expect(onPresent).toHaveBeenCalledTimes(1);
   });
 });

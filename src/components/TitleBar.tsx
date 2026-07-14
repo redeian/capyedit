@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, memo } from "react";
-import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Sparkles, HelpCircle, Bot, Settings, Sun } from "lucide-react";
+import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Sparkles, HelpCircle, Bot, Settings, Sun, Presentation } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface TitleBarProps {
@@ -21,6 +21,7 @@ interface TitleBarProps {
   aiModel: string;
   hermesConnected: boolean;
   onOpenHermes: () => void;
+  onPresent: () => void;
 }
 
 export const TitleBar = memo(function TitleBar({
@@ -42,6 +43,7 @@ export const TitleBar = memo(function TitleBar({
   aiModel,
   hermesConnected,
   onOpenHermes,
+  onPresent,
 }: TitleBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -97,6 +99,14 @@ export const TitleBar = memo(function TitleBar({
           title="Toggle outline (Cmd+\)"
         >
           <PanelRightOpen size={16} />
+        </button>
+        <div className="w-px h-4 bg-border mx-1" />
+        <button
+          onClick={onPresent}
+          className="p-1.5 rounded hover:bg-black/5 transition-colors"
+          title="Present (Cmd+Shift+P)"
+        >
+          <Presentation size={16} />
         </button>
       </div>
 
