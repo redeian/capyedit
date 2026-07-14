@@ -61,6 +61,10 @@ export function useHermes() {
   const [isGenerating, setIsGenerating] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
+  // Keep a ref of current settings so auto-connect reads the latest values
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
   // Persist settings
   useEffect(() => {
     saveSettings(settings);
@@ -68,7 +72,7 @@ export function useHermes() {
 
   // Auto-connect on startup if URL and API key are configured
   useEffect(() => {
-    if (settings.apiUrl && settings.apiKey && connectionStatus === "idle") {
+    if (settingsRef.current.apiUrl && settingsRef.current.apiKey && connectionStatus === "idle") {
       connect();
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -107,6 +111,7 @@ export function useHermes() {
       const resp = await fetch(`${apiUrl}/v1/models`, {
         method: "GET",
         headers,
+        signal: AbortSignal.timeout(5000),
       });
 
       if (resp.status === 401 || resp.status === 403) {

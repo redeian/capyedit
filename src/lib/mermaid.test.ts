@@ -21,33 +21,33 @@ describe("mermaid", () => {
   });
 
   describe("initMermaid", () => {
-    it("initializes mermaid with default theme", () => {
-      initMermaid("light");
+    it("initializes mermaid with default theme", async () => {
+      await initMermaid("light");
       expect(mockInitialize).toHaveBeenCalledWith(
         expect.objectContaining({ theme: "default" }),
       );
     });
 
-    it("initializes mermaid with green theme", () => {
-      initMermaid("green");
+    it("initializes mermaid with green theme", async () => {
+      await initMermaid("green");
       expect(mockInitialize).toHaveBeenCalledWith(
         expect.objectContaining({ theme: "forest" }),
       );
     });
 
-    it("does not re-initialize if already initialized", () => {
-      initMermaid("light");
+    it("does not re-initialize if already initialized", async () => {
+      await initMermaid("light");
       const callCount = mockInitialize.mock.calls.length;
 
-      initMermaid("green"); // should be no-op
+      await initMermaid("green"); // should be no-op
       expect(mockInitialize).toHaveBeenCalledTimes(callCount);
     });
   });
 
   describe("reinitMermaid", () => {
-    it("resets and re-initializes with new theme", () => {
-      initMermaid("light");
-      reinitMermaid("green");
+    it("resets and re-initializes with new theme", async () => {
+      await initMermaid("light");
+      await reinitMermaid("green");
       expect(mockInitialize).toHaveBeenCalledTimes(2);
       expect(mockInitialize).toHaveBeenLastCalledWith(
         expect.objectContaining({ theme: "forest" }),

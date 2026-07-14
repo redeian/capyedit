@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback, useState } from "react";
+import { useRef, useEffect, useCallback, useState, useMemo } from "react";
 import type { Editor } from "@tiptap/react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
@@ -20,7 +20,7 @@ import { AISettingsPanel } from "./components/AISettingsPanel";
 import { AIEditToolbar } from "./components/AIEditToolbar";
 import { HermesTaskDialog } from "./components/HermesTaskDialog";
 import { ShortcutsHelp } from "./components/ShortcutsHelp";
-import { exportToPdf } from "./lib/pdf";
+// PDF export is lazy-loaded on demand to keep initial bundle small
 
 function App() {
   const { theme, toggleTheme } = useTheme();
@@ -46,8 +46,11 @@ function App() {
   const ollama = useOllama();
   const hermes = useHermes();
 
-  // Compute file directory for image path resolution
-  const fileDir = fileState.path ? fileState.path.substring(0, fileState.path.lastIndexOf("/")) : null;
+  // Compute file directory for image path resolution (memoized)
+  const fileDir = useMemo(
+    () => fileState.path ? fileState.path.substring(0, fileState.path.lastIndexOf("/")) : null,
+    [fileState.path],
+  );
 
   // Update window title to show the file name
   useEffect(() => {
@@ -192,11 +195,12 @@ function App() {
     }
   }, [handleLoadFile]);
 
-  // PDF export
+  // PDF export (lazy-loaded)
   const handleExportPdf = useCallback(async () => {
     if (!editorRef.current) return;
     setExporting(true);
     try {
+      const { exportToPdf } = await import("./lib/pdf");
       const html = editorRef.current.getHTML();
       const blob = await exportToPdf(html, {
         title: fileState.name.replace(/\.md$/, ""),
@@ -341,7 +345,10 @@ function App() {
     return () => window.removeEventListener("keydown", handler);
   }, [handleNewFile, handleOpenFile, saveFile, saveFileAs, editor, rawMode]);
 
-  // Handle macOS menu bar events
+  // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
+  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode });
+  menuHandlersRef.current = { handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode };
+
   useEffect(() => {
     let unlistenNew: UnlistenFn | undefined;
     let unlistenOpen: UnlistenFn | undefined;
@@ -356,13 +363,14 @@ function App() {
 
     const setup = async () => {
       const { listen } = await import("@tauri-apps/api/event");
-      unlistenNew = await listen("menu-new", () => handleNewFile());
-      unlistenOpen = await listen("menu-open", () => handleOpenFile());
-      unlistenSave = await listen("menu-save", () => saveFile());
-      unlistenSaveAs = await listen("menu-save-as", () => saveFileAs());
-      unlistenExportPdf = await listen("menu-export-pdf", () => handleExportPdf());
+      const h = menuHandlersRef.current;
+      unlistenNew = await listen("menu-new", () => h.handleNewFile());
+      unlistenOpen = await listen("menu-open", () => h.handleOpenFile());
+      unlistenSave = await listen("menu-save", () => h.saveFile());
+      unlistenSaveAs = await listen("menu-save-as", () => h.saveFileAs());
+      unlistenExportPdf = await listen("menu-export-pdf", () => h.handleExportPdf());
       unlistenSidebar = await listen("menu-toggle-sidebar", () => setSidebarVisible((v) => !v));
-      unlistenSource = await listen("menu-toggle-source", () => handleToggleRawMode());
+      unlistenSource = await listen("menu-toggle-source", () => h.handleToggleRawMode());
       unlistenHermes = await listen("menu-hermes", () => setHermesDialogOpen(true));
       unlistenAISettings = await listen("menu-ai-settings", () => setAiSettingsOpen(true));
       unlistenShortcuts = await listen("menu-shortcuts", () => setShortcutsHelpOpen(true));
@@ -381,7 +389,8 @@ function App() {
       unlistenAISettings?.();
       unlistenShortcuts?.();
     };
-  }, [handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, setSidebarVisible, setRawMode, setHermesDialogOpen, setAiSettingsOpen, setShortcutsHelpOpen]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="h-screen flex flex-col">

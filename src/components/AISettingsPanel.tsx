@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, memo } from "react";
 import { X, RefreshCw, Check, AlertCircle, Loader2, Sparkles, Bot, HelpCircle } from "lucide-react";
 
 interface AISettingsPanelProps {
@@ -27,7 +27,7 @@ interface AISettingsPanelProps {
   onHermesConnect: (url?: string) => void;
 }
 
-export function AISettingsPanel({
+export const AISettingsPanel = memo(function AISettingsPanel({
   open,
   onClose,
   url,
@@ -371,4 +371,4 @@ export function AISettingsPanel({
       </div>
     </div>
   );
-}
+});

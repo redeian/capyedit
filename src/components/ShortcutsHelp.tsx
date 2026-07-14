@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { memo, useEffect } from "react";
 
 interface ShortcutsHelpProps {
   open: boolean;
@@ -52,7 +52,7 @@ const SHORTCUT_GROUPS: { title: string; shortcuts: { keys: string; label: string
   },
 ];
 
-export function ShortcutsHelp({ open, onClose }: ShortcutsHelpProps) {
+export const ShortcutsHelp = memo(function ShortcutsHelp({ open, onClose }: ShortcutsHelpProps) {
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
@@ -117,4 +117,4 @@ export function ShortcutsHelp({ open, onClose }: ShortcutsHelpProps) {
       </div>
     </div>
   );
-}
+});

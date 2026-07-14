@@ -43,14 +43,19 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
     doRender();
   }, [doRender]);
 
-  // Re-render on theme change (MutationObserver on <html> class)
+  // Re-render on theme change (MutationObserver on <html> class — filtered to theme only)
   useEffect(() => {
+    let lastTheme = getTheme();
     const observer = new MutationObserver(() => {
-      doRender();
+      const newTheme = getTheme();
+      if (newTheme !== lastTheme) {
+        lastTheme = newTheme;
+        doRender();
+      }
     });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => observer.disconnect();
-  }, [doRender]);
+  }, [doRender, getTheme]);
 
   // Focus textarea when entering edit mode
   useEffect(() => {

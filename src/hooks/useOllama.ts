@@ -53,6 +53,10 @@ export function useOllama() {
   const [isGenerating, setIsGenerating] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
+  // Keep a ref of current settings so auto-connect reads the latest URL
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
   // Persist settings whenever they change
   useEffect(() => {
     saveSettings(settings);
@@ -60,7 +64,7 @@ export function useOllama() {
 
   // Auto-connect on startup if a URL is configured
   useEffect(() => {
-    if (settings.url && connectionStatus === "idle") {
+    if (settingsRef.current.url && connectionStatus === "idle") {
       connect();
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -92,6 +96,7 @@ export function useOllama() {
       const resp = await fetch(`${apiUrl}/api/tags`, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(5000),
       });
 
       if (!resp.ok) {
@@ -130,6 +135,7 @@ export function useOllama() {
       const resp = await fetch(url, {
         method: "GET",
         headers: { "Accept": "application/json" },
+        signal: AbortSignal.timeout(10000),
       });
       if (!resp.ok) return "";
 

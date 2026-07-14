@@ -1,10 +1,19 @@
-import mermaid from "mermaid";
-
+// Lazy-load mermaid only when first diagram is rendered
+let mermaidModule: typeof import("mermaid")["default"] | null = null;
 let initialized = false;
+
+async function getMermaid() {
+  if (!mermaidModule) {
+    const mod = await import("mermaid");
+    mermaidModule = mod.default;
+  }
+  return mermaidModule;
+}
 
 // Exported for testing — allows tests to reset module state between runs
 export function __resetMermaidInit(): void {
   initialized = false;
+  mermaidModule = null;
 }
 
 type MermaidTheme = "default" | "forest";
@@ -14,20 +23,21 @@ const themeMap: Record<string, MermaidTheme> = {
   green: "forest",
 };
 
-export function initMermaid(theme: string = "light"): void {
+export async function initMermaid(theme: string = "light"): Promise<void> {
   if (initialized) return;
+  const mermaid = await getMermaid();
   mermaid.initialize({
     startOnLoad: false,
     theme: themeMap[theme] || "default",
-    securityLevel: "loose",
+    securityLevel: "strict",
     fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   });
   initialized = true;
 }
 
-export function reinitMermaid(theme: string): void {
+export async function reinitMermaid(theme: string): Promise<void> {
   initialized = false;
-  initMermaid(theme);
+  await initMermaid(theme);
 }
 
 export interface MermaidRenderSuccess {
@@ -51,7 +61,8 @@ export async function renderMermaid(
   source: string,
   theme: string = "light",
 ): Promise<MermaidRenderResult> {
-  initMermaid(theme);
+  await initMermaid(theme);
+  const mermaid = await getMermaid();
   try {
     const { svg } = await mermaid.render(id, source);
     return { svg, error: null };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { X, FileText } from "lucide-react";
 import type { RecentFile } from "../hooks/useRecentFiles";
@@ -17,7 +17,7 @@ interface SidebarProps {
   onClearRecent: () => void;
 }
 
-export function Sidebar({
+export const Sidebar = memo(function Sidebar({
   editor,
   recentFiles,
   onOpenRecent,
@@ -173,4 +173,4 @@ export function Sidebar({
       </div>
     </div>
   );
-}
+});

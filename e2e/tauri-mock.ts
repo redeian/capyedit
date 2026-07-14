@@ -48,8 +48,61 @@ const EVENT_MOCK = `
 
 const WEBVIEW_MOCK = `
   export function getCurrentWebview() {
-    return { listen: async () => () => {} };
+    return {
+      listen: async () => () => {},
+      onCloseRequested: async () => () => {},
+      setTitle: async () => {},
+    };
   }
+`;
+
+const WEBVIEW_WINDOW_MOCK = `
+  export class WebviewWindow {
+    constructor(label, options) {}
+    async listen() { return () => {}; }
+    async setTitle() {}
+    async close() {}
+  }
+  export function getCurrentWebviewWindow() {
+    return {
+      listen: async () => () => {},
+      onCloseRequested: async () => () => {},
+      setTitle: async () => {},
+    };
+  }
+  export function getAllWebviewWindows() { return []; }
+`;
+
+const WINDOW_MOCK = `
+  export function getCurrentWindow() {
+    return {
+      listen: async () => () => {},
+      onCloseRequested: async () => () => {},
+      setTitle: async () => {},
+    };
+  }
+  export class Window {
+    constructor(label) {}
+    async listen() { return () => {}; }
+    async setTitle() {}
+    async close() {}
+  }
+`;
+
+const SHELL_MOCK = `
+  export async function open() { return; }
+`;
+
+const CLIPBOARD_MOCK = `
+  export async function writeText() {}
+  export async function readText() { return ""; }
+`;
+
+const LOG_MOCK = `
+  export function debug() {}
+  export function info() {}
+  export function warn() {}
+  export function error() {}
 `;
 
 /**
@@ -71,8 +124,18 @@ export async function setupTauriMocks(page: Page) {
       await route.fulfill({ contentType: "application/javascript", body: HTTP_MOCK });
     } else if (url.includes("api_event")) {
       await route.fulfill({ contentType: "application/javascript", body: EVENT_MOCK });
+    } else if (url.includes("api_webviewWindow") || url.includes("webviewWindow")) {
+      await route.fulfill({ contentType: "application/javascript", body: WEBVIEW_WINDOW_MOCK });
     } else if (url.includes("api_webview")) {
       await route.fulfill({ contentType: "application/javascript", body: WEBVIEW_MOCK });
+    } else if (url.includes("api_window") || url.includes("api-window")) {
+      await route.fulfill({ contentType: "application/javascript", body: WINDOW_MOCK });
+    } else if (url.includes("plugin-shell")) {
+      await route.fulfill({ contentType: "application/javascript", body: SHELL_MOCK });
+    } else if (url.includes("plugin-clipboard") || url.includes("plugin_clipboard")) {
+      await route.fulfill({ contentType: "application/javascript", body: CLIPBOARD_MOCK });
+    } else if (url.includes("plugin-log")) {
+      await route.fulfill({ contentType: "application/javascript", body: LOG_MOCK });
     } else {
       await route.fulfill({ contentType: "application/javascript", body: "export {};" });
     }
@@ -82,7 +145,7 @@ export async function setupTauriMocks(page: Page) {
   await page.route("**/node_modules/@tauri-apps/**/*.js", async (route) => {
     const url = route.request().url();
 
-    if (url.includes("api/core")) {
+    if (url.includes("api/core") || url.includes("api_core")) {
       await route.fulfill({ contentType: "application/javascript", body: CORE_MOCK });
     } else if (url.includes("plugin-dialog")) {
       await route.fulfill({ contentType: "application/javascript", body: DIALOG_MOCK });
@@ -90,10 +153,20 @@ export async function setupTauriMocks(page: Page) {
       await route.fulfill({ contentType: "application/javascript", body: FS_MOCK });
     } else if (url.includes("plugin-http")) {
       await route.fulfill({ contentType: "application/javascript", body: HTTP_MOCK });
-    } else if (url.includes("api/event")) {
+    } else if (url.includes("api/event") || url.includes("api_event")) {
       await route.fulfill({ contentType: "application/javascript", body: EVENT_MOCK });
-    } else if (url.includes("api/webview")) {
+    } else if (url.includes("webviewWindow")) {
+      await route.fulfill({ contentType: "application/javascript", body: WEBVIEW_WINDOW_MOCK });
+    } else if (url.includes("api/webview") || url.includes("api_webview")) {
       await route.fulfill({ contentType: "application/javascript", body: WEBVIEW_MOCK });
+    } else if (url.includes("api/window") || url.includes("api_window")) {
+      await route.fulfill({ contentType: "application/javascript", body: WINDOW_MOCK });
+    } else if (url.includes("plugin-shell")) {
+      await route.fulfill({ contentType: "application/javascript", body: SHELL_MOCK });
+    } else if (url.includes("plugin-clipboard")) {
+      await route.fulfill({ contentType: "application/javascript", body: CLIPBOARD_MOCK });
+    } else if (url.includes("plugin-log")) {
+      await route.fulfill({ contentType: "application/javascript", body: LOG_MOCK });
     } else {
       await route.fulfill({ contentType: "application/javascript", body: "export {};" });
     }

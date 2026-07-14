@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, memo } from "react";
 import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Sparkles, HelpCircle, Bot, Settings, Sun } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -23,7 +23,7 @@ interface TitleBarProps {
   onOpenHermes: () => void;
 }
 
-export function TitleBar({
+export const TitleBar = memo(function TitleBar({
   fileName,
   isDirty,
   theme,
@@ -186,4 +186,4 @@ export function TitleBar({
       </div>
     </div>
   );
-}
+});

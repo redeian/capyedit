@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Sun, Leaf } from "lucide-react";
 
 interface ThemeToggleProps {
@@ -5,7 +6,7 @@ interface ThemeToggleProps {
   onToggle: () => void;
 }
 
-export function ThemeToggle({ theme, onToggle }: ThemeToggleProps) {
+export const ThemeToggle = memo(function ThemeToggle({ theme, onToggle }: ThemeToggleProps) {
   return (
     <button
       onClick={onToggle}
@@ -15,4 +16,4 @@ export function ThemeToggle({ theme, onToggle }: ThemeToggleProps) {
       {theme === "light" ? <Leaf size={18} /> : <Sun size={18} />}
     </button>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, memo } from "react";
 import {
   Sparkles,
   Loader2,
@@ -53,7 +53,43 @@ const QUICK_ACTIONS = [
   { label: "Translate", prompt: "Translate the following text. If it is in Thai, translate it to English. If it is in English (or any other language), translate it to Thai. Keep the meaning and tone the same. Respond with ONLY the translated text." },
 ];
 
-export function AIEditToolbar({
+// Shared utility: strip markdown code fences from AI response
+function stripCodeFences(text: string): string {
+  return text.trim().replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/i, "").trim();
+}
+
+// Formatting button — extracted to module scope to prevent re-creation on every render
+const FormatButton = memo(function FormatButton({
+  onClick,
+  isActive,
+  title,
+  children,
+}: {
+  onClick: () => void;
+  isActive: boolean;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={(e) => {
+        e.preventDefault();
+        onClick();
+      }}
+      onMouseDown={(e) => e.preventDefault()}
+      title={title}
+      className={`flex items-center justify-center w-7 h-7 rounded-md transition-colors active:scale-[0.97] ${
+        isActive
+          ? "bg-accent/15 text-accent"
+          : "text-text-muted hover:bg-black/8 hover:text-text-primary"
+      }`}
+    >
+      {children}
+    </button>
+  );
+});
+
+export const AIEditToolbar = memo(function AIEditToolbar({
   editor,
   isVisible,
   expanded,
@@ -199,7 +235,7 @@ export function AIEditToolbar({
     if (Math.abs(measured - dialogHeight) > 4) {
       setDialogHeight(measured);
     }
-  });
+  }, [expanded, streamingText, aiResult, error]);
 
   // Reset state when dialog closes
   useEffect(() => {
@@ -306,7 +342,7 @@ export function AIEditToolbar({
             system: systemPrompt,
             onToken: (token) => setStreamingText((prev) => prev + token),
           });
-          const cleaned = result.trim().replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/i, "").trim();
+          const cleaned = stripCodeFences(result);
           setLastPrompt({ prompt: selectedText, system: systemPrompt });
           setAiResult(cleaned);
         } catch (err) {
@@ -330,7 +366,7 @@ export function AIEditToolbar({
             system: systemPrompt,
             onToken: (token) => setStreamingText((prev) => prev + token),
           });
-          const cleaned = result.trim().replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/i, "").trim();
+          const cleaned = stripCodeFences(result);
           setLastPrompt({ prompt: userInstruction, system: systemPrompt });
           setAiResult(cleaned);
         } catch (err) {
@@ -369,7 +405,7 @@ export function AIEditToolbar({
       onToken: (token) => setStreamingText((prev) => prev + token),
     })
       .then((result) => {
-        const cleaned = result.trim().replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/i, "").trim();
+        const cleaned = stripCodeFences(result);
         setAiResult(cleaned);
       })
       .catch((err) => {
@@ -621,35 +657,6 @@ export function AIEditToolbar({
   // ── Collapsed: formatting toolbar popup (with selection) ──
 
   if (isVisible && iconPos && editor) {
-    // Formatting button helper component
-    const FormatButton = ({
-      onClick,
-      isActive,
-      title,
-      children,
-    }: {
-      onClick: () => void;
-      isActive: boolean;
-      title: string;
-      children: React.ReactNode;
-    }) => (
-      <button
-        onClick={(e) => {
-          e.preventDefault();
-          onClick();
-        }}
-        onMouseDown={(e) => e.preventDefault()}
-        title={title}
-        className={`flex items-center justify-center w-7 h-7 rounded-md transition-colors active:scale-[0.97] ${
-          isActive
-            ? "bg-accent/15 text-accent"
-            : "text-text-muted hover:bg-black/8 hover:text-text-primary"
-        }`}
-      >
-        {children}
-      </button>
-    );
-
     return (
       <div
         className="fixed z-50"
@@ -819,4 +826,4 @@ export function AIEditToolbar({
   }
 
   return null;
-}
+});

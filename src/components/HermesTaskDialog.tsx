@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, memo } from "react";
 import {
   Loader2,
   X,
@@ -33,7 +33,7 @@ interface HermesTaskDialogProps {
 
 const SYSTEM_PROMPT = `You are Hermes, an autonomous AI agent with full tool access (web search, file system, terminal). Complete the user's request using your tools when needed. For writing tasks, respond with ONLY the generated text — no explanations, no preamble, no markdown code fences. For research or file tasks, use your tools and return the complete result.`;
 
-export function HermesTaskDialog({
+export const HermesTaskDialog = memo(function HermesTaskDialog({
   open,
   onClose,
   model,
@@ -114,11 +114,7 @@ export function HermesTaskDialog({
         system: SYSTEM_PROMPT,
         onToken: (token) => setStreamingText((prev) => prev + token),
       });
-      const cleaned = resultText
-        .trim()
-        .replace(/^```[a-z]*\n?/i, "")
-        .replace(/\n?```$/i, "")
-        .trim();
+      const cleaned = resultText.trim().replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/i, "").trim();
       setResult(cleaned);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Hermes task failed.");
@@ -349,4 +345,4 @@ export function HermesTaskDialog({
       </div>
     </div>
   );
-}
+});

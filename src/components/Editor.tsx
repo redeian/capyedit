@@ -24,6 +24,14 @@ interface EditorProps {
 // Cache for blob URLs so we can revoke them later
 const blobUrlCache = new Map<string, string>();
 
+// Clean up all cached blob URLs (called when file changes or component unmounts)
+export function clearBlobUrlCache(): void {
+  for (const url of blobUrlCache.values()) {
+    URL.revokeObjectURL(url);
+  }
+  blobUrlCache.clear();
+}
+
 async function resolveImageToBlobUrl(relativePath: string, fileDir: string): Promise<string> {
   const fullPath = `${fileDir}/${relativePath}`;
   // Check cache first
@@ -50,18 +58,25 @@ async function resolveImageToBlobUrl(relativePath: string, fileDir: string): Pro
 // Convert markdown with relative image paths to use blob URLs
 async function resolveMarkdownImages(markdown: string, fileDir: string): Promise<string> {
   const regex = /!\[([^\]]*)\]\((assets\/[^)]+)\)/g;
-  const replacements: Array<{ full: string; alt: string; path: string; blobUrl: string }> = [];
+  const matches: Array<{ full: string; alt: string; path: string }> = [];
 
   let match;
   while ((match = regex.exec(markdown)) !== null) {
-    const alt = match[1];
-    const path = match[2];
-    const blobUrl = await resolveImageToBlobUrl(path, fileDir);
-    replacements.push({ full: match[0], alt, path, blobUrl });
+    matches.push({ full: match[0], alt: match[1], path: match[2] });
   }
 
+  if (matches.length === 0) return markdown;
+
+  // Resolve all images in parallel
+  const resolved = await Promise.all(
+    matches.map(async (m) => ({
+      ...m,
+      blobUrl: await resolveImageToBlobUrl(m.path, fileDir),
+    })),
+  );
+
   let result = markdown;
-  for (const r of replacements) {
+  for (const r of resolved) {
     result = result.replace(r.full, `![${r.alt}](${r.blobUrl})`);
   }
   return result;
@@ -87,6 +102,7 @@ function relativizeMarkdownImages(markdown: string): string {
 
 export function TipTapEditor({ content, onUpdate, editorRef, fileDir, onEditorReady, scrollRef, initialScrollTop }: EditorProps) {
   const contentResolvedRef = useRef(false);
+  const lastResolvedFileDirRef = useRef<string | null>(null);
 
   const editor = useEditor({
     extensions: [
@@ -132,13 +148,38 @@ export function TipTapEditor({ content, onUpdate, editorRef, fileDir, onEditorRe
     };
   }, [editor, editorRef, onEditorReady]);
 
-  // Load content with resolved image paths
+  // Clean up blob URLs when fileDir changes or component unmounts
+  useEffect(() => {
+    return () => {
+      clearBlobUrlCache();
+      lastResolvedFileDirRef.current = null;
+    };
+  }, []);
+
+  // Re-resolve images only when fileDir changes (not on every keystroke)
+  useEffect(() => {
+    if (!editor || !fileDir) return;
+    if (lastResolvedFileDirRef.current === fileDir) return;
+    lastResolvedFileDirRef.current = fileDir;
+
+    const resolveImages = async () => {
+      const currentMd = (editor as any).getMarkdown?.() || "";
+      const resolved = await resolveMarkdownImages(currentMd, fileDir);
+      if (resolved !== currentMd) {
+        editor.commands.setContent(resolved || "", { contentType: "markdown" });
+      }
+    };
+    resolveImages();
+  }, [editor, fileDir]);
+
+  // Load content (without re-resolving images on every edit)
   useEffect(() => {
     if (!editor || content === undefined) return;
 
     const loadContent = async () => {
       let resolvedContent = content || "";
-      if (fileDir) {
+      // Only resolve images if this is the first load for this fileDir
+      if (fileDir && !contentResolvedRef.current) {
         resolvedContent = await resolveMarkdownImages(resolvedContent, fileDir);
       }
       const currentMd = (editor as any).getMarkdown?.() || "";

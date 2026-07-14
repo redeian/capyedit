@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useRef, memo } from "react";
 import { X, ChevronUp, ChevronDown, Replace, CaseSensitive } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -39,7 +39,7 @@ function searchDoc(editor: Editor, query: string, caseSensitive: boolean): Match
 
 // ── Component ──
 
-export function FindReplaceBar({ editor, onClose }: FindReplaceBarProps) {
+export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose }: FindReplaceBarProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [replaceQuery, setReplaceQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
@@ -314,4 +314,4 @@ export function FindReplaceBar({ editor, onClose }: FindReplaceBarProps) {
       </button>
     </div>
   );
-}
+});
