@@ -1,6 +1,6 @@
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import ImageExtension from "@tiptap/extension-image";
+import { ResizableImage } from "../extensions/ResizableImage";
 import { Table } from "@tiptap/extension-table";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
@@ -10,7 +10,12 @@ import { MermaidBlock } from "../extensions/MermaidBlock";
 import { TableContextMenu } from "./TableContextMenu";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { readFile } from "@tauri-apps/plugin-fs";
+import {
+  resolveMarkdownImages,
+  relativizeMarkdownImages,
+  clearBlobUrlCache,
+} from "../lib/imageManager";
+import { moveLine } from "../lib/editorCommands";
 
 interface EditorProps {
   content: string;
@@ -22,85 +27,6 @@ interface EditorProps {
   initialScrollTop?: number;
 }
 
-// Cache for blob URLs so we can revoke them later
-const blobUrlCache = new Map<string, string>();
-
-// Clean up all cached blob URLs (called when file changes or component unmounts)
-export function clearBlobUrlCache(): void {
-  for (const url of blobUrlCache.values()) {
-    URL.revokeObjectURL(url);
-  }
-  blobUrlCache.clear();
-}
-
-async function resolveImageToBlobUrl(relativePath: string, fileDir: string): Promise<string> {
-  const fullPath = `${fileDir}/${relativePath}`;
-  // Check cache first
-  if (blobUrlCache.has(fullPath)) {
-    return blobUrlCache.get(fullPath)!;
-  }
-  try {
-    const data = await readFile(fullPath);
-    const ext = relativePath.split(".").pop() || "png";
-    const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg"
-      : ext === "png" ? "image/png"
-      : ext === "gif" ? "image/gif"
-      : ext === "webp" ? "image/webp"
-      : "image/png";
-    const blob = new Blob([data], { type: mime });
-    const url = URL.createObjectURL(blob);
-    blobUrlCache.set(fullPath, url);
-    return url;
-  } catch {
-    return relativePath; // fallback to original path
-  }
-}
-
-// Convert markdown with relative image paths to use blob URLs
-async function resolveMarkdownImages(markdown: string, fileDir: string): Promise<string> {
-  const regex = /!\[([^\]]*)\]\((assets\/[^)]+)\)/g;
-  const matches: Array<{ full: string; alt: string; path: string }> = [];
-
-  let match;
-  while ((match = regex.exec(markdown)) !== null) {
-    matches.push({ full: match[0], alt: match[1], path: match[2] });
-  }
-
-  if (matches.length === 0) return markdown;
-
-  // Resolve all images in parallel
-  const resolved = await Promise.all(
-    matches.map(async (m) => ({
-      ...m,
-      blobUrl: await resolveImageToBlobUrl(m.path, fileDir),
-    })),
-  );
-
-  let result = markdown;
-  for (const r of resolved) {
-    result = result.replace(r.full, `![${r.alt}](${r.blobUrl})`);
-  }
-  return result;
-}
-
-// Convert blob URLs back to relative paths for saving
-function relativizeMarkdownImages(markdown: string): string {
-  // Match blob URLs
-  return markdown.replace(/!\[([^\]]*)\]\((blob:[^)]+)\)/g, (_, alt, url) => {
-    // Find the relative path from the cache
-    for (const [fullPath, cachedUrl] of blobUrlCache) {
-      if (cachedUrl === url) {
-        // Extract relative path from full path
-        const assetsIdx = fullPath.indexOf("assets/");
-        if (assetsIdx !== -1) {
-          return `![${alt}](${fullPath.substring(assetsIdx)})`;
-        }
-      }
-    }
-    return `![${alt}](${url})`; // fallback
-  });
-}
-
 export function TipTapEditor({
   content,
   onUpdate,
@@ -110,11 +36,11 @@ export function TipTapEditor({
   scrollRef,
   initialScrollTop,
 }: EditorProps) {
-  const contentResolvedRef = useRef(false);
-  const lastResolvedFileDirRef = useRef<string | null>(null);
-
   // ── Slash command menu state ──
-  const [slashMenuPos, setSlashMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const [slashMenuPos, setSlashMenuPos] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
   const slashQueryRef = useRef("");
 
   const closeSlashMenu = useCallback(() => {
@@ -127,7 +53,7 @@ export function TipTapEditor({
       StarterKit.configure({
         heading: { levels: [1, 2, 3, 4, 5, 6] },
       }),
-      ImageExtension.configure({
+      ResizableImage.configure({
         inline: false,
         allowBase64: false,
       }),
@@ -191,7 +117,10 @@ export function TipTapEditor({
             // Clamp left so menu doesn't overflow right edge
             const left = Math.max(
               margin,
-              Math.min(coords.left - 8, window.innerWidth - menuWidth - margin),
+              Math.min(
+                coords.left - 8,
+                window.innerWidth - menuWidth - margin,
+              ),
             );
 
             setSlashMenuPos({ top, left });
@@ -204,6 +133,18 @@ export function TipTapEditor({
         if (event.key === "Escape" && slashMenuPos) {
           closeSlashMenu();
           return true;
+        }
+
+        // ── Move line up/down: Cmd+ArrowUp / Cmd+ArrowDown ──
+        if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
+          if (event.key === "ArrowUp") {
+            event.preventDefault();
+            return moveLine(editor, "up");
+          }
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            return moveLine(editor, "down");
+          }
         }
 
         return false;
@@ -220,52 +161,70 @@ export function TipTapEditor({
     };
   }, [editor, editorRef, onEditorReady]);
 
-  // Clean up blob URLs when fileDir changes or component unmounts
+  // Clean up blob URLs when the component unmounts.
+  // The `key` prop in App.tsx (keyed on fileState.path) ensures this runs
+  // when switching documents, giving each document a fresh editor instance
+  // with a clean blob URL cache.
   useEffect(() => {
     return () => {
       clearBlobUrlCache();
-      lastResolvedFileDirRef.current = null;
     };
   }, []);
 
-  // Re-resolve images only when fileDir changes (not on every keystroke)
-  useEffect(() => {
-    if (!editor || !fileDir) return;
-    if (lastResolvedFileDirRef.current === fileDir) return;
-    lastResolvedFileDirRef.current = fileDir;
-
-    const resolveImages = async () => {
-      const currentMd = (editor as any).getMarkdown?.() || "";
-      const resolved = await resolveMarkdownImages(currentMd, fileDir);
-      if (resolved !== currentMd) {
-        editor.commands.setContent(resolved || "", {
-          contentType: "markdown",
-        });
-      }
-    };
-    resolveImages();
-  }, [editor, fileDir]);
-
-  // Load content (without re-resolving images on every edit)
+  // ── Load content into the editor ──
+  //
+  // This effect fires when `content` or `fileDir` changes. It uses a
+  // content-comparison strategy to avoid unnecessary `setContent` calls:
+  //
+  // 1. Get the editor's current markdown (which has blob: URLs for images).
+  // 2. Relativize it (convert blob: URLs back to assets/ paths).
+  // 3. Compare with the incoming `content`.
+  // 4. If they match, the content is already in sync (e.g. user just typed) — skip.
+  // 5. If they differ, a new document was loaded — resolve images and set content.
+  //
+  // A cancellation flag prevents race conditions when switching documents quickly.
   useEffect(() => {
     if (!editor || content === undefined) return;
 
+    let cancelled = false;
+
     const loadContent = async () => {
+      // Compare incoming content with what the editor already has.
+      // The editor stores blob: URLs; the incoming content has assets/ paths.
+      // Relativize the editor's markdown to make them comparable.
+      const currentMd = (editor as any).getMarkdown?.() || "";
+      const relativizedCurrentMd = relativizeMarkdownImages(currentMd);
+
+      // If the content matches, the editor is already in sync — skip.
+      // This prevents setContent on every keystroke (where onUpdate →
+      // updateContent → content prop changes, but the editor already has
+      // the right content).
+      if (content === relativizedCurrentMd) {
+        return;
+      }
+
+      // Content is genuinely different (new file loaded) — resolve images.
       let resolvedContent = content || "";
-      // Only resolve images if this is the first load for this fileDir
-      if (fileDir && !contentResolvedRef.current) {
+      if (fileDir) {
         resolvedContent = await resolveMarkdownImages(resolvedContent, fileDir);
       }
-      const currentMd = (editor as any).getMarkdown?.() || "";
-      if (resolvedContent !== currentMd) {
+
+      // Guard against race: if a newer effect run started, abort.
+      if (cancelled || editor.isDestroyed) return;
+
+      const latestMd = (editor as any).getMarkdown?.() || "";
+      if (resolvedContent !== latestMd) {
         editor.commands.setContent(resolvedContent || "", {
           contentType: "markdown",
         });
       }
-      contentResolvedRef.current = true;
     };
 
     loadContent();
+
+    return () => {
+      cancelled = true;
+    };
   }, [content, editor, fileDir]);
 
   // Restore scroll position after editor and content are ready
