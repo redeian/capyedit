@@ -4,7 +4,6 @@ import Text from "@tiptap/extension-text";
 import Paragraph from "@tiptap/extension-paragraph";
 import History from "@tiptap/extension-history";
 import { forwardRef, useEffect, useRef } from "react";
-import { moveLine } from "../lib/editorCommands";
 
 interface RawProseMirrorEditorProps {
   content: string;
@@ -47,20 +46,6 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
         attributes: {
           class:
             "prose prose-sm max-w-none focus:outline-none min-h-full px-8 py-6 font-mono text-sm leading-relaxed whitespace-pre",
-        },
-        handleKeyDown: (view, event) => {
-          // ── Move line up/down: Cmd+ArrowUp / Cmd+ArrowDown ──
-          if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey) {
-            if (event.key === "ArrowUp") {
-              event.preventDefault();
-              return moveLine(editor, "up");
-            }
-            if (event.key === "ArrowDown") {
-              event.preventDefault();
-              return moveLine(editor, "down");
-            }
-          }
-          return false;
         },
       },
     });
