@@ -2,6 +2,7 @@ import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import Document from "@tiptap/extension-document";
 import Text from "@tiptap/extension-text";
 import Paragraph from "@tiptap/extension-paragraph";
+import History from "@tiptap/extension-history";
 import { forwardRef, useEffect, useRef } from "react";
 
 interface RawProseMirrorEditorProps {
@@ -32,7 +33,7 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
     const isExternalChange = useRef(false);
 
     const editor = useEditor({
-      extensions: [Document, Text, Paragraph],
+      extensions: [Document, Text, Paragraph, History],
       content: textToDoc(content),
       onUpdate: ({ editor: ed }) => {
         if (isExternalChange.current) {
