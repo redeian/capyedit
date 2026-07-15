@@ -31,10 +31,13 @@ export function moveLine(editor: Editor, direction: "up" | "down"): boolean {
   const lastBlockTo = $to.after(toDepth);
 
   // Find the common parent that contains all selected blocks.
-  // We use the shallower depth to find the common ancestor.
+  // The textblock is at `fromDepth`; its parent is at `fromDepth - 1`.
+  // For a cursor in a paragraph directly under the doc (depth=1),
+  // the parent is the doc at depth 0.
   const commonDepth = Math.min(fromDepth, toDepth);
-  const parentFrom = $from.before(commonDepth);
-  const parentTo = $from.after(commonDepth);
+  const parentDepth = Math.max(0, commonDepth - 1);
+  const parentFrom = $from.before(parentDepth);
+  const parentTo = $from.after(parentDepth);
   const parentNode = doc.nodeAt(parentFrom);
   if (!parentNode) return false;
 
