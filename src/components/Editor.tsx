@@ -33,7 +33,7 @@ export function clearBlobUrlCache(): void {
   blobUrlCache.clear();
 }
 
-async function resolveImageToBlobUrl(relativePath: string, fileDir: string): Promise<string> {
+export async function resolveImageToBlobUrl(relativePath: string, fileDir: string): Promise<string> {
   const fullPath = `${fileDir}/${relativePath}`;
   // Check cache first
   if (blobUrlCache.has(fullPath)) {

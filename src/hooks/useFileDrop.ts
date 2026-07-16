@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { Editor } from "@tiptap/react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { readFile, writeFile, mkdir } from "@tauri-apps/plugin-fs";
+import { resolveImageToBlobUrl } from "../components/Editor";
 
 interface UseFileDropOptions {
   editor: Editor | null;
@@ -14,18 +15,6 @@ interface UseFileDropOptions {
 interface DragDropPayload {
   paths: string[];
   position: { x: number; y: number };
-}
-
-async function filePathToBlobUrl(filePath: string): Promise<string> {
-  const data = await readFile(filePath);
-  const ext = filePath.split(".").pop() || "png";
-  const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg"
-    : ext === "png" ? "image/png"
-    : ext === "gif" ? "image/gif"
-    : ext === "webp" ? "image/webp"
-    : "image/png";
-  const blob = new Blob([data], { type: mime });
-  return URL.createObjectURL(blob);
 }
 
 async function saveImageFromPath(
@@ -52,8 +41,9 @@ async function saveImageFromPath(
 
     await writeFile(fullPath, data);
 
-    // Read the saved file and create a blob URL for display
-    const blobUrl = await filePathToBlobUrl(fullPath);
+    // Use the cached resolver so the blob URL is registered in
+    // blobUrlCache for relativizeMarkdownImages() on save.
+    const blobUrl = await resolveImageToBlobUrl(`assets/${filename}`, dir);
     editor.chain().focus().setImage({ src: blobUrl }).run();
   } catch (err) {
     onError(`Failed to save image: ${err}`);
@@ -145,8 +135,9 @@ export function useFileDrop({ editor, filePath, onOpenFile, onError, onNeedSave 
         const fullPath = `${assetsDir}/${filename}`;
         await writeFile(fullPath, uint8Array);
 
-        // Read the saved file and create a blob URL for display
-        const blobUrl = await filePathToBlobUrl(fullPath);
+        // Use the cached resolver so the blob URL is registered in
+        // blobUrlCache for relativizeMarkdownImages() on save.
+        const blobUrl = await resolveImageToBlobUrl(`assets/${filename}`, dir);
         editor.chain().focus().setImage({ src: blobUrl }).run();
       } catch (err) {
         onError(`Failed to save image: ${err}`);
