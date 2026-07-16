@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { ChevronLeft, ChevronRight, X, MousePointer } from "lucide-react";
 import { parseSlides } from "../lib/present";
 import { resolveMarkdownImages } from "./Editor";
 
@@ -32,26 +33,27 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
   const [transitionDirection, setTransitionDirection] = useState<"left" | "right">("right");
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [hasNavigated, setHasNavigated] = useState(false);
-  const [showSlideNumber, setShowSlideNumber] = useState(true);
   const [entered, setEntered] = useState(false);
+  const [showControls, setShowControls] = useState(false);
+  const [pointerActive, setPointerActive] = useState(false);
 
-  const slideNumberTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const controlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const pointerPosRef = useRef({ x: 0, y: 0 });
+  const [pointerPos, setPointerPos] = useState({ x: 0, y: 0 });
 
-  // Entry: trigger fade-in after first paint
+  // ── Entry ──
   useEffect(() => {
     const raf = requestAnimationFrame(() => setEntered(true));
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // Request fullscreen on mount, exit on unmount
+  // ── Fullscreen ──
   useEffect(() => {
     const el = document.documentElement;
     if (el.requestFullscreen) {
-      el.requestFullscreen().catch(() => {
-        // Fullscreen failed — overlay works without it
-      });
+      el.requestFullscreen().catch(() => {});
     }
     return () => {
       if (document.fullscreenElement) {
@@ -60,23 +62,14 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
     };
   }, []);
 
-  // Slide number indicator: show on slide change, fade out after 3s
-  useEffect(() => {
-    setShowSlideNumber(true);
-    if (slideNumberTimerRef.current) clearTimeout(slideNumberTimerRef.current);
-    slideNumberTimerRef.current = setTimeout(() => setShowSlideNumber(false), 3000);
-    return () => {
-      if (slideNumberTimerRef.current) clearTimeout(slideNumberTimerRef.current);
-    };
-  }, [currentSlide]);
-
-  // Clamp current slide if content changes reduce slide count
+  // ── Clamp slide index if content shrinks ──
   useEffect(() => {
     if (currentSlide >= slides.length) {
       setCurrentSlide(Math.max(0, slides.length - 1));
     }
   }, [slides.length, currentSlide]);
 
+  // ── Navigation (no wrap-around) ──
   const navigate = useCallback(
     (direction: "next" | "prev") => {
       if (isTransitioning || slides.length <= 1) return;
@@ -86,13 +79,11 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
         const el = scrollRef.current;
         const maxScroll = el.scrollHeight - el.clientHeight;
         if (direction === "next") {
-          // Not at bottom yet — scroll down by one viewport, don't advance
           if (el.scrollTop < maxScroll - 10) {
             el.scrollTop = Math.min(el.scrollTop + el.clientHeight, maxScroll);
             return;
           }
         } else {
-          // Not at top yet — scroll up by one viewport, don't go to previous
           if (el.scrollTop > 0) {
             el.scrollTop = Math.max(el.scrollTop - el.clientHeight, 0);
             return;
@@ -100,23 +91,21 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
         }
       }
 
+      // Stop at boundaries — no wrap-around
+      if (direction === "next" && currentSlide >= slides.length - 1) return;
+      if (direction === "prev" && currentSlide <= 0) return;
+
       setIsTransitioning(true);
       setHasNavigated(true);
       setTransitionDirection(direction === "next" ? "right" : "left");
-
-      setCurrentSlide((prev) => {
-        if (direction === "next") {
-          return (prev + 1) % slides.length;
-        }
-        return (prev - 1 + slides.length) % slides.length;
-      });
+      setCurrentSlide((prev) => (direction === "next" ? prev + 1 : prev - 1));
 
       transitionTimerRef.current = setTimeout(() => {
         setIsTransitioning(false);
         if (scrollRef.current) scrollRef.current.scrollTop = 0;
       }, 300);
     },
-    [isTransitioning, slides.length],
+    [isTransitioning, slides.length, currentSlide],
   );
 
   const goToSlide = useCallback(
@@ -134,11 +123,29 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
     [isTransitioning, currentSlide],
   );
 
-  // Keyboard navigation
+  // ── Show controls on mouse move, auto-hide ──
+  const handleMouseMove = useCallback(() => {
+    if (pointerActive) return; // keep cursor visible in pointer mode
+    setShowControls(true);
+    if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
+    controlsTimerRef.current = setTimeout(() => setShowControls(false), 2500);
+  }, [pointerActive]);
+
+  // ── Pointer mode: follow mouse ──
+  useEffect(() => {
+    if (!pointerActive) return;
+    const handler = (e: MouseEvent) => {
+      pointerPosRef.current = { x: e.clientX, y: e.clientY };
+      setPointerPos({ x: e.clientX, y: e.clientY });
+    };
+    window.addEventListener("mousemove", handler);
+    return () => window.removeEventListener("mousemove", handler);
+  }, [pointerActive]);
+
+  // ── Keyboard ──
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
-
       if (e.key === "Escape") {
         e.preventDefault();
         onExit();
@@ -157,21 +164,24 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
       } else if (e.key === "End") {
         e.preventDefault();
         goToSlide(slides.length - 1);
+      } else if (e.key === "p" || e.key === "P") {
+        e.preventDefault();
+        setPointerActive((v) => !v);
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [navigate, goToSlide, onExit, slides.length]);
 
-  // Cleanup all timers on unmount
+  // ── Cleanup ──
   useEffect(() => {
     return () => {
-      if (slideNumberTimerRef.current) clearTimeout(slideNumberTimerRef.current);
       if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+      if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
     };
   }, []);
 
-  // Empty content state
+  // ── Empty state ──
   const isEmpty = slides.length === 1 && slides[0].html.includes("No content to present");
 
   if (isEmpty) {
@@ -191,6 +201,8 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
   }
 
   const slide = slides[currentSlide];
+  const isFirst = currentSlide === 0;
+  const isLast = currentSlide === slides.length - 1;
   const animationClass = hasNavigated
     ? transitionDirection === "right"
       ? "present-slide-in-right"
@@ -199,8 +211,9 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg-primary theme-${theme} present-mode ${entered ? "present-mode-entered" : ""}`}
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg-primary theme-${theme} present-mode ${entered ? "present-mode-entered" : ""} ${pointerActive ? "cursor-none" : ""}`}
       data-testid="present-mode-overlay"
+      onMouseMove={handleMouseMove}
     >
       <div className="relative w-full h-full flex items-center justify-center p-8">
         <div
@@ -215,15 +228,69 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
         </div>
       </div>
 
-      {/* Slide number indicator */}
-      {slides.length > 1 && (
+      {/* ── Pointer indicator ── */}
+      {pointerActive && (
         <div
-          className={`present-slide-number ${showSlideNumber ? "present-slide-number-visible" : "present-slide-number-hidden"}`}
-          data-testid="present-slide-number"
-        >
-          {currentSlide + 1} / {slides.length}
-        </div>
+          className="pointer-events-none fixed z-[60] rounded-full border-2 border-accent"
+          style={{
+            left: pointerPos.x - 12,
+            top: pointerPos.y - 12,
+            width: 24,
+            height: 24,
+            boxShadow: "0 0 12px rgba(0,0,0,0.15)",
+          }}
+        />
       )}
+
+      {/* ── Exit button (top-right, always visible briefly) ── */}
+      <button
+        onClick={onExit}
+        className={`fixed top-4 right-4 z-[60] p-2 rounded-lg text-text-muted hover:bg-black/10 hover:text-text-primary transition-opacity duration-300 ${showControls || pointerActive ? "opacity-100" : "opacity-0"}`}
+        title="Exit (Esc)"
+      >
+        <X size={20} />
+      </button>
+
+      {/* ── Minimal control bar (bottom center) ── */}
+      <div
+        className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2 px-3 py-2 rounded-full bg-surface/90 backdrop-blur-sm border border-border shadow-lg transition-opacity duration-300 ${showControls ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+      >
+        {/* Previous */}
+        <button
+          onClick={() => navigate("prev")}
+          disabled={isFirst}
+          className="p-1.5 rounded-full text-text-primary hover:bg-black/10 disabled:opacity-20 disabled:cursor-default transition-colors active:scale-95"
+          title="Previous (←)"
+        >
+          <ChevronLeft size={20} />
+        </button>
+
+        {/* Slide counter */}
+        <span className="text-sm text-text-muted tabular-nums min-w-[3.5rem] text-center select-none">
+          {currentSlide + 1} / {slides.length}
+        </span>
+
+        {/* Next */}
+        <button
+          onClick={() => navigate("next")}
+          disabled={isLast}
+          className="p-1.5 rounded-full text-text-primary hover:bg-black/10 disabled:opacity-20 disabled:cursor-default transition-colors active:scale-95"
+          title="Next (→)"
+        >
+          <ChevronRight size={20} />
+        </button>
+
+        <div className="w-px h-5 bg-border mx-0.5" />
+
+        {/* Pointer toggle */}
+        <button
+          onClick={() => setPointerActive((v) => !v)}
+          className={`p-1.5 rounded-full transition-colors active:scale-95 ${pointerActive ? "text-accent" : "text-text-muted hover:bg-black/10"}`}
+          title="Pointer (P)"
+        >
+          <MousePointer size={18} />
+        </button>
+      </div>
 
       {/* Bottom fade for long slides */}
       <div className="present-scroll-fade" />
