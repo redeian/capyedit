@@ -521,15 +521,16 @@ function App() {
         hermesSelectedModel={hermes.settings.model}
         hermesConnectionStatus={hermes.connectionStatus}
         hermesConnectionError={hermes.connectionError}
-        hermesCliCommand={hermes.settings.cliCommand}
+        hermesCliPath={hermes.settings.cliPath}
         hermesApiKey={hermes.settings.apiKey}
         hermesMode={hermes.settings.mode}
         onHermesUpdateUrl={hermes.updateUrl}
         onHermesSelectModel={hermes.selectModel}
-        onHermesUpdateCliCommand={hermes.updateCliCommand}
+        onHermesUpdateCliPath={hermes.updateCliPath}
         onHermesUpdateApiKey={hermes.updateApiKey}
         onHermesConnect={hermes.connect}
         onHermesUpdateMode={hermes.updateMode}
+        onHermesDetectPath={hermes.detectCliPath}
       />
 
       {/* Keyboard Shortcuts Help */}

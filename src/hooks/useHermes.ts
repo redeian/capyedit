@@ -10,6 +10,7 @@ interface HermesSettings {
   apiUrl: string;
   model: string;
   cliCommand: string;
+  cliPath: string;
   apiKey: string;
   mode: HermesMode;
 }
@@ -26,7 +27,7 @@ interface HermesModel {
 const SETTINGS_KEY = "capyedit-hermes-settings";
 
 function loadSettings(): HermesSettings {
-  const defaults = { apiUrl: "http://localhost:8642", model: "", cliCommand: "hermes", apiKey: "", mode: "api" as HermesMode };
+  const defaults = { apiUrl: "http://localhost:8642", model: "", cliCommand: "hermes", cliPath: "", apiKey: "", mode: "api" as HermesMode };
   if (typeof window === "undefined") return defaults;
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -36,6 +37,7 @@ function loadSettings(): HermesSettings {
         apiUrl: parsed.apiUrl || defaults.apiUrl,
         model: parsed.model || defaults.model,
         cliCommand: parsed.cliCommand || defaults.cliCommand,
+        cliPath: parsed.cliPath || defaults.cliPath,
         apiKey: parsed.apiKey || defaults.apiKey,
         mode: (parsed.mode === "cli" ? "cli" : "api") as HermesMode,
       };
@@ -126,6 +128,29 @@ export function useHermes() {
     setSettings((prev) => ({ ...prev, cliCommand: cmd }));
   }, []);
 
+  const updateCliPath = useCallback((path: string) => {
+    setSettings((prev) => ({ ...prev, cliPath: path }));
+  }, []);
+
+  // ── Detect Hermes binary path ──
+
+  const detectCliPath = useCallback(async (): Promise<string | null> => {
+    try {
+      const command = Command.create("hermes-cli", ["-c", `${PATH_PREFIX} command -v hermes 2>/dev/null`]);
+      const output = await command.execute();
+      if (output.code === 0) {
+        const path = output.stdout.trim();
+        if (path) {
+          setSettings((prev) => ({ ...prev, cliPath: path }));
+          return path;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  }, []);
+
   const updateApiKey = useCallback((key: string) => {
     setSettings((prev) => ({ ...prev, apiKey: key }));
   }, []);
@@ -140,8 +165,13 @@ export function useHermes() {
     setConnectionStatus("connecting");
     setConnectionError(null);
 
+    // Use explicit path if set, otherwise rely on PATH prefix
+    const cliPath = settingsRef.current.cliPath.trim();
+    const hermesBin = cliPath || "hermes";
+    const cmdPrefix = cliPath ? "" : `${PATH_PREFIX} `;
+
     try {
-      const command = Command.create("hermes-cli", ["-c", `${PATH_PREFIX} hermes --version`]);
+      const command = Command.create("hermes-cli", ["-c", `${cmdPrefix}${hermesBin} --version`]);
       const output = await command.execute();
 
       if (output.code === 0) {
@@ -155,7 +185,7 @@ export function useHermes() {
       const msg = err instanceof Error ? err.message : String(err);
       setConnectionStatus("error");
       setConnectionError(
-        `Hermes CLI not found. Make sure "hermes" is installed and on your PATH.` +
+        `Hermes CLI not found. Make sure "hermes" is installed.` +
         `\n(${msg})` +
         "\nInstall: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
       );
@@ -251,8 +281,11 @@ export function useHermes() {
       setIsGenerating(true);
 
       try {
-        // Use hermes -z for scripted one-shot via sh -c with explicit PATH
-        const shellCmd = `${PATH_PREFIX} hermes -z ${shellEscape(fullPrompt)}`;
+        // Use hermes -z for scripted one-shot via sh -c
+        const cliPath = settingsRef.current.cliPath.trim();
+        const hermesBin = cliPath || "hermes";
+        const cmdPrefix = cliPath ? "" : `${PATH_PREFIX} `;
+        const shellCmd = `${cmdPrefix}${hermesBin} -z ${shellEscape(fullPrompt)}`;
         const command = Command.create("hermes-cli", ["-c", shellCmd]);
         const output = await command.execute();
 
@@ -464,10 +497,12 @@ export function useHermes() {
     updateUrl,
     updateMode,
     updateCliCommand,
+    updateCliPath,
     updateApiKey,
     selectModel,
     connect,
     checkCli,
+    detectCliPath,
     generate,
     generateViaCli,
     executeTask,

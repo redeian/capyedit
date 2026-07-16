@@ -18,15 +18,16 @@ interface AISettingsPanelProps {
   hermesSelectedModel: string;
   hermesConnectionStatus: "idle" | "connecting" | "connected" | "error";
   hermesConnectionError: string | null;
-  hermesCliCommand: string;
+  hermesCliPath: string;
   hermesApiKey: string;
   hermesMode: "api" | "cli";
   onHermesUpdateUrl: (url: string) => void;
   onHermesSelectModel: (model: string) => void;
-  onHermesUpdateCliCommand: (cmd: string) => void;
+  onHermesUpdateCliPath: (path: string) => void;
   onHermesUpdateApiKey: (key: string) => void;
   onHermesConnect: (url?: string) => void;
   onHermesUpdateMode: (mode: "api" | "cli") => void;
+  onHermesDetectPath: () => Promise<string | null>;
 }
 
 export const AISettingsPanel = memo(function AISettingsPanel({
@@ -45,21 +46,23 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   hermesSelectedModel,
   hermesConnectionStatus,
   hermesConnectionError,
-  hermesCliCommand,
+  hermesCliPath,
   hermesApiKey,
   hermesMode,
   onHermesUpdateUrl,
   onHermesSelectModel,
-  onHermesUpdateCliCommand,
+  onHermesUpdateCliPath,
   onHermesUpdateApiKey,
   onHermesConnect,
   onHermesUpdateMode,
+  onHermesDetectPath,
 }: AISettingsPanelProps) {
   const [localUrl, setLocalUrl] = useState(url);
   const [localHermesUrl, setLocalHermesUrl] = useState(hermesUrl);
-  const [localHermesCli, setLocalHermesCli] = useState(hermesCliCommand);
+  const [localHermesPath, setLocalHermesPath] = useState(hermesCliPath);
   const [localHermesApiKey, setLocalHermesApiKey] = useState(hermesApiKey);
   const [localHermesMode, setLocalHermesMode] = useState(hermesMode);
+  const [detecting, setDetecting] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const urlInputRef = useRef<HTMLInputElement>(null);
   const hermesUrlInputRef = useRef<HTMLInputElement>(null);
@@ -69,7 +72,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
     if (open) {
       setLocalUrl(url);
       setLocalHermesUrl(hermesUrl);
-      setLocalHermesCli(hermesCliCommand);
+      setLocalHermesPath(hermesCliPath);
       setLocalHermesApiKey(hermesApiKey);
       setLocalHermesMode(hermesMode);
       // Auto-connect if not yet connected
@@ -329,26 +332,47 @@ export const AISettingsPanel = memo(function AISettingsPanel({
             {localHermesMode === "cli" && (
               <div className="mb-3">
                 <label className="block text-xs font-medium text-text-muted mb-1.5">
-                  Hermes CLI Command
+                  Hermes Binary Path
                 </label>
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    value={localHermesCli}
-                    onChange={(e) => setLocalHermesCli(e.target.value)}
-                    onBlur={() => onHermesUpdateCliCommand(localHermesCli.trim())}
+                    value={localHermesPath}
+                    onChange={(e) => setLocalHermesPath(e.target.value)}
+                    onBlur={() => onHermesUpdateCliPath(localHermesPath.trim())}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
-                        onHermesUpdateCliCommand(localHermesCli.trim());
+                        onHermesUpdateCliPath(localHermesPath.trim());
                         onHermesConnect();
                       }
                     }}
-                    placeholder="hermes"
+                    placeholder="/Users/you/.local/bin/hermes"
                     className="flex-1 px-3 py-2 rounded-lg border border-border bg-bg-primary text-text-primary text-sm outline-none focus:border-hermes"
                   />
                   <button
+                    onClick={async () => {
+                      setDetecting(true);
+                      const path = await onHermesDetectPath();
+                      setDetecting(false);
+                      if (path) {
+                        setLocalHermesPath(path);
+                        onHermesUpdateCliPath(path);
+                        onHermesConnect();
+                      }
+                    }}
+                    disabled={detecting}
+                    className="px-3 py-2 rounded-lg bg-black/5 text-text-muted hover:bg-black/10 hover:text-text-primary text-sm font-medium transition-colors flex items-center gap-1.5 shrink-0 active:scale-[0.97]"
+                  >
+                    {detecting ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <RefreshCw size={14} />
+                    )}
+                    {detecting ? "Detecting…" : "Auto-Detect"}
+                  </button>
+                  <button
                     onClick={() => {
-                      onHermesUpdateCliCommand(localHermesCli.trim());
+                      onHermesUpdateCliPath(localHermesPath.trim());
                       onHermesConnect();
                     }}
                     disabled={hermesConnectionStatus === "connecting"}
@@ -363,7 +387,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                   </button>
                 </div>
                 <p className="text-[10px] text-text-muted mt-1">
-                  Uses <code className="text-text-primary bg-black/5 px-1 rounded">{localHermesCli || "hermes"} -z</code> for scripted one-shot prompts.
+                  Full path to the Hermes binary. Leave empty to search PATH automatically.
                 </p>
               </div>
             )}
