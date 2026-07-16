@@ -7,8 +7,22 @@ export function markdownToHtml(markdown: string): string {
 
   let html = markdown;
 
+  // Extract HTML <img> tags before escaping so they survive the
+  // escape step and can be restored as real HTML elements later.
+  // This handles <img src="..." data-size="small" /> produced by
+  // the ResizableImage extension's renderMarkdown.
+  const imgPlaceholders: string[] = [];
+  html = html.replace(/<img\b[^>]*\/?>/gi, (match) => {
+    const idx = imgPlaceholders.length;
+    imgPlaceholders.push(match);
+    return `\x00IMG${idx}\x00`;
+  });
+
   // Escape HTML tags in the markdown source
   html = html.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  // Restore extracted <img> tags as real HTML
+  html = html.replace(/\x00IMG(\d+)\x00/g, (_, i) => imgPlaceholders[parseInt(i, 10)]);
 
   // Headings
   html = html.replace(/^###### (.+)$/gm, "<h6>$1</h6>");

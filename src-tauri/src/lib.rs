@@ -76,6 +76,8 @@ pub fn run() {
       let save_item = MenuItemBuilder::with_id("save", "Save").accelerator("CmdOrCtrl+S").build(app)?;
       let save_as_item = MenuItemBuilder::with_id("save_as", "Save As...").accelerator("CmdOrCtrl+Shift+S").build(app)?;
       let export_pdf_item = MenuItemBuilder::with_id("export_pdf", "Export PDF...").build(app)?;
+      let close_window_item = MenuItemBuilder::with_id("close_window", "Close Window").accelerator("CmdOrCtrl+W").build(app)?;
+      let quit_item = MenuItemBuilder::with_id("quit", "Quit CapyEdit").accelerator("CmdOrCtrl+Q").build(app)?;
 
       let file_menu = SubmenuBuilder::new(app, "File")
         .item(&new_item)
@@ -85,6 +87,9 @@ pub fn run() {
         .item(&save_as_item)
         .separator()
         .item(&export_pdf_item)
+        .separator()
+        .item(&close_window_item)
+        .item(&quit_item)
         .build()?;
 
       let toggle_sidebar_item = MenuItemBuilder::with_id("toggle_sidebar", "Toggle Sidebar").accelerator("CmdOrCtrl+\\").build(app)?;
@@ -144,6 +149,8 @@ pub fn run() {
           "save" => { let _ = handle.emit("menu-save", ()); },
           "save_as" => { let _ = handle.emit("menu-save-as", ()); },
           "export_pdf" => { let _ = handle.emit("menu-export-pdf", ()); },
+          "close_window" => { let _ = handle.emit("menu-close-window", ()); },
+          "quit" => { let _ = handle.emit("menu-quit", ()); },
           "toggle_sidebar" => { let _ = handle.emit("menu-toggle-sidebar", ()); },
           "toggle_source" => { let _ = handle.emit("menu-toggle-source", ()); },
           "ai_settings" => { let _ = handle.emit("menu-ai-settings", ()); },

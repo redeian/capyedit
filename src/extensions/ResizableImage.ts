@@ -1,4 +1,6 @@
 import Image from "@tiptap/extension-image";
+import { ReactNodeViewRenderer } from "@tiptap/react";
+import { ImageView } from "../components/ImageView";
 
 /**
  * Escape a string for safe inclusion as an HTML attribute value (double-quoted).
@@ -12,49 +14,58 @@ function escapeHtmlAttr(value: string): string {
 }
 
 /**
- * Custom Image extension with built-in resize support.
+ * Custom Image extension with size selection support.
  *
- * When a user drags a resize handle, the `width` and `height` attributes are
- * stored on the ProseMirror node.  The default TipTap Image extension's
- * `renderMarkdown` ignores those attributes and only emits `![alt](src)`,
- * so resized dimensions would be lost on save.
+ * Adds a `dataSize` attribute ("small", "mid", "large", "full") that controls
+ * the rendered width of the image.  When a size is set, the markdown is
+ * serialized as an HTML `<img>` tag with a `data-size` attribute so the size
+ * persists across save/load cycles.
  *
- * This extension overrides `renderMarkdown` to emit an HTML `<img>` tag with
- * `width` and `height` attributes whenever the node has explicit dimensions,
- * and falls back to the standard markdown image syntax otherwise.
- *
- * The HTML `<img>` tag round-trips correctly because `@tiptap/markdown` uses
- * marked.js (which preserves raw HTML), and the Image node's `parseHTML` rule
- * matches `img[src]` and extracts `width`/`height` from the attributes.
+ * Uses a React NodeView (`ImageView`) that shows a hover overlay with size
+ * buttons (S / M / L / Full).
  */
 export const ResizableImage = Image.extend({
   addOptions() {
     return {
+      ...this.parent?.(),
       inline: false,
       allowBase64: false,
       HTMLAttributes: {},
-      resize: {
-        enabled: true,
-        minWidth: 50,
-        minHeight: 50,
-        alwaysPreserveAspectRatio: true,
+      resize: false as const,
+    };
+  },
+
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      dataSize: {
+        default: null,
+        parseHTML: (element: HTMLElement) =>
+          element.getAttribute("data-size") || null,
+        renderHTML: (attributes: Record<string, unknown>) => {
+          if (!attributes.dataSize) return null;
+          return { "data-size": attributes.dataSize as string };
+        },
       },
     };
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(ImageView);
   },
 
   renderMarkdown(node) {
     const src = node.attrs?.src ?? "";
     const alt = node.attrs?.alt ?? "";
     const title = node.attrs?.title ?? "";
-    const width = node.attrs?.width;
-    const height = node.attrs?.height;
+    const dataSize = node.attrs?.dataSize;
 
-    // When dimensions are explicitly set, use an HTML <img> tag to preserve them
-    if (width != null && height != null) {
+    // When a size is explicitly set, use an HTML <img> tag with data-size
+    if (dataSize) {
       const parts = [`<img src="${escapeHtmlAttr(src)}"`];
       if (alt) parts.push(`alt="${escapeHtmlAttr(alt)}"`);
       if (title) parts.push(`title="${escapeHtmlAttr(title)}"`);
-      parts.push(`width="${width}"`, `height="${height}"`, `/>`);
+      parts.push(`data-size="${dataSize}"`, `/>`);
       return parts.join(" ");
     }
 

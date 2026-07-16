@@ -117,12 +117,113 @@ a:active {
   border-radius: 0;
 }
 
-.ProseMirror img {
+/* ── Image NodeView (size selector) ── */
+
+.image-node-view {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  margin: 1rem 0;
+}
+
+.image-node-view img {
   max-width: 100%;
   height: auto;
   border-radius: 8px;
-  margin: 1rem 0;
   display: block;
+}
+
+.image-size-selector {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  z-index: 10;
+  user-select: none;
+}
+
+.image-size-btn {
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  line-height: 1;
+}
+
+.image-size-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text-primary);
+}
+
+.image-size-btn.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+/* ── Present mode image size selector ── */
+
+.present-image-wrapper {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.present-image-wrapper img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  margin: 1rem auto;
+  display: block;
+  transition: width 0.2s ease;
+}
+
+.present-image-size-selector {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+  z-index: 10;
+}
+
+.present-image-size-btn {
+  padding: 6px 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  line-height: 1;
+}
+
+.present-image-size-btn:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--text-primary);
+}
+
+.present-image-size-btn.active {
+  background: var(--accent);
+  color: #fff;
 }
 
 .ProseMirror hr {
@@ -400,6 +501,12 @@ a:active {
   border-radius: 8px;
   margin: 1rem auto;
   display: block;
+  transition: width 0.2s ease;
+}
+
+/* When inside a present-image-wrapper, don't constrain by max-height */
+.present-image-wrapper img {
+  max-height: 70vh;
 }
 
 .prose-present table {

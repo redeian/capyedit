@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import type { UnlistenFn } from "@tauri-apps/api/event";
-import { WebviewWindow, getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { WebviewWindow, getCurrentWebviewWindow, getAllWebviewWindows } from "@tauri-apps/api/webviewWindow";
 import { useTheme } from "./hooks/useTheme";
 import { useFileOps } from "./hooks/useFileOps";
 import { useRecentFiles } from "./hooks/useRecentFiles";
@@ -301,6 +301,18 @@ function App() {
     [editor],
   );
 
+  // Close the active window — onCloseRequested handler checks isDirty
+  const handleCloseWindow = useCallback(async () => {
+    const appWindow = getCurrentWebviewWindow();
+    await appWindow.close();
+  }, []);
+
+  // Close all windows — each window's onCloseRequested handler checks isDirty
+  const handleCloseAllWindows = useCallback(async () => {
+    const windows = await getAllWebviewWindows();
+    await Promise.all(windows.map((w) => w.close()));
+  }, []);
+
   // Open a new blank window instead of replacing the current document
   const handleNewFile = useCallback(async () => {
     const label = `editor-${Date.now()}`;
@@ -329,6 +341,8 @@ function App() {
         e.preventDefault();
         if (e.shiftKey) saveFileAs(); else saveFile();
       }
+      else if (mod && !e.shiftKey && (e.key === "w" || e.key === "W")) { e.preventDefault(); handleCloseWindow(); }
+      else if (mod && !e.shiftKey && (e.key === "q" || e.key === "Q")) { e.preventDefault(); handleCloseAllWindows(); }
       else if (mod && e.key === "\\") { e.preventDefault(); setSidebarVisible((v) => !v); }
       else if (mod && e.key === "f") { e.preventDefault(); setFindReplaceVisible((v) => !v); }
       else if (mod && e.shiftKey && e.key === "M") { e.preventDefault(); handleToggleRawMode(); }
@@ -371,11 +385,11 @@ function App() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [handleNewFile, handleOpenFile, saveFile, saveFileAs, editor, rawMode]);
+  }, [handleNewFile, handleOpenFile, saveFile, saveFileAs, editor, rawMode, handleCloseWindow, handleCloseAllWindows]);
 
   // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
-  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode });
-  menuHandlersRef.current = { handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode };
+  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows });
+  menuHandlersRef.current = { handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows };
 
   useEffect(() => {
     let unlistenNew: UnlistenFn | undefined;
@@ -383,6 +397,8 @@ function App() {
     let unlistenSave: UnlistenFn | undefined;
     let unlistenSaveAs: UnlistenFn | undefined;
     let unlistenExportPdf: UnlistenFn | undefined;
+    let unlistenCloseWindow: UnlistenFn | undefined;
+    let unlistenQuit: UnlistenFn | undefined;
     let unlistenSidebar: UnlistenFn | undefined;
     let unlistenSource: UnlistenFn | undefined;
     let unlistenHermes: UnlistenFn | undefined;
@@ -398,6 +414,8 @@ function App() {
       unlistenSave = await listen("menu-save", () => h.saveFile());
       unlistenSaveAs = await listen("menu-save-as", () => h.saveFileAs());
       unlistenExportPdf = await listen("menu-export-pdf", () => h.handleExportPdf());
+      unlistenCloseWindow = await listen("menu-close-window", () => h.handleCloseWindow());
+      unlistenQuit = await listen("menu-quit", () => h.handleCloseAllWindows());
       unlistenSidebar = await listen("menu-toggle-sidebar", () => setSidebarVisible((v) => !v));
       unlistenSource = await listen("menu-toggle-source", () => h.handleToggleRawMode());
       unlistenHermes = await listen("menu-hermes", () => setHermesDialogOpen(true));
@@ -413,6 +431,8 @@ function App() {
       unlistenSave?.();
       unlistenSaveAs?.();
       unlistenExportPdf?.();
+      unlistenCloseWindow?.();
+      unlistenQuit?.();
       unlistenSidebar?.();
       unlistenSource?.();
       unlistenHermes?.();

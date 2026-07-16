@@ -68,9 +68,10 @@ const WEBVIEW_WINDOW_MOCK = `
       listen: async () => () => {},
       onCloseRequested: async () => () => {},
       setTitle: async () => {},
+      close: async () => {},
     };
   }
-  export function getAllWebviewWindows() { return []; }
+  export function getAllWebviewWindows() { return [{ close: async () => {} }]; }
 `;
 
 const WINDOW_MOCK = `

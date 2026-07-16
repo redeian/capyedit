@@ -37,6 +37,8 @@ const SHORTCUT_GROUPS: { title: string; shortcuts: { keys: string; label: string
       { keys: "⌘O", label: "Open file" },
       { keys: "⌘S", label: "Save" },
       { keys: "⌘⇧S", label: "Save as" },
+      { keys: "⌘W", label: "Close window" },
+      { keys: "⌘Q", label: "Quit (close all windows)" },
     ],
   },
   {

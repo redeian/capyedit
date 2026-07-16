@@ -27,6 +27,9 @@ describe("ShortcutsHelp", () => {
     expect(screen.getByText("Bold")).toBeInTheDocument();
     expect(screen.getByText("Italic")).toBeInTheDocument();
     expect(screen.getByText("Save")).toBeInTheDocument();
+    expect(screen.getByText("Save as")).toBeInTheDocument();
+    expect(screen.getByText("Close window")).toBeInTheDocument();
+    expect(screen.getByText("Quit (close all windows)")).toBeInTheDocument();
     expect(screen.getByText("Open file")).toBeInTheDocument();
     expect(screen.getByText("Find & Replace")).toBeInTheDocument();
   });

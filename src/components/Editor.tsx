@@ -1,6 +1,6 @@
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import ImageExtension from "@tiptap/extension-image";
+import { ResizableImage } from "../extensions/ResizableImage";
 import { Table } from "@tiptap/extension-table";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
@@ -80,47 +80,78 @@ function loadContentWithoutHistory(editor: Editor, content: string) {
 }
 
 export async function resolveMarkdownImages(markdown: string, fileDir: string): Promise<string> {
-  const regex = /!\[([^\]]*)\]\((assets\/[^)]+)\)/g;
-  const matches: Array<{ full: string; alt: string; path: string }> = [];
-
+  // Match markdown image syntax: ![alt](assets/path)
+  const mdRegex = /!\[([^\]]*)\]\((assets\/[^)]+)\)/g;
+  const mdMatches: Array<{ full: string; alt: string; path: string }> = [];
   let match;
-  while ((match = regex.exec(markdown)) !== null) {
-    matches.push({ full: match[0], alt: match[1], path: match[2] });
+  while ((match = mdRegex.exec(markdown)) !== null) {
+    mdMatches.push({ full: match[0], alt: match[1], path: match[2] });
   }
 
-  if (matches.length === 0) return markdown;
+  // Match HTML <img> tags with assets/ paths: <img src="assets/..." ... />
+  const htmlRegex = /<img\s+([^\u003e]*?)src="(assets\/[^"]+)"([^\u003e]*?)\s*\/?>/g;
+  const htmlMatches: Array<{ full: string; before: string; path: string; after: string }> = [];
+  while ((match = htmlRegex.exec(markdown)) !== null) {
+    htmlMatches.push({ full: match[0], before: match[1], path: match[2], after: match[3] });
+  }
+
+  if (mdMatches.length === 0 && htmlMatches.length === 0) return markdown;
 
   // Resolve all images in parallel
-  const resolved = await Promise.all(
-    matches.map(async (m) => ({
+  const mdResolved = await Promise.all(
+    mdMatches.map(async (m) => ({
+      ...m,
+      blobUrl: await resolveImageToBlobUrl(m.path, fileDir),
+    })),
+  );
+  const htmlResolved = await Promise.all(
+    htmlMatches.map(async (m) => ({
       ...m,
       blobUrl: await resolveImageToBlobUrl(m.path, fileDir),
     })),
   );
 
   let result = markdown;
-  for (const r of resolved) {
+  for (const r of mdResolved) {
     result = result.replace(r.full, `![${r.alt}](${r.blobUrl})`);
+  }
+  for (const r of htmlResolved) {
+    result = result.replace(r.full, `<img ${r.before}src="${r.blobUrl}"${r.after} />`);
   }
   return result;
 }
 
 // Convert blob URLs back to relative paths for saving
 function relativizeMarkdownImages(markdown: string): string {
-  // Match blob URLs
-  return markdown.replace(/!\[([^\]]*)\]\((blob:[^)]+)\)/g, (_, alt, url) => {
-    // Find the relative path from the cache
+  let result = markdown;
+
+  // Match markdown image syntax: ![alt](blob:url)
+  result = result.replace(/!\[([^\]]*)\]\((blob:[^)]+)\)/g, (_, alt, url) => {
     for (const [fullPath, cachedUrl] of blobUrlCache) {
       if (cachedUrl === url) {
-        // Extract relative path from full path
         const assetsIdx = fullPath.indexOf("assets/");
         if (assetsIdx !== -1) {
           return `![${alt}](${fullPath.substring(assetsIdx)})`;
         }
       }
     }
-    return `![${alt}](${url})`; // fallback
+    return `![${alt}](${url})`;
   });
+
+  // Match HTML <img> tags with blob URLs: <img src="blob:..." ... />
+  result = result.replace(/<img\s+([^>]*?)src="(blob:[^"]+)"([^>]*?)\s*\/?>/g, (_, before, url, after) => {
+    for (const [fullPath, cachedUrl] of blobUrlCache) {
+      if (cachedUrl === url) {
+        const assetsIdx = fullPath.indexOf("assets/");
+        if (assetsIdx !== -1) {
+          return `<img ${before}src="${fullPath.substring(assetsIdx)}"${after} />`;
+        }
+      }
+    }
+    return `<img ${before}src="${url}"${after} />`;
+  });
+
+  return result;
 }
 
 export function TipTapEditor({
@@ -154,7 +185,7 @@ export function TipTapEditor({
       StarterKit.configure({
         heading: { levels: [1, 2, 3, 4, 5, 6] },
       }),
-      ImageExtension.configure({
+      ResizableImage.configure({
         inline: false,
         allowBase64: false,
       }),
