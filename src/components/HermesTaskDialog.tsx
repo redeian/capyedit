@@ -117,7 +117,8 @@ export const HermesTaskDialog = memo(function HermesTaskDialog({
       const cleaned = resultText.trim().replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/i, "").trim();
       setResult(cleaned);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Hermes task failed.");
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(msg || "Hermes task failed.");
     }
   }, [instruction, includeText, contextText, hasSelection, onGenerate]);
 

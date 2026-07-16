@@ -310,7 +310,10 @@ export function useHermes() {
         if (err instanceof Error && err.name === "AbortError") {
           return "";
         }
-        throw err;
+        // Ensure we always throw a proper Error with a useful message
+        const msg = err instanceof Error ? err.message : String(err);
+        console.error("[Hermes CLI] generateViaCli failed:", msg, err);
+        throw new Error(`Hermes CLI error: ${msg}`);
       } finally {
         if (abortControllerRef.current === controller) {
           abortControllerRef.current = null;
