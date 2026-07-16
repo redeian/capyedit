@@ -100,22 +100,38 @@ function App() {
 
   const handleLoadFile = useCallback(
     async (path: string) => {
+      if (fileState.isDirty) {
+        const { confirm } = await import("@tauri-apps/plugin-dialog");
+        const confirmed = await confirm(
+          "You have unsaved changes. Open another file anyway?",
+          { title: "Unsaved Changes", kind: "warning" },
+        );
+        if (!confirmed) return;
+      }
       try {
         await loadFile(path);
       } catch (err) {
         setError(`Failed to open file: ${err}`);
       }
     },
-    [loadFile],
+    [loadFile, fileState.isDirty],
   );
 
   const handleOpenFile = useCallback(async () => {
+    if (fileState.isDirty) {
+      const { confirm } = await import("@tauri-apps/plugin-dialog");
+      const confirmed = await confirm(
+        "You have unsaved changes. Open another file anyway?",
+        { title: "Unsaved Changes", kind: "warning" },
+      );
+      if (!confirmed) return;
+    }
     try {
       await openFile();
     } catch (err) {
       setError(`Failed to open file: ${err}`);
     }
-  }, [openFile]);
+  }, [openFile, fileState.isDirty]);
 
   // Track file in recent files whenever fileState.path changes (file opened/loaded)
   useEffect(() => {
