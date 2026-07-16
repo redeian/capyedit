@@ -1,7 +1,11 @@
 use tauri::{Emitter, RunEvent, WebviewUrl, WebviewWindowBuilder, menu::{MenuBuilder, SubmenuBuilder, MenuItemBuilder}};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
 
 static WINDOW_COUNTER: AtomicU64 = AtomicU64::new(1);
+/// Tracks whether the default "main" window has been claimed by a file-open.
+/// The first file opens the main window; subsequent files open new windows.
+static MAIN_WINDOW_CLAIMED: AtomicBool = AtomicBool::new(false);
 
 /// URL-encode a string for use in a query parameter.
 fn url_encode(s: &str) -> String {
@@ -18,12 +22,36 @@ fn url_encode(s: &str) -> String {
   result
 }
 
-/// Open a file in a new editor window instead of loading it in the current one.
-fn open_file_in_new_window(handle: &tauri::AppHandle, path: String) {
-  let counter = WINDOW_COUNTER.fetch_add(1, Ordering::SeqCst);
-  let label = format!("editor-{}", counter);
+/// Create the default blank editor window (when no file is being opened).
+fn create_blank_window(handle: &tauri::AppHandle) {
+  let _ = WebviewWindowBuilder::new(handle, "main", WebviewUrl::App("index.html".into()))
+    .title("CapyEdit")
+    .inner_size(1000.0, 700.0)
+    .min_inner_size(600.0, 400.0)
+    .resizable(true)
+    .build();
+}
+
+/// Open a file in the editor. The first file claims the "main" window label.
+/// Subsequent files each get their own window with a unique label.
+fn open_file(handle: &tauri::AppHandle, path: String) {
   let encoded = url_encode(&path);
   let url = format!("index.html?file={}", encoded);
+
+  // Try to claim the main window label for the first file.
+  if !MAIN_WINDOW_CLAIMED.swap(true, Ordering::SeqCst) {
+    let _ = WebviewWindowBuilder::new(handle, "main", WebviewUrl::App(url.into()))
+      .title("CapyEdit")
+      .inner_size(1000.0, 700.0)
+      .min_inner_size(600.0, 400.0)
+      .resizable(true)
+      .build();
+    return;
+  }
+
+  // Create a new window for additional files.
+  let counter = WINDOW_COUNTER.fetch_add(1, Ordering::SeqCst);
+  let label = format!("editor-{}", counter);
 
   let _ = WebviewWindowBuilder::new(handle, &label, WebviewUrl::App(url.into()))
     .title("CapyEdit")
@@ -137,10 +165,34 @@ pub fn run() {
       // On macOS, they come through Apple Events (handled in RunEvent::Opened below).
       let handle = app.handle().clone();
       let args: Vec<String> = std::env::args().collect();
+      let has_file_arg = args.iter().skip(1).any(|a| !a.starts_with('-'));
+
       for arg in args.iter().skip(1) {
         if !arg.starts_with('-') {
-          open_file_in_new_window(&handle, arg.clone());
+          open_file(&handle, arg.clone());
         }
+      }
+
+      // On macOS, file-open Apple Events arrive shortly after launch as
+      // RunEvent::Opened. If we create a blank window immediately, we end up
+      // with two windows (blank + file). So on macOS, defer the blank window
+      // creation by 200ms — if a file event arrives in that window, it claims
+      // the main window instead.
+      #[cfg(target_os = "macos")]
+      if !has_file_arg {
+        let delayed_handle = app.handle().clone();
+        std::thread::spawn(move || {
+          std::thread::sleep(Duration::from_millis(200));
+          if !MAIN_WINDOW_CLAIMED.swap(true, Ordering::SeqCst) {
+            create_blank_window(&delayed_handle);
+          }
+        });
+      }
+
+      // On non-macOS, create blank window immediately if no file was passed.
+      #[cfg(not(target_os = "macos"))]
+      if !has_file_arg {
+        create_blank_window(&handle);
       }
 
       Ok(())
@@ -154,7 +206,7 @@ pub fn run() {
         for url in urls {
           if let Ok(path) = url.to_file_path() {
             let path_str = path.to_string_lossy().to_string();
-            open_file_in_new_window(app_handle, path_str);
+            open_file(app_handle, path_str);
           }
         }
       }
