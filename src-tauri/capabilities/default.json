@@ -31,8 +31,8 @@
       "allow": [
         {
           "name": "hermes-cli",
-          "cmd": "hermes",
-          "args": true,
+          "cmd": "sh",
+          "args": ["-c", { "validator": "\\S+" }],
           "sidecar": false
         }
       ]
@@ -42,8 +42,8 @@
       "allow": [
         {
           "name": "hermes-cli",
-          "cmd": "hermes",
-          "args": true,
+          "cmd": "sh",
+          "args": ["-c", { "validator": "\\S+" }],
           "sidecar": false
         }
       ]
@@ -53,8 +53,8 @@
       "allow": [
         {
           "name": "hermes-cli",
-          "cmd": "hermes",
-          "args": true,
+          "cmd": "sh",
+          "args": ["-c", { "validator": "\\S+" }],
           "sidecar": false
         }
       ]

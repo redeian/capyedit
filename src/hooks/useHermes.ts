@@ -54,6 +54,17 @@ function saveSettings(settings: HermesSettings) {
   }
 }
 
+// ── Helpers ──
+
+/**
+ * Escape a string for safe use as a single-quoted shell argument.
+ * The strategy: wrap in single quotes, and embed any single quote
+ * as `'\''` (end quote, escaped quote, reopen quote).
+ */
+function shellEscape(s: string): string {
+  return `'${s.replace(/'/g, "'\\''")}'`;
+}
+
 // ── Hook ──
 
 export function useHermes() {
@@ -122,7 +133,7 @@ export function useHermes() {
     setConnectionError(null);
 
     try {
-      const command = Command.create("hermes-cli", ["--version"]);
+      const command = Command.create("hermes-cli", ["-c", "hermes --version"]);
       const output = await command.execute();
 
       if (output.code === 0) {
@@ -232,8 +243,9 @@ export function useHermes() {
       setIsGenerating(true);
 
       try {
-        // Use hermes -z for scripted one-shot (final answer only, no banner/spinner)
-        const command = Command.create("hermes-cli", ["-z", fullPrompt]);
+        // Use hermes -z for scripted one-shot via sh -c (resolves PATH correctly in bundled app)
+        const shellCmd = `hermes -z ${shellEscape(fullPrompt)}`;
+        const command = Command.create("hermes-cli", ["-c", shellCmd]);
         const output = await command.execute();
 
         if (controller.signal.aborted) {
