@@ -79,7 +79,7 @@ function loadContentWithoutHistory(editor: Editor, content: string) {
   editor.commands.setContent(content || "", { contentType: "markdown" as any });
 }
 
-async function resolveMarkdownImages(markdown: string, fileDir: string): Promise<string> {
+export async function resolveMarkdownImages(markdown: string, fileDir: string): Promise<string> {
   const regex = /!\[([^\]]*)\]\((assets\/[^)]+)\)/g;
   const matches: Array<{ full: string; alt: string; path: string }> = [];
 

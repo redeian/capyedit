@@ -597,6 +597,7 @@ function App() {
           content={fileState.content}
           theme={theme}
           onExit={() => setPresentMode(false)}
+          fileDir={fileDir}
         />
       )}
     </div>

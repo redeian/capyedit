@@ -1,14 +1,33 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { parseSlides } from "../lib/present";
+import { resolveMarkdownImages } from "./Editor";
 
 interface PresentModeProps {
   content: string;
   theme: "light" | "green";
   onExit: () => void;
+  fileDir?: string | null;
 }
 
-export function PresentMode({ content, theme, onExit }: PresentModeProps) {
-  const slides = useMemo(() => parseSlides(content), [content]);
+export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProps) {
+  const [resolvedContent, setResolvedContent] = useState(content);
+
+  // Resolve relative image paths (assets/…) to blob URLs for display
+  useEffect(() => {
+    let cancelled = false;
+    const resolve = async () => {
+      if (fileDir) {
+        const resolved = await resolveMarkdownImages(content, fileDir);
+        if (!cancelled) setResolvedContent(resolved);
+      } else {
+        setResolvedContent(content);
+      }
+    };
+    resolve();
+    return () => { cancelled = true; };
+  }, [content, fileDir]);
+
+  const slides = useMemo(() => parseSlides(resolvedContent), [resolvedContent]);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [transitionDirection, setTransitionDirection] = useState<"left" | "right">("right");
   const [isTransitioning, setIsTransitioning] = useState(false);
