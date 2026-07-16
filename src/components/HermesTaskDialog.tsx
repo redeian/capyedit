@@ -211,7 +211,7 @@ export const HermesTaskDialog = memo(function HermesTaskDialog({
             >
               <TextSelect size={12} />
               <span>
-                {includeText ? "Include" : "Include"}{" "}
+                {includeText ? "✓ Included" : "Include"}{" "}
                 {hasSelection
                   ? `selected text (${selectedText.length} chars)`
                   : `page content (${editorContent.length} chars)`}
@@ -273,14 +273,14 @@ export const HermesTaskDialog = memo(function HermesTaskDialog({
         </div>
 
         {/* Connection error banner */}
-        {connectionStatus === "error" && (
+        {connectionStatus === "error" && connectionError && (
           <div className="px-4 pb-2">
             <div className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-lg p-2.5 flex items-start gap-2">
               <span className="shrink-0 mt-0.5">⚠</span>
               <div>
                 <p className="font-medium">Hermes not reachable</p>
-                <p className="text-red-400 mt-0.5">
-                  {connectionError || "Check that Hermes gateway is running."}
+                <p className="text-red-400 mt-0.5 whitespace-pre-wrap">
+                  {connectionError}
                 </p>
               </div>
             </div>

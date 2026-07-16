@@ -234,8 +234,12 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                 <p className="font-medium mb-1">How to use Hermes:</p>
                 <ol className="list-decimal list-inside space-y-0.5">
                   <li>Install <a href="https://hermes-agent.nousresearch.com" target="_blank" rel="noopener" className="text-hermes underline">Hermes Agent</a></li>
-                  <li>Run: <code className="text-text-primary bg-black/5 px-1 rounded">hermes gateway run</code></li>
-                  <li>Click Connect above</li>
+                  {localHermesMode === "api" ? (
+                    <li>Run: <code className="text-text-primary bg-black/5 px-1 rounded">hermes gateway run</code></li>
+                  ) : (
+                    <li>Configure: <code className="text-text-primary bg-black/5 px-1 rounded">hermes model</code></li>
+                  )}
+                  <li>Click Connect/Check above</li>
                   <li>Click the <Bot size={12} className="inline" /> button in the toolbar to send tasks</li>
                 </ol>
               </div>
@@ -328,27 +332,27 @@ export const AISettingsPanel = memo(function AISettingsPanel({
               </div>
             )}
 
-            {/* Hermes CLI command (CLI mode only) */}
+            {/* Hermes CLI (CLI mode only) */}
             {localHermesMode === "cli" && (
               <div className="mb-3">
                 <label className="block text-xs font-medium text-text-muted mb-1.5">
                   Hermes Binary Path
                 </label>
+                <input
+                  type="text"
+                  value={localHermesPath}
+                  onChange={(e) => setLocalHermesPath(e.target.value)}
+                  onBlur={() => onHermesUpdateCliPath(localHermesPath.trim())}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      onHermesUpdateCliPath(localHermesPath.trim());
+                      onHermesConnect();
+                    }
+                  }}
+                  placeholder="/Users/you/.local/bin/hermes"
+                  className="w-full px-3 py-2 rounded-lg border border-border bg-bg-primary text-text-primary text-sm outline-none focus:border-hermes mb-2"
+                />
                 <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={localHermesPath}
-                    onChange={(e) => setLocalHermesPath(e.target.value)}
-                    onBlur={() => onHermesUpdateCliPath(localHermesPath.trim())}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        onHermesUpdateCliPath(localHermesPath.trim());
-                        onHermesConnect();
-                      }
-                    }}
-                    placeholder="/Users/you/.local/bin/hermes"
-                    className="flex-1 px-3 py-2 rounded-lg border border-border bg-bg-primary text-text-primary text-sm outline-none focus:border-hermes"
-                  />
                   <button
                     onClick={async () => {
                       setDetecting(true);
@@ -361,7 +365,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                       }
                     }}
                     disabled={detecting}
-                    className="px-3 py-2 rounded-lg bg-black/5 text-text-muted hover:bg-black/10 hover:text-text-primary text-sm font-medium transition-colors flex items-center gap-1.5 shrink-0 active:scale-[0.97]"
+                    className="flex-1 px-3 py-2 rounded-lg bg-black/5 text-text-muted hover:bg-black/10 hover:text-text-primary text-sm font-medium transition-colors flex items-center justify-center gap-1.5 active:scale-[0.97]"
                   >
                     {detecting ? (
                       <Loader2 size={14} className="animate-spin" />
@@ -376,7 +380,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                       onHermesConnect();
                     }}
                     disabled={hermesConnectionStatus === "connecting"}
-                    className="px-3 py-2 rounded-lg bg-hermes text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1.5 shrink-0 active:scale-[0.97]"
+                    className="flex-1 px-3 py-2 rounded-lg bg-hermes text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center justify-center gap-1.5 active:scale-[0.97]"
                   >
                     {hermesConnectionStatus === "connecting" ? (
                       <Loader2 size={14} className="animate-spin" />
@@ -419,7 +423,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
             {hermesConnectionStatus === "error" && (
               <div className="flex items-start gap-2 text-sm text-red-500">
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                <span>{hermesConnectionError || "Connection failed"}</span>
+                <span className="whitespace-pre-wrap break-words">{hermesConnectionError || "Connection failed"}</span>
               </div>
             )}
             {hermesConnectionStatus === "connecting" && (
