@@ -543,9 +543,6 @@ function App() {
       <HermesTaskDialog
         open={hermesDialogOpen}
         onClose={() => setHermesDialogOpen(false)}
-        model={hermes.settings.model}
-        models={hermes.models}
-        onSelectModel={hermes.selectModel}
         isGenerating={hermes.isGenerating}
         connectionStatus={hermes.connectionStatus}
         connectionError={hermes.connectionError}

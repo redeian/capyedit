@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback, memo } from "react";
 import {
   Loader2,
   X,
-  ChevronDown,
   RefreshCw,
   Bot,
   FileText,
@@ -13,9 +12,6 @@ import {
 interface HermesTaskDialogProps {
   open: boolean;
   onClose: () => void;
-  model: string;
-  models: string[];
-  onSelectModel: (model: string) => void;
   isGenerating: boolean;
   connectionStatus: "idle" | "connecting" | "connected" | "error";
   connectionError: string | null;
@@ -36,9 +32,6 @@ const SYSTEM_PROMPT = `You are Hermes, an autonomous AI agent with full tool acc
 export const HermesTaskDialog = memo(function HermesTaskDialog({
   open,
   onClose,
-  model,
-  models,
-  onSelectModel,
   isGenerating,
   connectionStatus,
   connectionError,
@@ -149,22 +142,6 @@ export const HermesTaskDialog = memo(function HermesTaskDialog({
           <div className="flex items-center gap-2">
             <Bot size={16} className="text-hermes" />
             <span className="text-sm font-semibold text-text-primary">Hermes Agent</span>
-            {models.length > 0 && (
-              <div className="relative">
-                <select
-                  value={model}
-                  onChange={(e) => onSelectModel(e.target.value)}
-                  className="text-[11px] text-text-muted bg-black/5 px-1.5 py-0.5 rounded border-none outline-none cursor-pointer hover:bg-black/10 transition-colors appearance-none pr-5"
-                >
-                  {models.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={9} className="absolute right-1 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-              </div>
-            )}
           </div>
           <div className="flex items-center gap-2">
             {connectionStatus === "connected" && (
