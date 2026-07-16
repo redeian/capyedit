@@ -113,6 +113,13 @@ export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose }: 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
 
+    // Guard: if matches are stale (editor was swapped, e.g. raw→render mode),
+    // positions may be out of range for the current document. Skip dispatch;
+    // the re-search effect will produce fresh matches on the next render.
+    const docSize = editor.state.doc.content.size;
+    const allValid = matches.every((m) => m.from >= 0 && m.to <= docSize && m.from < m.to);
+    if (!allValid) return;
+
     // Build decoration set
     let decos: DecorationSet;
     if (matches.length === 0) {
