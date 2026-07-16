@@ -132,7 +132,6 @@ export function TipTapEditor({
   scrollRef,
   initialScrollTop,
 }: EditorProps) {
-  const contentResolvedRef = useRef(false);
   const lastResolvedFileDirRef = useRef<string | null>(null);
   // Track whether the latest content prop change originated from the
   // editor's own onUpdate (typing, paste, etc.). When true, the content
@@ -287,15 +286,16 @@ export function TipTapEditor({
 
     const loadContent = async () => {
       let resolvedContent = content || "";
-      // Only resolve images if this is the first load for this fileDir
-      if (fileDir && !contentResolvedRef.current) {
+      // Always resolve images for external content changes (file open,
+      // mode switch). The isInternalChange ref above ensures this only
+      // runs for external changes, not on every keystroke.
+      if (fileDir) {
         resolvedContent = await resolveMarkdownImages(resolvedContent, fileDir);
       }
       const currentMd = (editor as any).getMarkdown?.() || "";
       if (resolvedContent !== currentMd) {
         loadContentWithoutHistory(editor, resolvedContent);
       }
-      contentResolvedRef.current = true;
     };
 
     loadContent();
