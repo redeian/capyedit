@@ -98,9 +98,15 @@ function App() {
 
   // ── File open/load wrappers (defined before use) ──
 
+  // Keep isDirty in a ref so callbacks don't need it in their dependency
+  // arrays — prevents cascading re-creation of handleLoadFile/handleOpenFile
+  // which would re-trigger effects (e.g. the ?file= URL loader) on every keystroke.
+  const isDirtyRef = useRef(fileState.isDirty);
+  isDirtyRef.current = fileState.isDirty;
+
   const handleLoadFile = useCallback(
     async (path: string) => {
-      if (fileState.isDirty) {
+      if (isDirtyRef.current) {
         const { confirm } = await import("@tauri-apps/plugin-dialog");
         const confirmed = await confirm(
           "You have unsaved changes. Open another file anyway?",
@@ -114,11 +120,11 @@ function App() {
         setError(`Failed to open file: ${err}`);
       }
     },
-    [loadFile, fileState.isDirty],
+    [loadFile],
   );
 
   const handleOpenFile = useCallback(async () => {
-    if (fileState.isDirty) {
+    if (isDirtyRef.current) {
       const { confirm } = await import("@tauri-apps/plugin-dialog");
       const confirmed = await confirm(
         "You have unsaved changes. Open another file anyway?",
@@ -131,7 +137,7 @@ function App() {
     } catch (err) {
       setError(`Failed to open file: ${err}`);
     }
-  }, [openFile, fileState.isDirty]);
+  }, [openFile]);
 
   // Track file in recent files whenever fileState.path changes (file opened/loaded)
   useEffect(() => {
