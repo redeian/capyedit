@@ -57,6 +57,27 @@ async function resolveImageToBlobUrl(relativePath: string, fileDir: string): Pro
 }
 
 // Convert markdown with relative image paths to use blob URLs
+// Load content into the editor WITHOUT adding to the undo history.
+// TipTap's setContent() always adds to history, so after a fresh editor
+// is created (e.g. switching raw→render), the history would contain
+// [empty] → [loaded content], making undo wipe the entire document.
+function loadContentWithoutHistory(editor: Editor, content: string) {
+  const mdManager = (editor as any).markdown;
+  if (mdManager?.parse) {
+    const mdContent = mdManager.parse(content || "");
+    if (mdContent) {
+      const doc = editor.schema.nodeFromJSON(mdContent);
+      const tr = editor.state.tr;
+      tr.replaceWith(0, editor.state.doc.content.size, doc);
+      tr.setMeta("addToHistory", false);
+      editor.view.dispatch(tr);
+      return;
+    }
+  }
+  // Fallback: use setContent if markdown parser is unavailable
+  editor.commands.setContent(content || "", { contentType: "markdown" as any });
+}
+
 async function resolveMarkdownImages(markdown: string, fileDir: string): Promise<string> {
   const regex = /!\[([^\]]*)\]\((assets\/[^)]+)\)/g;
   const matches: Array<{ full: string; alt: string; path: string }> = [];
@@ -238,9 +259,7 @@ export function TipTapEditor({
       const currentMd = (editor as any).getMarkdown?.() || "";
       const resolved = await resolveMarkdownImages(currentMd, fileDir);
       if (resolved !== currentMd) {
-        editor.commands.setContent(resolved || "", {
-          contentType: "markdown",
-        });
+        loadContentWithoutHistory(editor, resolved);
       }
     };
     resolveImages();
@@ -258,9 +277,7 @@ export function TipTapEditor({
       }
       const currentMd = (editor as any).getMarkdown?.() || "";
       if (resolvedContent !== currentMd) {
-        editor.commands.setContent(resolvedContent || "", {
-          contentType: "markdown",
-        });
+        loadContentWithoutHistory(editor, resolvedContent);
       }
       contentResolvedRef.current = true;
     };

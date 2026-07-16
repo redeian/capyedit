@@ -64,13 +64,17 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
       };
     }, [editor, editorRef, onEditorReady]);
 
-    // Sync external content changes
+    // Sync external content changes (without adding to undo history)
     useEffect(() => {
       if (!editor) return;
       const currentText = docToText(editor);
       if (content !== currentText) {
         isExternalChange.current = true;
-        editor.commands.setContent(textToDoc(content));
+        const doc = editor.schema.nodeFromJSON(textToDoc(content));
+        const tr = editor.state.tr;
+        tr.replaceWith(0, editor.state.doc.content.size, doc);
+        tr.setMeta("addToHistory", false);
+        editor.view.dispatch(tr);
       }
     }, [content, editor]);
 
