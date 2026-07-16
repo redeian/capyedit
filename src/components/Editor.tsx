@@ -70,6 +70,7 @@ function loadContentWithoutHistory(editor: Editor, content: string) {
       const tr = editor.state.tr;
       tr.replaceWith(0, editor.state.doc.content.size, doc);
       tr.setMeta("addToHistory", false);
+      tr.setMeta("preventUpdate", true);
       editor.view.dispatch(tr);
       return;
     }
@@ -133,6 +134,12 @@ export function TipTapEditor({
 }: EditorProps) {
   const contentResolvedRef = useRef(false);
   const lastResolvedFileDirRef = useRef<string | null>(null);
+  // Track whether the latest content prop change originated from the
+  // editor's own onUpdate (typing, paste, etc.). When true, the content
+  // loading effect should skip — otherwise it would reload the editor
+  // with the storage-format markdown (relative paths instead of blob
+  // URLs), breaking image display.
+  const isInternalChange = useRef(false);
 
   // ── Slash command menu state ──
   const [slashMenuPos, setSlashMenuPos] = useState<{ top: number; left: number } | null>(null);
@@ -169,6 +176,7 @@ export function TipTapEditor({
       let md = (ed as any).getMarkdown?.() || "";
       // Convert blob URLs back to relative paths for storage
       md = relativizeMarkdownImages(md);
+      isInternalChange.current = true;
       onUpdate(md);
     },
     editorProps: {
@@ -268,6 +276,14 @@ export function TipTapEditor({
   // Load content (without re-resolving images on every edit)
   useEffect(() => {
     if (!editor || content === undefined) return;
+
+    // Skip if this content change originated from the editor's own
+    // onUpdate (typing, paste, etc.) — reloading would replace blob
+    // URLs with relative paths and break image display.
+    if (isInternalChange.current) {
+      isInternalChange.current = false;
+      return;
+    }
 
     const loadContent = async () => {
       let resolvedContent = content || "";
