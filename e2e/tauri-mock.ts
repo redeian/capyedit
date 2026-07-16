@@ -91,6 +91,21 @@ const WINDOW_MOCK = `
 
 const SHELL_MOCK = `
   export async function open() { return; }
+  export class Command {
+    static create(command, args) {
+      return new Command(command, args);
+    }
+    constructor(command, args) {
+      this.command = command;
+      this.args = args;
+    }
+    async execute() {
+      return { code: 0, stdout: "Hermes CLI mock", stderr: "" };
+    }
+    async spawn() {
+      return { stdout: { on: () => {} }, stderr: { on: () => {} } };
+    }
+  }
 `;
 
 const CLIPBOARD_MOCK = `

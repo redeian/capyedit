@@ -523,11 +523,13 @@ function App() {
         hermesConnectionError={hermes.connectionError}
         hermesCliCommand={hermes.settings.cliCommand}
         hermesApiKey={hermes.settings.apiKey}
+        hermesMode={hermes.settings.mode}
         onHermesUpdateUrl={hermes.updateUrl}
         onHermesSelectModel={hermes.selectModel}
         onHermesUpdateCliCommand={hermes.updateCliCommand}
         onHermesUpdateApiKey={hermes.updateApiKey}
         onHermesConnect={hermes.connect}
+        onHermesUpdateMode={hermes.updateMode}
       />
 
       {/* Keyboard Shortcuts Help */}

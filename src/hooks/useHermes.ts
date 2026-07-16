@@ -1,13 +1,17 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
+import { Command } from "@tauri-apps/plugin-shell";
 
 // ── Types ──
+
+type HermesMode = "api" | "cli";
 
 interface HermesSettings {
   apiUrl: string;
   model: string;
   cliCommand: string;
   apiKey: string;
+  mode: HermesMode;
 }
 
 interface HermesModel {
@@ -22,7 +26,7 @@ interface HermesModel {
 const SETTINGS_KEY = "capyedit-hermes-settings";
 
 function loadSettings(): HermesSettings {
-  const defaults = { apiUrl: "http://localhost:8642", model: "", cliCommand: "hermes", apiKey: "" };
+  const defaults = { apiUrl: "http://localhost:8642", model: "", cliCommand: "hermes", apiKey: "", mode: "api" as HermesMode };
   if (typeof window === "undefined") return defaults;
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -33,6 +37,7 @@ function loadSettings(): HermesSettings {
         model: parsed.model || defaults.model,
         cliCommand: parsed.cliCommand || defaults.cliCommand,
         apiKey: parsed.apiKey || defaults.apiKey,
+        mode: (parsed.mode === "cli" ? "cli" : "api") as HermesMode,
       };
     }
   } catch {
@@ -70,9 +75,14 @@ export function useHermes() {
     saveSettings(settings);
   }, [settings]);
 
-  // Auto-connect on startup if URL and API key are configured
+  // Auto-connect on startup if in API mode with URL and API key configured
   useEffect(() => {
-    if (settingsRef.current.apiUrl && settingsRef.current.apiKey && connectionStatus === "idle") {
+    if (
+      settingsRef.current.mode === "api" &&
+      settingsRef.current.apiUrl &&
+      settingsRef.current.apiKey &&
+      connectionStatus === "idle"
+    ) {
       connect();
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,6 +91,16 @@ export function useHermes() {
     setSettings((prev) => ({ ...prev, apiUrl: url }));
     setConnectionStatus("idle");
     setModels([]);
+  }, []);
+
+  const updateMode = useCallback((mode: HermesMode) => {
+    setSettings((prev) => ({ ...prev, mode }));
+    if (mode === "cli") {
+      // In CLI mode, check if hermes is available
+      checkCli();
+    } else {
+      setConnectionStatus("idle");
+    }
   }, []);
 
   const updateCliCommand = useCallback((cmd: string) => {
@@ -95,9 +115,44 @@ export function useHermes() {
     setSettings((prev) => ({ ...prev, model }));
   }, []);
 
+  // ── Check CLI availability ──
+
+  const checkCli = useCallback(async () => {
+    setConnectionStatus("connecting");
+    setConnectionError(null);
+
+    try {
+      const command = Command.create("hermes-cli", ["--version"]);
+      const output = await command.execute();
+
+      if (output.code === 0) {
+        const version = output.stdout.trim() || output.stderr.trim() || "available";
+        setModels([`hermes CLI (${version})`]);
+        setConnectionStatus("connected");
+      } else {
+        throw new Error(`Exit code ${output.code}: ${output.stderr || "unknown error"}`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setConnectionStatus("error");
+      setConnectionError(
+        `Hermes CLI not found. Make sure "hermes" is installed and on your PATH.` +
+        `\n(${msg})` +
+        "\nInstall: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+      );
+      setModels([]);
+    }
+  }, []);
+
   // ── Connect: fetch model list from Hermes API server ──
 
   const connect = useCallback(async (url?: string) => {
+    // If in CLI mode, check CLI instead
+    if (settingsRef.current.mode === "cli") {
+      await checkCli();
+      return;
+    }
+
     const apiUrl = (url || settings.apiUrl).trim().replace(/\/+$/, "");
     setConnectionStatus("connecting");
     setConnectionError(null);
@@ -108,7 +163,7 @@ export function useHermes() {
         headers["Authorization"] = `Bearer ${settings.apiKey}`;
       }
 
-      const resp = await fetch(`${apiUrl}/v1/models`, {
+      const resp = await tauriFetch(`${apiUrl}/v1/models`, {
         method: "GET",
         headers,
         signal: AbortSignal.timeout(5000),
@@ -144,7 +199,7 @@ export function useHermes() {
       );
       setModels([]);
     }
-  }, [settings.apiUrl]);
+  }, [settings.apiUrl, checkCli]);
 
   // ── Cancel ──
 
@@ -156,6 +211,63 @@ export function useHermes() {
     setIsGenerating(false);
   }, []);
 
+  // ── Generate via CLI (hermes -z) ──
+
+  const generateViaCli = useCallback(
+    async (params: {
+      prompt: string;
+      system?: string;
+      onToken?: (token: string) => void;
+    }): Promise<string> => {
+      // Build the full prompt (system + user)
+      let fullPrompt = params.prompt;
+      if (params.system) {
+        fullPrompt = `${params.system}\n\n${params.prompt}`;
+      }
+
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      setIsGenerating(true);
+
+      try {
+        // Use hermes -z for scripted one-shot (final answer only, no banner/spinner)
+        const command = Command.create("hermes-cli", ["-z", fullPrompt]);
+        const output = await command.execute();
+
+        if (controller.signal.aborted) {
+          return "";
+        }
+
+        if (output.code !== 0) {
+          const stderr = output.stderr?.trim() || `exit code ${output.code}`;
+          throw new Error(`Hermes CLI error: ${stderr}`);
+        }
+
+        const result = output.stdout?.trim() || "";
+
+        // Simulate streaming by yielding the full result in one chunk
+        if (result) {
+          params.onToken?.(result);
+        }
+
+        return result;
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return "";
+        }
+        throw err;
+      } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
+        setIsGenerating(false);
+      }
+    },
+    [],
+  );
+
   // ── Generate via API server (for quick text tasks) ──
 
   const generate = useCallback(
@@ -164,6 +276,11 @@ export function useHermes() {
       system?: string;
       onToken?: (token: string) => void;
     }): Promise<string> => {
+      // Route to CLI mode if active
+      if (settingsRef.current.mode === "cli") {
+        return generateViaCli(params);
+      }
+
       const apiUrl = settings.apiUrl.trim().replace(/\/+$/, "");
 
       if (!settings.model) {
@@ -250,7 +367,7 @@ export function useHermes() {
         setIsGenerating(false);
       }
     },
-    [settings.apiUrl, settings.model],
+    [settings.apiUrl, settings.model, generateViaCli],
   );
 
   // ── Execute task via Hermes API server (for autonomous tasks with tool access) ──
@@ -325,11 +442,14 @@ export function useHermes() {
     connectionError,
     isGenerating,
     updateUrl,
+    updateMode,
     updateCliCommand,
     updateApiKey,
     selectModel,
     connect,
+    checkCli,
     generate,
+    generateViaCli,
     executeTask,
     cancel,
   };

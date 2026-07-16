@@ -7,6 +7,7 @@
   ],
   "permissions": [
     "core:default",
+    "core:window:allow-set-title",
     "core:webview:allow-create-webview-window",
     "core:window:allow-close",
     "core:window:allow-destroy",
@@ -24,12 +25,40 @@
     "fs:allow-mkdir",
     "fs:scope-home-recursive",
     "shell:default",
-    "shell:allow-execute",
-    "shell:allow-spawn",
-    "shell:allow-stdin-write",
-    "http:default",
-    "http:allow-fetch",
     "clipboard-manager:default",
+    {
+      "identifier": "shell:allow-execute",
+      "allow": [
+        {
+          "name": "hermes-cli",
+          "cmd": "hermes",
+          "args": true,
+          "sidecar": false
+        }
+      ]
+    },
+    {
+      "identifier": "shell:allow-spawn",
+      "allow": [
+        {
+          "name": "hermes-cli",
+          "cmd": "hermes",
+          "args": true,
+          "sidecar": false
+        }
+      ]
+    },
+    {
+      "identifier": "shell:allow-stdin-write",
+      "allow": [
+        {
+          "name": "hermes-cli",
+          "cmd": "hermes",
+          "args": true,
+          "sidecar": false
+        }
+      ]
+    },
     {
       "identifier": "http:default",
       "allow": [
