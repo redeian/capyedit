@@ -65,6 +65,14 @@ function shellEscape(s: string): string {
   return `'${s.replace(/'/g, "'\\''")}'`;
 }
 
+/**
+ * Prefix that sets PATH to include common Hermes install locations.
+ * macOS GUI apps don't inherit the user's shell PATH, so we set it explicitly.
+ * $HOME is always available, even in bundled apps.
+ */
+const PATH_PREFIX =
+  'export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH";';
+
 // ── Hook ──
 
 export function useHermes() {
@@ -133,7 +141,7 @@ export function useHermes() {
     setConnectionError(null);
 
     try {
-      const command = Command.create("hermes-cli", ["-c", "hermes --version"]);
+      const command = Command.create("hermes-cli", ["-c", `${PATH_PREFIX} hermes --version`]);
       const output = await command.execute();
 
       if (output.code === 0) {
@@ -243,8 +251,8 @@ export function useHermes() {
       setIsGenerating(true);
 
       try {
-        // Use hermes -z for scripted one-shot via sh -c (resolves PATH correctly in bundled app)
-        const shellCmd = `hermes -z ${shellEscape(fullPrompt)}`;
+        // Use hermes -z for scripted one-shot via sh -c with explicit PATH
+        const shellCmd = `${PATH_PREFIX} hermes -z ${shellEscape(fullPrompt)}`;
         const command = Command.create("hermes-cli", ["-c", shellCmd]);
         const output = await command.execute();
 
