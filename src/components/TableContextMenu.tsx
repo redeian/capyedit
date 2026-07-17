@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback } from "react";
 import type { Editor } from "@tiptap/react";
 import {
   Trash2,
@@ -13,74 +13,42 @@ interface TableContextMenuProps {
   editor: Editor;
 }
 
-export function TableContextMenu({ editor }: TableContextMenuProps) {
-  const [show, setShow] = useState(false);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  const menuRef = useRef<HTMLDivElement>(null);
+interface MenuPanelProps {
+  position: { x: number; y: number };
+  setPosition: React.Dispatch<React.SetStateAction<{ x: number; y: number }>>;
+  editor: Editor;
+  onClose: () => void;
+}
 
-  useEffect(() => {
-    const handleContextMenu = (e: MouseEvent) => {
-      // Check if the click target is inside a table
-      let target = e.target as HTMLElement | null;
-      let inTable = false;
-      while (target) {
-        if (target.tagName === "TABLE") {
-          inTable = true;
-          break;
-        }
-        target = target.parentElement;
-      }
-
-      if (inTable) {
-        e.preventDefault();
-        setPosition({ x: e.clientX, y: e.clientY });
-        setShow(true);
-      } else {
-        setShow(false);
-      }
-    };
-
-    const handleClick = () => {
-      setShow(false);
-    };
-
-    const editorDom = editor.view.dom;
-    editorDom.addEventListener("contextmenu", handleContextMenu);
-    window.addEventListener("click", handleClick);
-
-    return () => {
-      editorDom.removeEventListener("contextmenu", handleContextMenu);
-      window.removeEventListener("click", handleClick);
-    };
-  }, [editor]);
-
-  // Clamp the menu inside the editor frame so it never renders outside the table area
+function MenuPanel({ position, setPosition, editor, onClose }: MenuPanelProps) {
+  // Clamp the menu inside the viewport as soon as the DOM node is mounted.
   useLayoutEffect(() => {
-    if (!show || !menuRef.current) return;
-    const rect = menuRef.current.getBoundingClientRect();
-    const editorRect = editor.view.dom.getBoundingClientRect();
+    const el = document.querySelector('[data-testid="table-context-menu"]') as HTMLElement | null;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
     const padding = 8;
     setPosition((prev) => ({
-      x: Math.max(editorRect.left + padding, Math.min(prev.x, editorRect.right - rect.width - padding)),
-      y: Math.max(editorRect.top + padding, Math.min(prev.y, editorRect.bottom - rect.height - padding)),
+      x: Math.max(padding, Math.min(prev.x, window.innerWidth - rect.width - padding)),
+      y: Math.max(padding, Math.min(prev.y, window.innerHeight - rect.height - padding)),
     }));
-  }, [show, editor]);
+  }, [setPosition]);
 
-  // Execute a command and hide the menu
-  const exec = useCallback((fn: () => boolean) => {
-    fn();
-    setShow(false);
-    editor.commands.focus();
-  }, [editor]);
+  const exec = useCallback(
+    (fn: () => boolean) => {
+      fn();
+      onClose();
+      editor.commands.focus();
+    },
+    [editor, onClose],
+  );
 
   return (
-    <AnimatedPresence open={show} origin="top left">
-      <div
-        ref={menuRef}
-        className="fixed z-50 w-48 py-1 rounded-lg glass-pop text-sm"
-        style={{ top: position.y, left: position.x }}
-        contentEditable={false}
-      >
+    <div
+      data-testid="table-context-menu"
+      className="fixed z-50 w-48 py-1 rounded-lg glass-pop text-sm"
+      style={{ top: position.y, left: position.x }}
+      contentEditable={false}
+    >
       <div className="glass-pop-section-label">Row</div>
       <button
         onClick={() => exec(() => editor.chain().focus().addRowBefore().run())}
@@ -153,6 +121,57 @@ export function TableContextMenu({ editor }: TableContextMenuProps) {
         Delete table
       </button>
     </div>
+  );
+}
+
+export function TableContextMenu({ editor }: TableContextMenuProps) {
+  const [show, setShow] = useState(false);
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const handleContextMenu = (e: MouseEvent) => {
+      // Check if the click target is inside a table
+      let target = e.target as HTMLElement | null;
+      let inTable = false;
+      while (target) {
+        if (target.tagName === "TABLE") {
+          inTable = true;
+          break;
+        }
+        target = target.parentElement;
+      }
+
+      if (inTable) {
+        e.preventDefault();
+        setPosition({ x: e.clientX, y: e.clientY });
+        setShow(true);
+      } else {
+        setShow(false);
+      }
+    };
+
+    const handleClick = () => {
+      setShow(false);
+    };
+
+    const editorDom = editor.view.dom;
+    editorDom.addEventListener("contextmenu", handleContextMenu);
+    window.addEventListener("click", handleClick);
+
+    return () => {
+      editorDom.removeEventListener("contextmenu", handleContextMenu);
+      window.removeEventListener("click", handleClick);
+    };
+  }, [editor]);
+
+  return (
+    <AnimatedPresence open={show} origin="top left">
+      <MenuPanel
+        position={position}
+        setPosition={setPosition}
+        editor={editor}
+        onClose={() => setShow(false)}
+      />
     </AnimatedPresence>
   );
 }
