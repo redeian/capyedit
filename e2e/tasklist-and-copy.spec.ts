@@ -114,4 +114,75 @@ test.describe("Rendered mode — task list and code block", () => {
     const clipboard = await page.evaluate(() => navigator.clipboard.readText());
     expect(clipboard).toBe(codeText);
   });
+
+  test("Cmd+] indents and Cmd+[ outdents a bullet list item", async ({ page }) => {
+    // Create a two-item bullet list via Source mode, then switch to Visual.
+    await page.getByText("Source").click();
+    await page.waitForTimeout(200);
+
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await editor.fill("");
+    await editor.type("- First\n- Second", { delay: 20 });
+    await page.waitForTimeout(300);
+
+    await page.getByText("Visual").click();
+    await page.waitForTimeout(400);
+
+    // Two top-level bullet items, no nesting yet
+    await expect(editor.locator("li")).toHaveCount(2);
+    await expect(editor.locator("ul ul")).toHaveCount(0);
+
+    // Put the cursor in the "Second" item and indent it
+    await editor.locator("p", { hasText: "Second" }).click();
+    await page.waitForTimeout(150);
+    await page.keyboard.press("Meta+]");
+    await page.waitForTimeout(300);
+
+    // "Second" is now nested under "First"
+    await expect(editor.locator("li")).toHaveCount(2);
+    await expect(editor.locator("ul ul")).toHaveCount(1);
+    await expect(editor.locator("ul ul li")).toContainText("Second");
+
+    // Outdent it back
+    await page.keyboard.press("Meta+[");
+    await page.waitForTimeout(300);
+
+    await expect(editor.locator("li")).toHaveCount(2);
+    await expect(editor.locator("ul ul")).toHaveCount(0);
+  });
+
+  test("Cmd+] indents and Cmd+[ outdents a task list item", async ({ page }) => {
+    await page.getByText("Source").click();
+    await page.waitForTimeout(200);
+
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await editor.fill("");
+    await editor.type("- [ ] First\n- [ ] Second", { delay: 20 });
+    await page.waitForTimeout(300);
+
+    await page.getByText("Visual").click();
+    await page.waitForTimeout(400);
+
+    await expect(editor.locator('li[data-checked]')).toHaveCount(2);
+    await expect(editor.locator('ul[data-type="taskList"] ul[data-type="taskList"]')).toHaveCount(0);
+
+    // Indent the "Second" task item
+    await editor.locator("p", { hasText: "Second" }).click();
+    await page.waitForTimeout(150);
+    await page.keyboard.press("Meta+]");
+    await page.waitForTimeout(300);
+
+    await expect(editor.locator('li[data-checked]')).toHaveCount(2);
+    await expect(editor.locator('ul[data-type="taskList"] ul[data-type="taskList"]')).toHaveCount(1);
+    await expect(editor.locator('ul[data-type="taskList"] ul[data-type="taskList"] li')).toContainText("Second");
+
+    // Outdent it back
+    await page.keyboard.press("Meta+[");
+    await page.waitForTimeout(300);
+
+    await expect(editor.locator('li[data-checked]')).toHaveCount(2);
+    await expect(editor.locator('ul[data-type="taskList"] ul[data-type="taskList"]')).toHaveCount(0);
+  });
 });

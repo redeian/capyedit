@@ -343,6 +343,19 @@ function App() {
 
   // Keyboard shortcuts
   useEffect(() => {
+    // Resolve the list-item node type name ("listItem" for bullet/ordered,
+    // "taskItem" for task lists) at the current selection, or null when the
+    // cursor is not inside a list. Used by the Cmd+[ / Cmd+] indent/outdent
+    // shortcuts.
+    const listItemTypeAt = (ed: Editor): "listItem" | "taskItem" | null => {
+      const { $from } = ed.state.selection;
+      for (let d = $from.depth; d > 0; d--) {
+        const name = $from.node(d).type.name;
+        if (name === "listItem" || name === "taskItem") return name;
+      }
+      return null;
+    };
+
     const handler = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key === "n") { e.preventDefault(); handleNewFile(); }
@@ -390,6 +403,21 @@ function App() {
           else if (e.key === "3") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 3 }).run(); }
           else if (e.key === "4") { e.preventDefault(); editor.chain().focus().toggleHeading({ level: 4 }).run(); }
           else if (e.key === ".") { e.preventDefault(); editor.chain().focus().toggleBulletList().run(); }
+          // Indent / outdent list items (bullet, numbered, and task lists)
+          else if (e.key === "]") {
+            const itemType = listItemTypeAt(editor);
+            if (itemType) {
+              e.preventDefault();
+              editor.chain().focus().sinkListItem(itemType).run();
+            }
+          }
+          else if (e.key === "[") {
+            const itemType = listItemTypeAt(editor);
+            if (itemType) {
+              e.preventDefault();
+              editor.chain().focus().liftListItem(itemType).run();
+            }
+          }
         } else {
           // Shift combos
           if (e.key === "X" || e.key === "x") { e.preventDefault(); editor.chain().focus().toggleStrike().run(); }
