@@ -33,6 +33,20 @@ test.describe("Rendered mode — task list and code block", () => {
     expect(Math.abs(labelCenter - textCenter)).toBeLessThan(2);
   });
 
+  test("task list button on selection toolbar converts text to a task list", async ({ page }) => {
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await editor.pressSequentially("Buy milk");
+    await editor.locator("p").click({ clickCount: 3 });
+
+    const taskBtn = page.locator('button[title="Task list"]');
+    await expect(taskBtn).toBeVisible();
+    await taskBtn.click();
+
+    const taskItem = editor.locator('li[data-checked="false"]');
+    await expect(taskItem).toContainText("Buy milk");
+  });
+
   test("code block copy button copies code to clipboard", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 

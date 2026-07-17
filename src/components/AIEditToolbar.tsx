@@ -12,6 +12,7 @@ import {
   Code,
   List,
   ListOrdered,
+  CheckSquare,
   Quote,
   Braces,
   Type,
@@ -784,6 +785,15 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             title="Bullet list"
           >
             <List size={14} />
+          </FormatButton>
+
+          {/* Task list */}
+          <FormatButton
+            onClick={() => runCommand(() => editor.chain().focus().toggleTaskList().run())}
+            isActive={editor.isActive("taskList")}
+            title="Task list"
+          >
+            <CheckSquare size={14} />
           </FormatButton>
 
           {/* Ordered list */}
