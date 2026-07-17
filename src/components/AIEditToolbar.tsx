@@ -251,18 +251,6 @@ export const AIEditToolbar = memo(function AIEditToolbar({
     }
   }, [expanded]);
 
-  // Close dialog on Escape
-  useEffect(() => {
-    if (!expanded) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onSetExpanded(false);
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [expanded, onSetExpanded]);
-
   // Close heading menu on outside click
   useEffect(() => {
     if (!headingMenuOpen) return;
@@ -396,6 +384,29 @@ export const AIEditToolbar = memo(function AIEditToolbar({
       onClose();
     }
   }, [aiResult, onInsertAtCursor, onSetExpanded, onClose]);
+
+  // Close dialog on Escape and handle post-result shortcuts (Cmd+Enter/Cmd+Shift+Enter)
+  useEffect(() => {
+    if (!expanded) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onSetExpanded(false);
+        return;
+      }
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod || e.key !== "Enter") return;
+      e.preventDefault();
+      if (aiResult && !isGenerating) {
+        if (!e.shiftKey && hasSelection) {
+          handleReplace();
+        } else {
+          handleInsert();
+        }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [expanded, onSetExpanded, aiResult, isGenerating, hasSelection, handleReplace, handleInsert]);
 
   const handleRegenerate = useCallback(() => {
     if (!lastPrompt) return;

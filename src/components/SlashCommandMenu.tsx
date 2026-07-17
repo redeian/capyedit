@@ -16,6 +16,10 @@ import {
   Type,
   Sparkles,
   Bot,
+  Bold,
+  Italic,
+  Strikethrough,
+  Code,
 } from "lucide-react";
 
 interface SlashMenuProps {
@@ -68,6 +72,34 @@ const ITEMS: SlashItem[] = [
     icon: <Heading3 size={16} />,
     description: "Small section heading",
     action: (editor) => editor.chain().focus().toggleHeading({ level: 3 }).run(),
+  },
+  {
+    id: "bold",
+    label: "Bold",
+    icon: <Bold size={16} />,
+    description: "Make text bold",
+    action: (editor) => editor.chain().focus().toggleBold().run(),
+  },
+  {
+    id: "italic",
+    label: "Italic",
+    icon: <Italic size={16} />,
+    description: "Italicize text",
+    action: (editor) => editor.chain().focus().toggleItalic().run(),
+  },
+  {
+    id: "strike",
+    label: "Strikethrough",
+    icon: <Strikethrough size={16} />,
+    description: "Cross out text",
+    action: (editor) => editor.chain().focus().toggleStrike().run(),
+  },
+  {
+    id: "inlineCode",
+    label: "Inline Code",
+    icon: <Code size={16} />,
+    description: "Inline code formatting",
+    action: (editor) => editor.chain().focus().toggleCode().run(),
   },
   {
     id: "bulletList",

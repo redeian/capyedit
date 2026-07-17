@@ -42,4 +42,25 @@ test.describe("Slash command menu", () => {
 
     await expect(page.getByText("Hermes Agent")).toBeVisible();
   });
+
+  test("inline formatting items are available in the slash menu", async ({ page }) => {
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await page.keyboard.press("Meta+/");
+
+    const filterInput = page.locator('[placeholder="Filter…"]');
+    await expect(filterInput).toBeVisible();
+
+    await filterInput.fill("inline");
+    await expect(page.getByText("Inline Code", { exact: true })).toBeVisible();
+
+    await filterInput.fill("bold");
+    await expect(page.getByText("Bold", { exact: true })).toBeVisible();
+
+    await filterInput.fill("italic");
+    await expect(page.getByText("Italic", { exact: true })).toBeVisible();
+
+    await filterInput.fill("strike");
+    await expect(page.getByText("Strikethrough", { exact: true })).toBeVisible();
+  });
 });

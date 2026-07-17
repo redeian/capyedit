@@ -72,16 +72,6 @@ export const HermesTaskDialog = memo(function HermesTaskDialog({
     }
   }, [open, connectionStatus, onConnect]);
 
-  // Escape to close
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
-
   const handleSubmit = useCallback(async () => {
     const task = instruction.trim();
     if (!task) {
@@ -130,6 +120,25 @@ export const HermesTaskDialog = memo(function HermesTaskDialog({
   };
 
   const isResultReady = result && !isGenerating;
+
+  // Escape to close; Cmd+Enter / Cmd+Shift+Enter to insert result when ready
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod || e.key !== "Enter") return;
+      if (isResultReady) {
+        e.preventDefault();
+        handleInsert();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [open, onClose, isResultReady, handleInsert]);
 
   return (
     <AnimatedPresence open={open} origin="center">
