@@ -705,7 +705,21 @@ a:active {
   border-radius: 8px;
   margin: 1rem auto;
   display: block;
-  transition: width 0.2s ease;
+}
+
+/* Honor the editor's image size from the very first paint so there is no
+   flash/resize when the JS effect later applies the same width inline. */
+.prose-present img[data-size="small"] {
+  width: 200px;
+}
+.prose-present img[data-size="mid"] {
+  width: 400px;
+}
+.prose-present img[data-size="large"] {
+  width: 800px;
+}
+.prose-present img[data-size="full"] {
+  width: 100%;
 }
 
 /* When inside a present-image-wrapper, don't constrain by max-height */
