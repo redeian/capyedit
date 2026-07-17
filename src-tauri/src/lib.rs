@@ -118,10 +118,13 @@ pub fn run() {
 
       let ai_settings_item = MenuItemBuilder::with_id("ai_settings", "AI Settings").accelerator("CmdOrCtrl+J").build(app)?;
       let hermes_item = MenuItemBuilder::with_id("hermes", "Hermes Agent").accelerator("CmdOrCtrl+Shift+H").build(app)?;
+      let cleanup_images_item = MenuItemBuilder::with_id("cleanup_images", "Clean Up Unused Images").build(app)?;
 
       let tools_menu = SubmenuBuilder::new(app, "Tools")
         .item(&ai_settings_item)
         .item(&hermes_item)
+        .separator()
+        .item(&cleanup_images_item)
         .build()?;
 
       let shortcuts_item = MenuItemBuilder::with_id("shortcuts", "Keyboard Shortcuts").accelerator("CmdOrCtrl+?").build(app)?;
@@ -155,6 +158,7 @@ pub fn run() {
           "toggle_source" => { let _ = handle.emit("menu-toggle-source", ()); },
           "ai_settings" => { let _ = handle.emit("menu-ai-settings", ()); },
           "hermes" => { let _ = handle.emit("menu-hermes", ()); },
+          "cleanup_images" => { let _ = handle.emit("menu-cleanup-images", ()); },
           "shortcuts" => { let _ = handle.emit("menu-shortcuts", ()); },
           "present" => { let _ = handle.emit("menu-present", ()); },
           _ => {}

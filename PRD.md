@@ -1,6 +1,6 @@
 # CapyEdit — Product Requirements Document
 
-**Version:** 1.2
+**Version:** 1.3
 **Date:** 2026-07-17
 **Status:** Draft
 
@@ -150,6 +150,9 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Drag-drop image file | ✅ |
 | Browser-native image drop into editor | ✅ |
 | Auto-save to `{fileDir}/assets/` folder | ✅ |
+| Content-addressable storage: identical images share one file | ✅ |
+| Automatic garbage collection of unreferenced assets on save | ✅ |
+| Manual "Clean Up Unused Images" tool (Tools menu) | ✅ |
 | Blob URL rendering in editor | ✅ |
 | Relative path in saved markdown | ✅ |
 | Image size selector (S/M/L/Full) | ✅ |
@@ -287,10 +290,17 @@ Save → writeTextFile(path, fileState.content)
 
 ```
 Paste/Drop image
-  → save to {fileDir}/assets/{timestamp}.{ext}
-  → readFile() → Blob → URL.createObjectURL() (cached)
+  → detect format → optimize (resize) → SHA-256 hash
+  → save to {fileDir}/assets/{hash}.{ext} (skip if already exists)
+  → register blob URL in shared cache
   → setImage({ src: blobUrl })
   → on save: blobUrl → relative assets/ path in markdown
+
+Save document
+  → writeTextFile(path, markdown)
+  → garbageCollectImages({fileDir})
+    → scan all text files in directory for assets/ references
+    → delete asset files not referenced by any document
 ```
 
 ### 5.3 File Open Flow
@@ -344,7 +354,7 @@ Export PDF
 capyedit/
 ├── src/
 │   ├── components/
-│   │   ├── Editor.tsx                 # TipTap WYSIWYG editor + image resolution
+│   │   ├── Editor.tsx                 # TipTap WYSIWYG editor (uses imageManager for images)
 │   │   ├── RawProseMirrorEditor.tsx   # Raw markdown textarea
 │   │   ├── Sidebar.tsx                # Outline + recent files
 │   │   ├── TitleBar.tsx               # Toolbar + file info
@@ -365,10 +375,11 @@ capyedit/
 │   │   ├── ResizableImage.ts          # Custom image extension with data-size
 │   │   └── MermaidBlock.ts            # Mermaid code-block extension
 │   ├── hooks/
-│   │   ├── useFileOps.ts              # Open/save/save-as/new/load
+│   │   ├── useFileOps.ts              # Open/save/save-as/new/load + GC on save
 │   │   ├── useTheme.ts                # Theme state + persistence
-│   │   ├── useImagePaste.ts           # Clipboard image handling
-│   │   ├── useFileDrop.ts             # Drag-drop + file open events
+│   │   ├── useImagePaste.ts           # Clipboard image handling (content-addressable)
+│   │   ├── useFileDrop.ts             # Drag-drop + file open events (content-addressable)
+│   │   ├── useImageCleanup.ts         # Manual unused-image cleanup handler
 │   │   ├── useRecentFiles.ts          # Recent files persistence
 │   │   ├── useOllama.ts               # Ollama connection + generation
 │   │   └── useHermes.ts               # Hermes API/CLI connection + generation
@@ -377,8 +388,8 @@ capyedit/
 │   │   ├── pdf.ts                     # PDF export logic
 │   │   ├── present.ts                 # Markdown → slides parser
 │   │   ├── mermaid.ts                 # Mermaid SVG renderer
-│   │   ├── imageManager.ts            # Image asset management (test-only, not wired)
-│   │   ├── imageStorage.ts            # Image storage helpers (test-only, not wired)
+│   │   ├── imageManager.ts            # Blob URL cache + markdown ↔ blob URL conversion
+│   │   ├── imageStorage.ts            # Content-addressable image save + garbage collection
 │   │   └── fonts.data.ts              # Embedded Sarabun font data
 │   ├── App.tsx                        # Root layout + global state
 │   ├── main.tsx                       # React entry

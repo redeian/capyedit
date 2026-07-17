@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import type { Editor } from "@tiptap/react";
-import { writeFile, mkdir } from "@tauri-apps/plugin-fs";
-import { resolveImageToBlobUrl } from "../components/Editor";
+import { saveImage } from "../lib/imageStorage";
+import { resolveImageToBlobUrl } from "../lib/imageManager";
 
 interface UseImagePasteOptions {
   editor: Editor | null;
@@ -45,26 +45,13 @@ export function useImagePaste({ editor, filePath, onError, onNeedSave }: UseImag
         const buffer = await file.arrayBuffer();
         const uint8Array = new Uint8Array(buffer);
 
-        const ext = imageItem.type.split("/")[1] || "png";
-        const timestamp = Date.now();
-        const filename = `${timestamp}.${ext}`;
-
         const dir = filePath.substring(0, filePath.lastIndexOf("/"));
-        const assetsDir = `${dir}/assets`;
+        const result = await saveImage(uint8Array, dir);
 
-        try {
-          await mkdir(assetsDir, { recursive: true });
-        } catch {
-          // Directory may already exist
-        }
-
-        const fullPath = `${assetsDir}/${filename}`;
-        await writeFile(fullPath, uint8Array);
-
-        // Use the cached resolver so the blob URL is registered in
-        // blobUrlCache — this lets relativizeMarkdownImages() convert it
-        // back to a relative path (assets/…) when saving.
-        const blobUrl = await resolveImageToBlobUrl(`assets/${filename}`, dir);
+        // Resolve to a blob URL for display and register it in the shared
+        // cache so relativizeMarkdownImages() can convert it back to a
+        // relative path when saving.
+        const blobUrl = await resolveImageToBlobUrl(result.relativePath, dir);
         editor.chain().focus().setImage({ src: blobUrl }).run();
       } catch (err) {
         onError(`Failed to save image: ${err}`);

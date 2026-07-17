@@ -2,11 +2,20 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useFileOps } from "./useFileOps";
 
+const mocks = vi.hoisted(() => ({
+  garbageCollectImages: vi.fn().mockResolvedValue({ deleted: [], kept: [], skipped: false }),
+}));
+
+vi.mock("../lib/imageStorage", () => ({
+  garbageCollectImages: mocks.garbageCollectImages,
+}));
+
 // The Tauri modules are mocked in setup.ts
 
 describe("useFileOps", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.garbageCollectImages.mockClear();
   });
 
   it("starts with an empty Untitled document", () => {
@@ -144,5 +153,39 @@ describe("useFileOps", () => {
     expect(result.current.fileState.path).toBe("/mock/path/saved.md");
     expect(result.current.fileState.name).toBe("saved.md");
     expect(result.current.fileState.isDirty).toBe(false);
+  });
+
+  it("runs garbage collection on images after saveFile", async () => {
+    const { result } = renderHook(() => useFileOps());
+
+    await act(async () => {
+      await result.current.loadFile("/path/existing.md");
+    });
+
+    act(() => {
+      result.current.updateContent("modified content");
+    });
+
+    await act(async () => {
+      await result.current.saveFile();
+    });
+
+    expect(mocks.garbageCollectImages).toHaveBeenCalledTimes(1);
+    expect(mocks.garbageCollectImages).toHaveBeenCalledWith("/path");
+  });
+
+  it("runs garbage collection on images after saveFileAs", async () => {
+    const { result } = renderHook(() => useFileOps());
+
+    act(() => {
+      result.current.updateContent("content to save as");
+    });
+
+    await act(async () => {
+      await result.current.saveFileAs();
+    });
+
+    expect(mocks.garbageCollectImages).toHaveBeenCalledTimes(1);
+    expect(mocks.garbageCollectImages).toHaveBeenCalledWith("/mock/path");
   });
 });

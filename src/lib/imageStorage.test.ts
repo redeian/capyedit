@@ -37,6 +37,8 @@ import {
   extToMime,
   extractImageRefs,
   sha256,
+  saveImage,
+  garbageCollectImages,
 } from "./imageStorage";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -179,6 +181,94 @@ describe("sha256", () => {
     // Each byte 0xab = "ab" in hex, 32 bytes = 64 chars
     expect(hash).toBe("ab".repeat(32));
     expect(hash.length).toBe(64);
+  });
+});
+
+// Mock createImageBitmap so optimizeImage can run deterministically in Node.
+Object.defineProperty(globalThis, "createImageBitmap", {
+  value: vi.fn().mockResolvedValue({
+    width: 100,
+    height: 100,
+    close: vi.fn(),
+  }),
+  writable: true,
+  configurable: true,
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// saveImage
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("saveImage", () => {
+  beforeEach(() => {
+    mocks.writeFile.mockClear();
+    mocks.mkdir.mockClear();
+    mocks.exists.mockClear();
+    mocks.digest.mockClear();
+  });
+
+  it("stores an image using a hash-based filename", async () => {
+    // Deterministic 32-byte digest => 64 zeroes hex
+    mocks.digest.mockResolvedValueOnce(new Uint8Array(32).buffer);
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+    const result = await saveImage(pngBytes, "/docs/mydoc");
+
+    expect(result.relativePath).toMatch(/^assets\/[0-9a-f]{64}\.png$/);
+    expect(result.filename).toMatch(/^[0-9a-f]{64}\.png$/);
+    expect(mocks.mkdir).toHaveBeenCalledWith("/docs/mydoc/assets", { recursive: true });
+    expect(mocks.writeFile).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not write a duplicate file when the same image is saved twice", async () => {
+    mocks.digest.mockResolvedValue(new Uint8Array(32).buffer);
+    mocks.exists.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+    const first = await saveImage(pngBytes, "/docs/mydoc");
+    const second = await saveImage(pngBytes, "/docs/mydoc");
+
+    expect(first.relativePath).toBe(second.relativePath);
+    expect(first.filename).toBe(second.filename);
+    expect(mocks.writeFile).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// garbageCollectImages
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe("garbageCollectImages", () => {
+  beforeEach(() => {
+    mocks.readDir.mockClear();
+    mocks.remove.mockClear();
+    mocks.readTextFile.mockClear();
+  });
+
+  it("deletes unreferenced images and keeps referenced ones", async () => {
+    mocks.readDir.mockResolvedValueOnce([
+      { name: "used.png", isFile: true, isDirectory: false, isSymlink: false },
+      { name: "orphan.png", isFile: true, isDirectory: false, isSymlink: false },
+    ] as any);
+    mocks.readDir.mockResolvedValueOnce([
+      { name: "mydoc.md", isFile: true, isDirectory: false, isSymlink: false },
+    ] as any);
+    mocks.readTextFile.mockResolvedValue("![A](assets/used.png)");
+
+    const result = await garbageCollectImages("/docs/mydoc");
+
+    expect(result.deleted).toEqual(["orphan.png"]);
+    expect(result.kept).toEqual(["used.png"]);
+    expect(mocks.remove).toHaveBeenCalledWith("/docs/mydoc/assets/orphan.png");
+  });
+
+  it("skips cleanup when the assets directory does not exist", async () => {
+    mocks.readDir.mockRejectedValueOnce(new Error("not found"));
+
+    const result = await garbageCollectImages("/docs/mydoc");
+
+    expect(result.skipped).toBe(true);
+    expect(mocks.remove).not.toHaveBeenCalled();
   });
 });
 

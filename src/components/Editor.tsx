@@ -10,7 +10,11 @@ import { MermaidBlock } from "../extensions/MermaidBlock";
 import { TableContextMenu } from "./TableContextMenu";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { readFile } from "@tauri-apps/plugin-fs";
+import {
+  clearBlobUrlCache,
+  resolveMarkdownImages,
+  relativizeMarkdownImages,
+} from "../lib/imageManager";
 
 interface EditorProps {
   content: string;
@@ -22,41 +26,6 @@ interface EditorProps {
   initialScrollTop?: number;
 }
 
-// Cache for blob URLs so we can revoke them later
-const blobUrlCache = new Map<string, string>();
-
-// Clean up all cached blob URLs (called when file changes or component unmounts)
-export function clearBlobUrlCache(): void {
-  for (const url of blobUrlCache.values()) {
-    URL.revokeObjectURL(url);
-  }
-  blobUrlCache.clear();
-}
-
-export async function resolveImageToBlobUrl(relativePath: string, fileDir: string): Promise<string> {
-  const fullPath = `${fileDir}/${relativePath}`;
-  // Check cache first
-  if (blobUrlCache.has(fullPath)) {
-    return blobUrlCache.get(fullPath)!;
-  }
-  try {
-    const data = await readFile(fullPath);
-    const ext = relativePath.split(".").pop() || "png";
-    const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg"
-      : ext === "png" ? "image/png"
-      : ext === "gif" ? "image/gif"
-      : ext === "webp" ? "image/webp"
-      : "image/png";
-    const blob = new Blob([data], { type: mime });
-    const url = URL.createObjectURL(blob);
-    blobUrlCache.set(fullPath, url);
-    return url;
-  } catch {
-    return relativePath; // fallback to original path
-  }
-}
-
-// Convert markdown with relative image paths to use blob URLs
 // Load content into the editor WITHOUT adding to the undo history.
 // TipTap's setContent() always adds to history, so after a fresh editor
 // is created (e.g. switching raw→render), the history would contain
@@ -77,81 +46,6 @@ function loadContentWithoutHistory(editor: Editor, content: string) {
   }
   // Fallback: use setContent if markdown parser is unavailable
   editor.commands.setContent(content || "", { contentType: "markdown" as any });
-}
-
-export async function resolveMarkdownImages(markdown: string, fileDir: string): Promise<string> {
-  // Match markdown image syntax: ![alt](assets/path)
-  const mdRegex = /!\[([^\]]*)\]\((assets\/[^)]+)\)/g;
-  const mdMatches: Array<{ full: string; alt: string; path: string }> = [];
-  let match;
-  while ((match = mdRegex.exec(markdown)) !== null) {
-    mdMatches.push({ full: match[0], alt: match[1], path: match[2] });
-  }
-
-  // Match HTML <img> tags with assets/ paths: <img src="assets/..." ... />
-  const htmlRegex = /<img\s+([^\u003e]*?)src="(assets\/[^"]+)"([^\u003e]*?)\s*\/?>/g;
-  const htmlMatches: Array<{ full: string; before: string; path: string; after: string }> = [];
-  while ((match = htmlRegex.exec(markdown)) !== null) {
-    htmlMatches.push({ full: match[0], before: match[1], path: match[2], after: match[3] });
-  }
-
-  if (mdMatches.length === 0 && htmlMatches.length === 0) return markdown;
-
-  // Resolve all images in parallel
-  const mdResolved = await Promise.all(
-    mdMatches.map(async (m) => ({
-      ...m,
-      blobUrl: await resolveImageToBlobUrl(m.path, fileDir),
-    })),
-  );
-  const htmlResolved = await Promise.all(
-    htmlMatches.map(async (m) => ({
-      ...m,
-      blobUrl: await resolveImageToBlobUrl(m.path, fileDir),
-    })),
-  );
-
-  let result = markdown;
-  for (const r of mdResolved) {
-    result = result.replace(r.full, `![${r.alt}](${r.blobUrl})`);
-  }
-  for (const r of htmlResolved) {
-    result = result.replace(r.full, `<img ${r.before}src="${r.blobUrl}"${r.after} />`);
-  }
-  return result;
-}
-
-// Convert blob URLs back to relative paths for saving
-function relativizeMarkdownImages(markdown: string): string {
-  let result = markdown;
-
-  // Match markdown image syntax: ![alt](blob:url)
-  result = result.replace(/!\[([^\]]*)\]\((blob:[^)]+)\)/g, (_, alt, url) => {
-    for (const [fullPath, cachedUrl] of blobUrlCache) {
-      if (cachedUrl === url) {
-        const assetsIdx = fullPath.indexOf("assets/");
-        if (assetsIdx !== -1) {
-          return `![${alt}](${fullPath.substring(assetsIdx)})`;
-        }
-      }
-    }
-    return `![${alt}](${url})`;
-  });
-
-  // Match HTML <img> tags with blob URLs: <img src="blob:..." ... />
-  result = result.replace(/<img\s+([^>]*?)src="(blob:[^"]+)"([^>]*?)\s*\/?>/g, (_, before, url, after) => {
-    for (const [fullPath, cachedUrl] of blobUrlCache) {
-      if (cachedUrl === url) {
-        const assetsIdx = fullPath.indexOf("assets/");
-        if (assetsIdx !== -1) {
-          return `<img ${before}src="${fullPath.substring(assetsIdx)}"${after} />`;
-        }
-      }
-    }
-    return `<img ${before}src="${url}"${after} />`;
-  });
-
-  return result;
 }
 
 export function TipTapEditor({

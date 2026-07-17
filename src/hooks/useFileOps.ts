@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { garbageCollectImages } from "../lib/imageStorage";
 
 export interface FileState {
   path: string | null;
@@ -65,6 +66,15 @@ export function useFileOps() {
           savedContent: prev.content,
           isDirty: false,
         }));
+        // Clean up image assets that are no longer referenced by any
+        // document in this directory.
+        const dir = fileState.path.substring(0, fileState.path.lastIndexOf("/"));
+        try {
+          const gcResult = await garbageCollectImages(dir);
+          console.log("Garbage collected images:", gcResult);
+        } catch (err) {
+          console.error("Failed to garbage collect images:", err);
+        }
       } else {
         await saveFileAs();
       }
@@ -97,6 +107,16 @@ export function useFileOps() {
         savedContent: prev.content,
         isDirty: false,
       }));
+
+      // Clean up image assets that are no longer referenced by any
+      // document in this directory.
+      const dir = path.substring(0, path.lastIndexOf("/"));
+      try {
+        const gcResult = await garbageCollectImages(dir);
+        console.log("Garbage collected images:", gcResult);
+      } catch (err) {
+        console.error("Failed to garbage collect images:", err);
+      }
     } catch (err) {
       console.error("Failed to save file as:", err);
       throw err;

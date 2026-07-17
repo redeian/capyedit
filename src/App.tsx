@@ -9,6 +9,7 @@ import { useFileOps } from "./hooks/useFileOps";
 import { useRecentFiles } from "./hooks/useRecentFiles";
 import { useImagePaste } from "./hooks/useImagePaste";
 import { useFileDrop } from "./hooks/useFileDrop";
+import { useImageCleanup } from "./hooks/useImageCleanup";
 import { useOllama } from "./hooks/useOllama";
 import { useHermes } from "./hooks/useHermes";
 import { TipTapEditor } from "./components/Editor";
@@ -31,7 +32,7 @@ function App() {
   const editorRef = useRef<Editor | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [sidebarVisible, setSidebarVisible] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [notification, setNotification] = useState<{ message: string; kind: "error" | "info" } | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [findReplaceVisible, setFindReplaceVisible] = useState(false);
   const [rawMode, setRawMode] = useState(false);
@@ -81,13 +82,13 @@ function App() {
     return () => { unlisten.then((fn) => fn()); };
   }, [fileState.isDirty]);
 
-  // Auto-dismiss error toasts
+  // Auto-dismiss notification toasts
   useEffect(() => {
-    if (error) {
-      const timer = setTimeout(() => setError(null), 5000);
+    if (notification) {
+      const timer = setTimeout(() => setNotification(null), 5000);
       return () => clearTimeout(timer);
     }
-  }, [error]);
+  }, [notification]);
 
   // Capture scroll position before toggling raw/source mode
   const handleToggleRawMode = useCallback(() => {
@@ -118,7 +119,7 @@ function App() {
       try {
         await loadFile(path);
       } catch (err) {
-        setError(`Failed to open file: ${err}`);
+        setNotification({ message: `Failed to open file: ${err}`, kind: "error" });
       }
     },
     [loadFile],
@@ -136,7 +137,7 @@ function App() {
     try {
       await openFile();
     } catch (err) {
-      setError(`Failed to open file: ${err}`);
+      setNotification({ message: `Failed to open file: ${err}`, kind: "error" });
     }
   }, [openFile]);
 
@@ -151,8 +152,8 @@ function App() {
   useImagePaste({
     editor: rawMode ? null : editor,
     filePath: fileState.path,
-    onError: (msg) => setError(msg),
-    onNeedSave: () => setError("Save the file first to store images alongside it"),
+    onError: (msg) => setNotification({ message: msg, kind: "error" }),
+    onNeedSave: () => setNotification({ message: "Save the file first to store images alongside it", kind: "info" }),
   });
 
   // File drag-and-drop
@@ -160,7 +161,7 @@ function App() {
     try {
       await handleLoadFile(path);
     } catch (err) {
-      setError(`Failed to open dropped file: ${err}`);
+      setNotification({ message: `Failed to open dropped file: ${err}`, kind: "error" });
     }
   }, [handleLoadFile]);
 
@@ -168,8 +169,8 @@ function App() {
     editor: rawMode ? null : editor,
     filePath: fileState.path,
     onOpenFile: handleDropOpen,
-    onError: (msg) => setError(msg),
-    onNeedSave: () => setError("Save the file first to store images alongside it"),
+    onError: (msg) => setNotification({ message: msg, kind: "error" }),
+    onNeedSave: () => setNotification({ message: "Save the file first to store images alongside it", kind: "info" }),
   });
 
   // Visual drag-over indicator
@@ -241,9 +242,9 @@ function App() {
       }
       const arrayBuffer = await blob.arrayBuffer();
       await writeFile(path, new Uint8Array(arrayBuffer));
-      setError(null);
+      setNotification(null);
     } catch (err) {
-      setError(`PDF export failed: ${err}`);
+      setNotification({ message: `PDF export failed: ${err}`, kind: "error" });
     } finally {
       setExporting(false);
     }
@@ -328,9 +329,16 @@ function App() {
         resizable: true,
       });
     } catch (err) {
-      setError(`Failed to open new window: ${err}`);
+      setNotification({ message: `Failed to open new window: ${err}`, kind: "error" });
     }
   }, []);
+
+  // Clean up image assets no longer referenced by any document in the
+  // current file's directory. Shows a notification with the result.
+  const handleCleanupImages = useImageCleanup({
+    filePath: fileState.path,
+    onNotify: (message, kind) => setNotification({ message, kind }),
+  });
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -389,8 +397,8 @@ function App() {
   }, [handleNewFile, handleOpenFile, saveFile, saveFileAs, editor, rawMode, handleCloseWindow, handleCloseAllWindows]);
 
   // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
-  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows });
-  menuHandlersRef.current = { handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows };
+  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages });
+  menuHandlersRef.current = { handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages };
 
   useEffect(() => {
     let unlistenNew: UnlistenFn | undefined;
@@ -406,6 +414,7 @@ function App() {
     let unlistenAISettings: UnlistenFn | undefined;
     let unlistenShortcuts: UnlistenFn | undefined;
     let unlistenPresent: UnlistenFn | undefined;
+    let unlistenCleanupImages: UnlistenFn | undefined;
 
     const setup = async () => {
       const { listen } = await import("@tauri-apps/api/event");
@@ -423,6 +432,7 @@ function App() {
       unlistenAISettings = await listen("menu-ai-settings", () => setAiSettingsOpen(true));
       unlistenShortcuts = await listen("menu-shortcuts", () => setShortcutsHelpOpen(true));
       unlistenPresent = await listen("menu-present", () => setPresentMode(true));
+      unlistenCleanupImages = await listen("menu-cleanup-images", () => h.handleCleanupImages());
     };
 
     setup();
@@ -440,6 +450,7 @@ function App() {
       unlistenAISettings?.();
       unlistenShortcuts?.();
       unlistenPresent?.();
+      unlistenCleanupImages?.();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -606,10 +617,16 @@ function App() {
         </div>
       )}
 
-      {error && (
-        <div className="fixed bottom-4 right-4 bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg text-sm z-50 flex items-center gap-3">
-          <span>{error}</span>
-          <button onClick={() => setError(null)} className="font-bold hover:opacity-80">&times;</button>
+      {notification && (
+        <div
+          className={`fixed bottom-4 right-4 px-4 py-2 rounded-lg shadow-lg text-sm z-50 flex items-center gap-3 ${
+            notification.kind === "error"
+              ? "bg-red-500 text-white"
+              : "bg-blue-500 text-white"
+          }`}
+        >
+          <span>{notification.message}</span>
+          <button onClick={() => setNotification(null)} className="font-bold hover:opacity-80">&times;</button>
         </div>
       )}
       <AnimatedPresence open={presentMode} origin="center">

@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import type { Editor } from "@tiptap/react";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { readFile, writeFile, mkdir } from "@tauri-apps/plugin-fs";
-import { resolveImageToBlobUrl } from "../components/Editor";
+import { readFile } from "@tauri-apps/plugin-fs";
+import { saveImage } from "../lib/imageStorage";
+import { resolveImageToBlobUrl } from "../lib/imageManager";
 
 interface UseFileDropOptions {
   editor: Editor | null;
@@ -25,25 +26,14 @@ async function saveImageFromPath(
 ) {
   try {
     const dir = docPath.substring(0, docPath.lastIndexOf("/"));
-    const assetsDir = `${dir}/assets`;
-
-    try {
-      await mkdir(assetsDir, { recursive: true });
-    } catch {
-      // May already exist
-    }
-
     const data = await readFile(imagePath);
-    const ext = imagePath.split(".").pop() || "png";
-    const timestamp = Date.now();
-    const filename = `${timestamp}.${ext}`;
-    const fullPath = `${assetsDir}/${filename}`;
 
-    await writeFile(fullPath, data);
+    const result = await saveImage(data, dir);
 
-    // Use the cached resolver so the blob URL is registered in
-    // blobUrlCache for relativizeMarkdownImages() on save.
-    const blobUrl = await resolveImageToBlobUrl(`assets/${filename}`, dir);
+    // Resolve to a blob URL for display and register it in the shared
+    // cache so relativizeMarkdownImages() can convert it back to a
+    // relative path when saving.
+    const blobUrl = await resolveImageToBlobUrl(result.relativePath, dir);
     editor.chain().focus().setImage({ src: blobUrl }).run();
   } catch (err) {
     onError(`Failed to save image: ${err}`);
@@ -119,25 +109,13 @@ export function useFileDrop({ editor, filePath, onOpenFile, onError, onNeedSave 
         const buffer = await file.arrayBuffer();
         const uint8Array = new Uint8Array(buffer);
 
-        const ext = file.type.split("/")[1] || "png";
-        const timestamp = Date.now();
-        const filename = `${timestamp}.${ext}`;
-
         const dir = filePath.substring(0, filePath.lastIndexOf("/"));
-        const assetsDir = `${dir}/assets`;
+        const result = await saveImage(uint8Array, dir);
 
-        try {
-          await mkdir(assetsDir, { recursive: true });
-        } catch {
-          // May already exist
-        }
-
-        const fullPath = `${assetsDir}/${filename}`;
-        await writeFile(fullPath, uint8Array);
-
-        // Use the cached resolver so the blob URL is registered in
-        // blobUrlCache for relativizeMarkdownImages() on save.
-        const blobUrl = await resolveImageToBlobUrl(`assets/${filename}`, dir);
+        // Resolve to a blob URL for display and register it in the shared
+        // cache so relativizeMarkdownImages() can convert it back to a
+        // relative path when saving.
+        const blobUrl = await resolveImageToBlobUrl(result.relativePath, dir);
         editor.chain().focus().setImage({ src: blobUrl }).run();
       } catch (err) {
         onError(`Failed to save image: ${err}`);
