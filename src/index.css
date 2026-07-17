@@ -340,57 +340,6 @@ a:active {
   border-color: var(--accent);
 }
 
-/* ── Present mode image size selector ── */
-
-.present-image-wrapper {
-  position: relative;
-  display: inline-block;
-  max-width: 100%;
-}
-
-.present-image-wrapper img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 8px;
-  margin: 1rem auto;
-  display: block;
-  object-fit: contain;
-}
-
-.present-image-size-selector {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 8px;
-  z-index: 10;
-}
-
-.present-image-size-btn {
-  padding: 6px 12px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
-  background: color-mix(in srgb, var(--bg-primary) 60%, transparent);
-  color: var(--text-primary);
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-  line-height: 1;
-}
-
-.present-image-size-btn:hover {
-  background: color-mix(in srgb, var(--bg-primary) 80%, transparent);
-  color: var(--text-primary);
-}
-
-.present-image-size-btn.active {
-  background: var(--accent);
-  color: #fff;
-}
-
 .ProseMirror hr {
   border: none;
   border-top: 1px solid var(--border);
@@ -721,11 +670,6 @@ a:active {
 }
 .prose-present img[data-size="full"] {
   width: 100%;
-}
-
-/* When inside a present-image-wrapper, don't constrain by max-height */
-.present-image-wrapper img {
-  max-height: 70vh;
 }
 
 .prose-present table {

@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, X, MousePointer } from "lucide-react";
 import { parseSlides } from "../lib/present";
 import { resolveMarkdownImages } from "./Editor";
 import { renderMermaid, reinitMermaid } from "../lib/mermaid";
-import { IMAGE_SIZE_OPTIONS } from "./ImageView";
+
 
 interface PresentModeProps {
   content: string;
@@ -184,82 +184,6 @@ export function PresentMode({ content, theme, onExit, fileDir, className = "", s
       if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
     };
   }, []);
-
-  // ── Image size selector for present mode ──
-  // After each slide renders, wrap images with a hover size selector.
-  useEffect(() => {
-    const container = scrollRef.current;
-    if (!container) return;
-
-    const sizeWidthMap: Record<string, string> = {
-      small: "200px",
-      mid: "400px",
-      large: "800px",
-      full: "100%",
-    };
-
-    const images = container.querySelectorAll("img");
-    const cleanupFns: Array<() => void> = [];
-
-    images.forEach((img) => {
-      const el = img as HTMLImageElement;
-
-      // Create wrapper if not already wrapped
-      if (el.parentElement?.classList.contains("present-image-wrapper")) return;
-
-      const wrapper = document.createElement("div");
-      wrapper.className = "present-image-wrapper";
-      el.parentNode?.insertBefore(wrapper, el);
-      wrapper.appendChild(el);
-
-      // Apply initial size from data-size attribute
-      const dataSize = el.getAttribute("data-size");
-      if (dataSize && sizeWidthMap[dataSize]) {
-        el.style.width = sizeWidthMap[dataSize];
-      }
-
-      // Create size selector overlay
-      const selector = document.createElement("div");
-      selector.className = "present-image-size-selector glass-pop-faint";
-      selector.style.display = "none";
-
-      IMAGE_SIZE_OPTIONS.forEach((opt) => {
-        const btn = document.createElement("button");
-        btn.className = `present-image-size-btn ${dataSize === opt.value ? "active" : ""}`;
-        btn.textContent = opt.label;
-        btn.title = opt.title;
-        btn.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          el.setAttribute("data-size", opt.value);
-          el.style.width = opt.width;
-          // Update active state
-          selector.querySelectorAll(".present-image-size-btn").forEach((b) => {
-            b.classList.remove("active");
-          });
-          btn.classList.add("active");
-        });
-        selector.appendChild(btn);
-      });
-
-      wrapper.appendChild(selector);
-
-      // Hover handlers
-      const showSelector = () => { selector.style.display = "flex"; };
-      const hideSelector = () => { selector.style.display = "none"; };
-      wrapper.addEventListener("mouseenter", showSelector);
-      wrapper.addEventListener("mouseleave", hideSelector);
-
-      cleanupFns.push(() => {
-        wrapper.removeEventListener("mouseenter", showSelector);
-        wrapper.removeEventListener("mouseleave", hideSelector);
-      });
-    });
-
-    return () => {
-      cleanupFns.forEach((fn) => fn());
-    };
-  }, [currentSlide, slides]);
 
   // ── Render mermaid diagrams in slides ──
   useEffect(() => {
