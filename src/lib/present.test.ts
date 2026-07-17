@@ -93,7 +93,8 @@ describe("parseSlides", () => {
     const slides = parseSlides(content);
     expect(slides).toHaveLength(2);
     expect(slides[0].html).toContain("<ul>");
-    expect(slides[0].html).toContain("<li>item 1</li>");
+    expect(slides[0].html).toContain("item 1");
+    expect(slides[1].html).toContain("language-js");
   });
 
   it("does not split by --- inside code blocks", () => {

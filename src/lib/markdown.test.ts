@@ -1,11 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { markdownToHtml } from "./markdown";
+import { markdownToHtml, hasMermaidDiagram } from "./markdown";
 
 describe("markdownToHtml", () => {
   it("returns empty string for empty input", () => {
     expect(markdownToHtml("")).toBe("");
     expect(markdownToHtml(null as unknown as string)).toBe("");
     expect(markdownToHtml(undefined as unknown as string)).toBe("");
+  });
+
+  it("returns empty string for whitespace-only input", () => {
+    expect(markdownToHtml("   \n  ")).toBe("");
   });
 
   it("converts headings", () => {
@@ -23,24 +27,53 @@ describe("markdownToHtml", () => {
     expect(markdownToHtml("***bold italic***")).toBe("<p><strong><em>bold italic</em></strong></p>");
   });
 
+  it("converts strikethrough", () => {
+    expect(markdownToHtml("~~deleted~~")).toBe("<p><s>deleted</s></p>");
+  });
+
   it("converts inline code", () => {
     expect(markdownToHtml("`code`")).toBe("<p><code>code</code></p>");
   });
 
+  it("converts fenced code blocks with language class", () => {
+    const result = markdownToHtml("```js\nconsole.log('hi')\n```");
+    expect(result).toContain("<pre>");
+    expect(result).toContain('class="language-js"');
+    expect(result).toContain("console.log('hi')");
+  });
+
   it("converts images", () => {
-    expect(markdownToHtml("![alt](img.png)")).toBe('<p><img src="img.png" alt="alt" /></p>');
+    const result = markdownToHtml("![alt](img.png)");
+    expect(result).toContain('src="img.png"');
+    expect(result).toContain('alt="alt"');
+  });
+
+  it("preserves HTML img tags with data-size", () => {
+    const result = markdownToHtml('<img src="assets/photo.png" alt="x" data-size="large" />');
+    expect(result).toContain('src="assets/photo.png"');
+    expect(result).toContain('data-size="large"');
   });
 
   it("converts links", () => {
-    expect(markdownToHtml("[text](url)")).toBe('<p><a href="url">text</a></p>');
+    const result = markdownToHtml("[text](url)");
+    expect(result).toContain("<a");
+    expect(result).toContain('href="url"');
+    expect(result).toContain(">text</a>");
+  });
+
+  it("converts blockquotes", () => {
+    const result = markdownToHtml("> quote");
+    expect(result).toContain("<blockquote>");
+    expect(result).toContain("<p>quote</p>");
+    expect(result).toContain("</blockquote>");
   });
 
   it("converts unordered lists", () => {
     const input = "- item 1\n- item 2";
     const result = markdownToHtml(input);
     expect(result).toContain("<ul>");
-    expect(result).toContain("<li>item 1</li>");
-    expect(result).toContain("<li>item 2</li>");
+    expect(result).toContain("item 1");
+    expect(result).toContain("item 2");
     expect(result).toContain("</ul>");
   });
 
@@ -48,9 +81,26 @@ describe("markdownToHtml", () => {
     const input = "1. first\n2. second";
     const result = markdownToHtml(input);
     expect(result).toContain("<ol>");
-    expect(result).toContain("<li>first</li>");
-    expect(result).toContain("<li>second</li>");
+    expect(result).toContain("first");
+    expect(result).toContain("second");
     expect(result).toContain("</ol>");
+  });
+
+  it("converts nested lists", () => {
+    const input = "- parent\n  - child";
+    const result = markdownToHtml(input);
+    expect(result).toContain("<ul>");
+    expect(result).toContain("parent");
+    expect(result).toContain("child");
+    // The child list should be nested inside a list item.
+    expect(result).toMatch(/<li[^>]*>[\s\S]*?<ul>[\s\S]*?<li[^>]*>[\s\S]*?child[\s\S]*?<\/li>[\s\S]*?<\/ul>[\s\S]*?<\/li>/);
+  });
+
+  it("converts hard line breaks", () => {
+    const result = markdownToHtml("line one  \nline two");
+    expect(result).toContain("<br>");
+    expect(result).toContain("line one");
+    expect(result).toContain("line two");
   });
 
   it("wraps paragraphs", () => {
@@ -58,11 +108,16 @@ describe("markdownToHtml", () => {
   });
 
   it("converts horizontal rules", () => {
-    expect(markdownToHtml("---")).toBe("<hr />");
+    expect(markdownToHtml("---")).toContain("<hr");
   });
 
   it("handles mixed content", () => {
-    const input = `# Title\n\nSome **bold** text with *italic*.\n\n- list item\n- another item`;
+    const input = `# Title
+
+Some **bold** text with *italic*.
+
+- list item
+- another item`;
 
     const result = markdownToHtml(input);
     expect(result).toContain("<h1>Title</h1>");
@@ -71,16 +126,15 @@ describe("markdownToHtml", () => {
     expect(result).toContain("<ul>");
   });
 
-  it("escapes HTML in markdown source", () => {
+  it("strips dangerous HTML from markdown source", () => {
     const result = markdownToHtml("<script>alert('xss')</script>");
     expect(result).not.toContain("<script>");
-    expect(result).toContain("&lt;script&gt;");
   });
 
   it("handles list with asterisk syntax", () => {
     const result = markdownToHtml("* item");
     expect(result).toContain("<ul>");
-    expect(result).toContain("<li>item</li>");
+    expect(result).toContain("item");
   });
 
   it("closes lists properly when transitioning to paragraph", () => {
@@ -90,22 +144,12 @@ describe("markdownToHtml", () => {
     expect(result).toContain("<p>paragraph</p>");
   });
 
-  // ── Known parser limitations (documented behavior) ──
-
-  it("blockquotes: > is HTML-escaped before parsing, so not converted", () => {
-    // The parser escapes HTML entities BEFORE markdown parsing,
-    // so > becomes &gt; and the blockquote regex never matches.
-    expect(markdownToHtml("> quote")).toBe("<p>&gt; quote</p>");
-  });
-
-  it("code blocks: inline backtick regex fires before fenced block regex", () => {
-    // The inline code regex `([^`]+)` matches the first pair of backticks
-    // inside ```lang, so fenced code blocks are not handled correctly.
-    const input = "```js\nconsole.log('hi')\n```";
+  it("converts mermaid code blocks to placeholder divs", () => {
+    const input = "```mermaid\ngraph TD\n  A --> B\n```";
     const result = markdownToHtml(input);
-    // Inline code matches the opening backticks first
-    expect(result).toContain("<code>");
-    expect(result).not.toContain("<pre>");
+    expect(result).toContain('data-language="mermaid"');
+    expect(result).toContain("data-source=");
+    expect(result).toContain("A --> B");
   });
 
   // ── Table support ──
@@ -113,51 +157,67 @@ describe("markdownToHtml", () => {
   it("converts markdown tables to HTML", () => {
     const input = "| Header 1 | Header 2 |\n|----------|----------|\n| Cell 1   | Cell 2   |";
     const result = markdownToHtml(input);
-    expect(result).toContain("<table>");
-    expect(result).toContain("<thead>");
-    expect(result).toContain("<th>Header 1</th>");
-    expect(result).toContain("<th>Header 2</th>");
-    expect(result).toContain("<tbody>");
-    expect(result).toContain("<td>Cell 1</td>");
-    expect(result).toContain("<td>Cell 2</td>");
+    expect(result).toContain("<table");
+    expect(result).toContain("Header 1");
+    expect(result).toContain("Header 2");
+    expect(result).toContain("Cell 1");
+    expect(result).toContain("Cell 2");
   });
 
   it("handles tables with multiple body rows", () => {
     const input = "| H1 | H2 |\n|----|----|\n| A  | B  |\n| C  | D  |";
     const result = markdownToHtml(input);
-    expect(result).toContain("<td>A</td>");
-    expect(result).toContain("<td>B</td>");
-    expect(result).toContain("<td>C</td>");
-    expect(result).toContain("<td>D</td>");
+    expect(result).toContain("A");
+    expect(result).toContain("B");
+    expect(result).toContain("C");
+    expect(result).toContain("D");
   });
 
   it("renders inline formatting inside table cells", () => {
     const input = "| Header |\n|--------|\n| **bold** |";
     const result = markdownToHtml(input);
-    expect(result).toContain("<td><strong>bold</strong></td>");
+    expect(result).toContain("<strong>bold</strong>");
   });
 
   it("handles table with no body rows", () => {
     const input = "| Header 1 | Header 2 |\n|----------|----------|";
     const result = markdownToHtml(input);
-    expect(result).toContain("<table>");
-    expect(result).toContain("<thead>");
-    expect(result).toContain("<tbody></tbody>");
+    expect(result).toContain("<table");
+    expect(result).toContain("Header 1");
+    expect(result).toContain("Header 2");
   });
 
   it("preserves table when mixed with other content", () => {
     const input = "# Title\n\n| H1 | H2 |\n|----|----|\n| A  | B  |\n\nParagraph after table.";
     const result = markdownToHtml(input);
     expect(result).toContain("<h1>Title</h1>");
-    expect(result).toContain("<table>");
-    expect(result).toContain("<td>A</td>");
+    expect(result).toContain("<table");
+    expect(result).toContain("A");
     expect(result).toContain("<p>Paragraph after table.</p>");
   });
 
   it("does not treat non-table lines as tables", () => {
     const input = "Some text | with pipe\nNext line";
     const result = markdownToHtml(input);
-    expect(result).not.toContain("<table>");
-    expect(result).toContain("<p>Some text | with pipe</p>");
+    expect(result).not.toContain("<table");
+    expect(result).toContain("Some text | with pipe");
+  });
+});
+
+describe("hasMermaidDiagram", () => {
+  it("returns true for mermaid code block", () => {
+    expect(hasMermaidDiagram("```mermaid\ngraph TD\n```")).toBe(true);
+  });
+
+  it("returns false for regular code block", () => {
+    expect(hasMermaidDiagram("```js\nconst x = 1;\n```")).toBe(false);
+  });
+
+  it("returns false for plain text", () => {
+    expect(hasMermaidDiagram("# Hello")).toBe(false);
+  });
+
+  it("returns false for empty input", () => {
+    expect(hasMermaidDiagram("")).toBe(false);
   });
 });

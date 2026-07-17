@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { ChevronLeft, ChevronRight, X, MousePointer } from "lucide-react";
 import { parseSlides } from "../lib/present";
 import { resolveMarkdownImages } from "./Editor";
+import { renderMermaid, reinitMermaid } from "../lib/mermaid";
 import { IMAGE_SIZE_OPTIONS } from "./ImageView";
 
 interface PresentModeProps {
@@ -259,6 +260,47 @@ export function PresentMode({ content, theme, onExit, fileDir, className = "", s
       cleanupFns.forEach((fn) => fn());
     };
   }, [currentSlide, slides]);
+
+  // ── Render mermaid diagrams in slides ──
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+
+    let cancelled = false;
+
+    const renderDiagrams = async () => {
+      await reinitMermaid(theme);
+      const placeholders = container.querySelectorAll("div[data-language='mermaid']");
+
+      for (const placeholder of placeholders) {
+        const source = placeholder.getAttribute("data-source") || "";
+        if (!source.trim()) continue;
+
+        const id = `present-mermaid-${currentSlide}-${Math.random().toString(36).slice(2)}`;
+        const result = await renderMermaid(id, source, theme);
+
+        if (cancelled) return;
+
+        if (result.svg) {
+          const wrapper = document.createElement("div");
+          wrapper.className = "present-mermaid";
+          wrapper.innerHTML = result.svg;
+          placeholder.replaceWith(wrapper);
+        } else {
+          const error = document.createElement("div");
+          error.className = "present-mermaid-error";
+          error.textContent = `Mermaid error: ${result.error}`;
+          placeholder.replaceWith(error);
+        }
+      }
+    };
+
+    renderDiagrams();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentSlide, slides, theme]);
 
   // ── Empty state ──
   const isEmpty = slides.length === 1 && slides[0].html.includes("No content to present");

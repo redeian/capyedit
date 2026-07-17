@@ -659,6 +659,45 @@ a:active {
   text-align: left;
 }
 
+.prose-present s,
+.prose-present del {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+/* TipTap wraps list item content in <p>; tighten spacing in slides. */
+.prose-present li > p {
+  margin: 0.125rem 0;
+  text-align: left;
+}
+
+.prose-present li > ul,
+.prose-present li > ol {
+  margin: 0.25rem 0 0.5rem 0;
+}
+
+.prose-present .present-mermaid {
+  display: flex;
+  justify-content: center;
+  margin: 1rem 0;
+}
+
+.prose-present .present-mermaid svg {
+  max-width: 100%;
+  max-height: 60vh;
+  height: auto;
+}
+
+.prose-present .present-mermaid-error {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: rgb(185, 28, 28);
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  text-align: left;
+}
+
 .prose-present img {
   max-width: 100%;
   max-height: 60vh;
