@@ -4,10 +4,10 @@ import {
   X,
   RefreshCw,
   Bot,
-  FileText,
   Sparkles,
-  TextSelect,
+  Check,
 } from "lucide-react";
+import { AnimatedPresence } from "./AnimatedPresence";
 
 interface HermesTaskDialogProps {
   open: boolean;
@@ -129,198 +129,216 @@ export const HermesTaskDialog = memo(function HermesTaskDialog({
     }
   };
 
-  if (!open) return null;
+  const isResultReady = result && !isGenerating;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 pointer-events-none">
-      <div
-        className="bg-surface border border-border rounded-xl shadow-2xl w-[520px] max-w-[90vw] overflow-hidden pointer-events-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <AnimatedPresence open={open} origin="center">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+        <div
+          className="bg-bg-primary border border-border shadow-xl rounded-2xl w-[520px] max-w-[90vw] max-h-[85vh] flex flex-col pointer-events-auto"
+          onClick={(e) => e.stopPropagation()}
+        >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-bg-sidebar">
-          <div className="flex items-center gap-2">
-            <Bot size={16} className="text-hermes" />
-            <span className="text-sm font-semibold text-text-primary">Hermes Agent</span>
-          </div>
-          <div className="flex items-center gap-2">
-            {connectionStatus === "connected" && (
-              <span className="text-[10px] text-green-600 font-medium flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
-                Connected
-              </span>
-            )}
-            {connectionStatus === "error" && (
-              <span className="text-[10px] text-red-500 font-medium flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                Disconnected
-              </span>
-            )}
-            {connectionStatus === "connecting" && (
-              <span className="text-[10px] text-text-muted font-medium flex items-center gap-1">
-                <Loader2 size={10} className="animate-spin" />
-                Connecting…
-              </span>
-            )}
-            <button onClick={onClose} className="p-0.5 rounded hover:bg-black/5 transition-colors">
-              <X size={14} className="text-text-muted" />
-            </button>
-          </div>
-        </div>
-
-        {/* Description */}
-        <div className="px-4 pt-3 pb-1">
-          <p className="text-[11px] text-text-muted leading-relaxed">
-            Tell Hermes what to do — write content, research a topic, count files, or anything else.
-          </p>
-        </div>
-
-        {/* Include text toggle */}
-        {contextText && (
-          <div className="px-4 pb-1">
-            <button
-              onClick={() => setIncludeText(!includeText)}
-              className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors ${
-                includeText
-                  ? "bg-hermes/15 text-hermes border border-hermes/30"
-                  : "bg-black/5 text-text-muted hover:bg-black/10"
-              }`}
-            >
-              <TextSelect size={12} />
-              <span>
-                {includeText ? "✓ Included" : "Include"}{" "}
-                {hasSelection
-                  ? `selected text (${selectedText.length} chars)`
-                  : `page content (${editorContent.length} chars)`}
-              </span>
-            </button>
-          </div>
-        )}
-
-        {/* Context preview when toggled on */}
-        {includeText && contextText && (
-          <div className="px-4 pb-1">
-            <div className="text-[10px] text-text-muted bg-black/5 rounded-lg p-2 max-h-20 overflow-y-auto whitespace-pre-wrap leading-relaxed line-clamp-3 font-mono">
-              {contextText.slice(0, 300)}{contextText.length > 300 ? "…" : ""}
+        <div className="glass-pop-header">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-hermes/15 flex items-center justify-center">
+              <Bot size={16} className="text-hermes" />
+            </div>
+            <div>
+              <h2 className="glass-pop-title">Hermes Agent</h2>
+              <p className="text-[11px] text-text-muted">
+                {connectionStatus === "connected" && "Ready"}
+                {connectionStatus === "connecting" && "Connecting…"}
+                {connectionStatus === "error" && "Offline"}
+              </p>
             </div>
           </div>
-        )}
-
-        {/* Input area */}
-        <div className="px-4 py-2">
-          <textarea
-            ref={inputRef}
-            value={instruction}
-            onChange={(e) => setInstruction(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={
-              hasSelection
-                ? 'e.g. "Improve this text" or "Translate to Thai"'
-                : 'e.g. "Research the latest AI papers" or "Write a paragraph about quantum computing"'
-            }
-            disabled={isGenerating}
-            rows={3}
-            className="w-full px-3 py-2 rounded-lg border border-border bg-bg-primary text-text-primary text-sm outline-none focus:border-hermes resize-none disabled:opacity-50"
-          />
-        </div>
-
-        {/* Action buttons */}
-        <div className="px-4 pb-2 flex gap-1.5">
           <button
-            onClick={() => (isGenerating ? onCancel() : handleSubmit())}
-            disabled={!instruction.trim() && !isGenerating}
-            className={`flex-1 px-3 py-2 rounded-lg text-white text-sm font-medium transition-opacity flex items-center justify-center gap-1.5 active:scale-[0.97] ${
-              isGenerating
-                ? "bg-red-500 hover:bg-red-600"
-                : "bg-hermes hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
-            }`}
+            onClick={onClose}
+            className="glass-pop-close"
           >
-            {isGenerating ? (
-              <>
-                <Loader2 size={14} className="animate-spin" />
-                <span>Cancel</span>
-              </>
-            ) : (
-              <>
-                <Sparkles size={14} />
-                <span>Run</span>
-              </>
-            )}
+            <X size={16} />
           </button>
         </div>
 
-        {/* Connection error banner */}
-        {connectionStatus === "error" && connectionError && (
-          <div className="px-4 pb-2">
-            <div className="text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-lg p-2.5 flex items-start gap-2">
-              <span className="shrink-0 mt-0.5">⚠</span>
-              <div>
-                <p className="font-medium">Hermes not reachable</p>
-                <p className="text-red-400 mt-0.5 whitespace-pre-wrap">
-                  {connectionError}
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {/* Task input */}
+          <div className="space-y-2">
+            <label className="text-xs font-medium text-text-muted">Task</label>
+            <textarea
+              ref={inputRef}
+              value={instruction}
+              onChange={(e) => setInstruction(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={
+                hasSelection
+                  ? "e.g. Improve this text, translate to Thai, summarize…"
+                  : "e.g. Research the latest AI papers, write a paragraph, count files…"
+              }
+              disabled={isGenerating}
+              rows={3}
+              className="w-full px-3.5 py-3 rounded-xl border border-border bg-bg-primary/80 text-text-primary text-sm outline-none focus:ring-2 focus:ring-hermes/20 focus:border-hermes resize-none disabled:opacity-50 placeholder:text-text-muted/50"
+            />
+          </div>
+
+          {/* Context toggle */}
+          {contextText && (
+            <div className="flex items-center justify-between">
+              <button
+                onClick={() => setIncludeText(!includeText)}
+                className="flex items-center gap-2.5 group"
+              >
+                <div
+                  className={`relative w-9 h-5 rounded-full transition-colors ${
+                    includeText ? "bg-hermes" : "bg-black/20"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${
+                      includeText ? "translate-x-4" : ""
+                    }`}
+                  />
+                </div>
+                <span className="text-xs text-text-muted group-hover:text-text-primary transition-colors">
+                  Include {hasSelection ? "selected text" : "document content"}
+                </span>
+              </button>
+              <span className="text-[11px] text-text-muted/60">
+                {hasSelection ? `${selectedText.length} chars` : `${editorContent.length} chars`}
+              </span>
+            </div>
+          )}
+
+          {/* Context preview */}
+          {includeText && contextText && (
+            <div className="rounded-xl border border-border/60 bg-black/[0.03] p-3 max-h-32 overflow-y-auto">
+              <p className="text-[11px] font-medium text-text-muted mb-1.5">
+                {hasSelection ? "Selected text" : "Document content"}
+              </p>
+              <p className="text-xs text-text-primary/80 whitespace-pre-wrap leading-relaxed">
+                {contextText.slice(0, 400)}
+                {contextText.length > 400 ? "…" : ""}
+              </p>
+            </div>
+          )}
+
+          {/* Response */}
+          {(streamingText || result) && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-medium text-text-muted">
+                  {isResultReady ? "Response" : isGenerating ? "Working…" : "Response"}
+                </label>
+                {isGenerating && (
+                  <Loader2 size={12} className="animate-spin text-hermes" />
+                )}
+              </div>
+              <div className="rounded-xl border border-border/60 bg-black/[0.03] p-3.5 max-h-56 overflow-y-auto">
+                <p className="text-sm text-text-primary whitespace-pre-wrap leading-relaxed">
+                  {streamingText}
                 </p>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Streaming / Result */}
-        {(streamingText || result) && (
-          <div className="px-4 pb-2">
-            <div className="flex items-center justify-between mb-1">
-              <div className="text-[10px] font-medium text-text-muted uppercase tracking-wider">
-                {result ? "Result" : isGenerating ? "Working..." : "Output"}
-              </div>
+          {/* Validation error */}
+          {error && (
+            <p className="text-xs text-red-500">{error}</p>
+          )}
+
+          {/* Connection error */}
+          {connectionStatus === "error" && connectionError && (
+            <div className="rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30 p-3">
+              <p className="text-xs text-red-600 font-medium">Hermes is not reachable</p>
+              <p className="text-[11px] text-red-500/80 mt-1 whitespace-pre-wrap leading-relaxed">
+                {connectionError}
+              </p>
             </div>
-            <div className="text-xs text-text-primary bg-black/5 dark:bg-white/5 rounded-lg p-3 max-h-48 overflow-y-auto whitespace-pre-wrap leading-relaxed font-mono">
-              {streamingText}
-            </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Insert button */}
-        {result && !isGenerating && (
-          <div className="px-4 pb-3 flex gap-1.5">
-            <button
-              onClick={handleInsert}
-              className="flex-1 px-3 py-2 rounded-lg bg-hermes text-white text-sm font-medium hover:opacity-90 transition-opacity flex items-center justify-center gap-1.5"
-            >
-              <FileText size={14} />
-              <span>Insert at Cursor</span>
-            </button>
-            <button
-              onClick={() => {
-                setResult(null);
-                setStreamingText("");
-                setInstruction("");
-                inputRef.current?.focus();
-              }}
-              className="px-3 py-2 rounded-lg bg-black/5 text-text-muted hover:bg-black/10 hover:text-text-primary text-sm font-medium transition-colors flex items-center justify-center gap-1.5"
-            >
-              <RefreshCw size={14} />
-              <span>New Task</span>
-            </button>
+        {/* Footer */}
+        <div className="flex items-center justify-between gap-3 px-5 py-4 border-t border-border/60">
+          <div className="flex items-center gap-1.5">
+            {connectionStatus === "connected" && (
+              <>
+                <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                <span className="text-[11px] text-text-muted">Online</span>
+              </>
+            )}
+            {connectionStatus === "error" && (
+              <>
+                <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                <span className="text-[11px] text-text-muted">Offline</span>
+              </>
+            )}
+            {connectionStatus === "connecting" && (
+              <>
+                <Loader2 size={10} className="animate-spin text-text-muted" />
+                <span className="text-[11px] text-text-muted">Connecting</span>
+              </>
+            )}
           </div>
-        )}
 
-        {/* Error */}
-        {error && (
-          <div className="px-4 pb-3">
-            <div className="text-xs text-red-500 flex items-center gap-1.5 bg-red-50 dark:bg-red-950/30 rounded-lg p-2.5">
-              <span>{error}</span>
-            </div>
+          <div className="flex items-center gap-2">
+            {!isResultReady ? (
+              <>
+                <button
+                  onClick={onClose}
+                  className="px-4 py-2 rounded-lg text-sm font-medium text-text-muted hover:bg-black/5 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => (isGenerating ? onCancel() : handleSubmit())}
+                  disabled={!instruction.trim() && !isGenerating}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium text-white flex items-center gap-1.5 active:scale-[0.97] ${
+                    isGenerating
+                      ? "bg-red-500 hover:bg-red-600"
+                      : "bg-hermes hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                  }`}
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Cancel</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles size={14} />
+                      <span>Run</span>
+                    </>
+                  )}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => {
+                    setResult(null);
+                    setStreamingText("");
+                    setInstruction("");
+                    inputRef.current?.focus();
+                  }}
+                  className="px-4 py-2 rounded-lg text-sm font-medium text-text-muted hover:bg-black/5 transition-colors flex items-center gap-1.5"
+                >
+                  <RefreshCw size={14} />
+                  <span>New</span>
+                </button>
+                <button
+                  onClick={handleInsert}
+                  className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-hermes hover:opacity-90 transition-opacity flex items-center gap-1.5 active:scale-[0.97]"
+                >
+                  <Check size={14} />
+                  <span>Insert</span>
+                </button>
+              </>
+            )}
           </div>
-        )}
-
-        {/* Footer hint */}
-        {!streamingText && !error && (
-          <div className="px-4 pb-3">
-            <p className="text-[10px] text-text-muted/60 text-center">
-              Press ⌘⏎ to run, Esc to close
-            </p>
-          </div>
-        )}
+        </div>
       </div>
     </div>
+    </AnimatedPresence>
   );
 });

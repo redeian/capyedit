@@ -1,7 +1,7 @@
 # CapyEdit — Product Requirements Document
 
-**Version:** 1.0
-**Date:** 2026-07-11
+**Version:** 1.2
+**Date:** 2026-07-17
 **Status:** Draft
 
 ---
@@ -22,6 +22,8 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 - **Native performance** — Built with Tauri (Rust + WebView), not Electron
 - **Lightweight** — Small bundle, fast startup, low memory usage
 - **Portable files** — Saves standard `.md` files, no proprietary format
+- **AI-assisted writing** — Optional local Ollama and Hermes agent integration
+- **Presentation mode** — Turn a document into fullscreen slides instantly
 
 ---
 
@@ -35,8 +37,13 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Markdown | @tiptap/markdown |
 | Styling | Tailwind CSS v4 |
 | Icons | lucide-react |
-| PDF Export | html2canvas + jspdf |
+| PDF Export | pdfmake + html-to-pdfmake (Sarabun Thai font) |
+| Diagrams | Mermaid |
+| AI (local) | Ollama API, Hermes Agent API/CLI |
+| Web Search | DuckDuckGo Instant Answer API |
 | Build | Vite 8 |
+| Unit Tests | Vitest + React Testing Library |
+| E2E Tests | Playwright |
 
 ---
 
@@ -52,13 +59,18 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Inline code, code blocks | ✅ |
 | Blockquotes | ✅ |
 | Ordered and unordered lists | ✅ |
+| Nested lists | ✅ |
 | Horizontal rules | ✅ |
 | Links | ✅ |
 | Images (paste, drag-drop) | ✅ |
+| Resizable images (S / M / L / Full) | ✅ |
 | Tables | ✅ |
 | Table editing (right-click context menu) | ✅ |
 | Find & Replace (Cmd+F) | ✅ |
 | Raw markdown source mode (Cmd+Shift+M) | ✅ |
+| Slash command menu (`/` at paragraph start) | ✅ |
+| Mermaid diagrams | ✅ |
+| Undo/redo | ✅ |
 
 ### 3.2 File Operations (P0)
 
@@ -67,27 +79,61 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Open file (Cmd+O) | ✅ |
 | Save (Cmd+S) | ✅ |
 | Save As (Cmd+Shift+S) | ✅ |
-| New file (Cmd+N) | ✅ |
-| Drag-drop .md file to open | ✅ |
-| Double-click .md file to open (file association) | ✅ |
-| Cold-start file open (CLI args) | ✅ |
+| New file — opens in new window (Cmd+N) | ✅ |
+| Drag-drop file to open | ✅ |
+| Double-click supported file to open (file association) | ✅ |
+| Cold-start file open (CLI args / Apple Events) | ✅ |
 | Supported extensions: .md, .markdown, .txt, .csv, .tsv | ✅ |
+| Close window (Cmd+W) | ✅ |
+| Quit (Cmd+Q) | ✅ |
 
 ### 3.3 Document Management (P1)
 
 | Feature | Status |
 |---------|--------|
 | Document outline sidebar (Cmd+\) | ✅ |
+| Recent files list in sidebar | ✅ |
+| Remove/clear recent files | ✅ |
 | Unsaved changes indicator | ✅ |
 | Close confirmation for unsaved changes | ✅ |
+| Window title reflects file name | ✅ |
 
-### 3.4 Export (P1)
+### 3.4 AI Features (P1)
 
 | Feature | Status |
 |---------|--------|
-| Export to PDF | ✅ |
+| Ollama local LLM integration | ✅ |
+| Hermes Agent integration (API or CLI mode) | ✅ |
+| Floating AI edit toolbar on text selection | ✅ |
+| AI generate mode at cursor (no selection) | ✅ |
+| Quick actions: Improve, Fix grammar, Make concise, Expand, Simplify, Professional, Organize, Translate | ✅ |
+| Web search context via DuckDuckGo (toggle) | ✅ |
+| AI Settings panel (Cmd+J) | ✅ |
+| Hermes Task Dialog (Cmd+Shift+H) | ✅ |
+| Streaming token display | ✅ |
+| Cancel generation | ✅ |
 
-### 3.5 Themes (P1)
+### 3.5 Export (P1)
+
+| Feature | Status |
+|---------|--------|
+| Export to PDF (A4, Notion-like styling) | ✅ |
+| Embedded Thai font (Sarabun) | ✅ |
+| Page numbers on multi-page exports | ✅ |
+
+### 3.6 Presentation Mode (P1)
+
+| Feature | Status |
+|---------|--------|
+| Fullscreen slide presentation (Cmd+Shift+P) | ✅ |
+| Split slides by `---` separator | ✅ |
+| Fallback split by H1/H2 headings | ✅ |
+| Keyboard navigation (←/→, Home/End, Esc) | ✅ |
+| On-screen pointer (P) | ✅ |
+| Slide counter | ✅ |
+| Image size selector in slides | ✅ |
+
+### 3.7 Themes (P1)
 
 | Feature | Status |
 |---------|--------|
@@ -96,15 +142,18 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Theme toggle | ✅ |
 | Theme persistence (localStorage) | ✅ |
 
-### 3.6 Image Handling (P1)
+### 3.8 Image Handling (P1)
 
 | Feature | Status |
 |---------|--------|
 | Paste image from clipboard | ✅ |
 | Drag-drop image file | ✅ |
-| Auto-save to `assets/` folder | ✅ |
+| Browser-native image drop into editor | ✅ |
+| Auto-save to `{fileDir}/assets/` folder | ✅ |
 | Blob URL rendering in editor | ✅ |
 | Relative path in saved markdown | ✅ |
+| Image size selector (S/M/L/Full) | ✅ |
+| Size persisted as `data-size` HTML attribute | ✅ |
 
 ---
 
@@ -113,44 +162,112 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 ### 4.1 Layout
 
 ```
-┌─────────────────────────────────────────────┐
-│  Title Bar (toolbar + filename + theme)      │
-├──────────────┬──────────────────────────────┤
-│              │                              │
-│  Sidebar     │  Editor Area                 │
-│  (Outline)   │  (WYSIWYG or Raw)            │
-│              │                              │
-│              │                              │
-└──────────────┴──────────────────────────────┘
+┌─────────────────────────────────────────────────────────────┐
+│  Title Bar (toolbar + filename + AI / settings / theme)      │
+├──────────────┬──────────────────────────────────────────────┤
+│              │                                              │
+│  Sidebar     │  Editor Area                                 │
+│  (Recent +   │  (WYSIWYG or Raw)                            │
+│   Outline)   │                                              │
+│              │  Floating: AI toolbar / slash menu           │
+│              │                                              │
+└──────────────┴──────────────────────────────────────────────┘
 ```
 
 ### 4.2 Title Bar
-- Left: New, Open, Save, Export PDF, Toggle Sidebar, Toggle Source Mode
+- Left: New, Open, Save, Export PDF, Toggle Sidebar, Present
 - Center: File name + unsaved indicator (●)
-- Right: Theme toggle (light/green)
+- Right: Visual/Source toggle, Hermes status button, Settings menu (AI Settings, Shortcuts, Theme)
 
 ### 4.3 Sidebar
-- Document outline: auto-generated from headings (H1–H6)
-- Click to navigate to heading
+- **Recent files**: last 10 opened files with relative timestamps; click to open, hover to remove, clear-all with confirmation
+- **Document outline**: auto-generated from headings (H1–H6); click to navigate
 - Toggle with Cmd+\ or toolbar button
 
 ### 4.4 Editor
-- WYSIWYG mode: TipTap rendered view
-- Source mode: monospace textarea with raw markdown
-- Toggle with toolbar button or Cmd+Shift+M
+- **WYSIWYG mode**: TipTap rendered view with custom extensions (resizable image, mermaid)
+- **Source mode**: monospace ProseMirror-based raw markdown editor
+- Toggle with toolbar buttons or Cmd+Shift+M
+- Scroll position is preserved when switching modes
 
-### 4.5 Keyboard Shortcuts
+### 4.5 Slash Command Menu
+- Triggered by typing `/` at the start of a paragraph
+- Filterable menu for: Paragraph, Heading 1–3, Bullet/Numbered list, Table, Code block, Mermaid diagram, Quote, Divider
+
+### 4.6 AI Toolbar
+- Collapsed: floating formatting toolbar on selection (headings, bold, italic, strike, inline code, lists, blockquote, code block, mermaid, AI expand)
+- Expanded: AI edit/generate dialog with quick actions, custom instruction input, model selector, web-search toggle, streaming preview, Replace/Insert/Redo actions
+
+### 4.7 Dialogs / Overlays
+- **AI Settings** (Cmd+J): full-page macOS System Settings-style panel with a searchable left sidebar (Ollama, Hermes Agent) and a right-hand detail pane using rounded grouped cards
+- **Settings menu** (gear icon): Apple-style dropdown with icons, labels, keyboard shortcuts, and a toggle row
+- **Hermes Task Dialog** (Cmd+Shift+H): autonomous task runner with optional document/selection context
+- **Shortcuts Help** (Cmd+?): keyboard shortcut reference
+- **Present Mode** (Cmd+Shift+P): fullscreen slide overlay
+
+### 4.8 Glassmorphic UI Standard
+
+All floating UI surfaces — context menus, toolbars, command palettes, dialogs, find/replace bar, and image size overlays — share a single glassmorphic CSS standard to keep the interface consistent and avoid duplicated styling.
+
+| Class | Use |
+|-------|-----|
+| `.glass-pop` | Default translucent popup / floating panel |
+| `.glass-pop-faint` | More transparent, stronger blur for overlays that must reveal content underneath (image size selectors) |
+| `.glass-pop-item` | Menu / list row |
+| `.glass-pop-item-danger` | Destructive menu row |
+| `.glass-pop-section-label` | Group label inside a menu (e.g. Row / Column) |
+| `.glass-pop-icon` | Icon slot inside a menu row |
+| `.glass-pop-divider` | Separator line inside a menu |
+| `.glass-pop-header` / `.glass-pop-title` / `.glass-pop-close` | Dialog header pieces |
+| `.glass-pop-toolbar` / `.glass-pop-toolbtn` | Floating toolbars (formatting, table) |
+| `.glass-pop-input` | Small input inside a popover |
+
+Design requirements:
+- **Table context menu** is clamped to the editor frame so it never appears outside the table area, and uses simple, world-standard arrow/trash icons.
+- **Image size overlays** use `.glass-pop-faint` so the image behind stays clearly visible; control buttons keep a semi-opaque fill so they remain readable.
+- **Find/replace bar, formatting toolbar, table toolbar, slash command menu, AI toolbar, settings panel, shortcuts help, Hermes dialog, and presentation controls** all render with the same glass-pop family.
+- **Hermes Task Dialog** follows Apple-style conventions: centered rounded modal, soft header icon, clean labeled inputs, an iOS-style toggle for context, and a footer status indicator with clear primary actions.
+
+### 4.10 Animation & Motion
+
+All pop-up surfaces use a shared presence animation so they feel snappy, reliable, and Apple-like rather than abruptly appearing.
+
+- **Component**: `src/components/AnimatedPresence.tsx` — a reusable wrapper that keeps a popup mounted long enough to play its exit animation.
+- **Enter**: `220ms` `cubic-bezier(0.16, 1, 0.3, 1)` — scale `0.92 → 1` and opacity `0 → 1`.
+- **Exit**: `180ms` `cubic-bezier(0.4, 0, 1, 1)` — scale `1 → 0.96` and opacity `1 → 0`.
+- **Transform origin**: set per popup based on its trigger location (e.g. `top left` for context menus, `bottom center` for the table toolbar, `top right` for the settings dropdown, `center` for centered dialogs and Present Mode).
+- **Applied to**: table context menu, table toolbar, slash command menu, AI edit/generate toolbar, find/replace bar, settings menu, AI Settings panel, Hermes Task Dialog, Shortcuts Help, image size selector, and Present Mode.
+- **Present Mode**: slide transitions also include a subtle `scale(0.98) → scale(1)` with the same ease-out curve so navigation feels continuous and polished.
+
+### 4.9 Keyboard Shortcuts
 
 | Shortcut | Action |
 |----------|--------|
-| Cmd+N | New file |
+| Cmd+N | New file (new window) |
 | Cmd+O | Open file |
 | Cmd+S | Save |
 | Cmd+Shift+S | Save As |
-| Cmd+F | Find & Replace |
+| Cmd+W | Close window |
+| Cmd+Q | Quit (close all windows) |
 | Cmd+\ | Toggle sidebar |
-| Cmd+Shift+M | Toggle source mode |
-| Esc | Close find bar |
+| Cmd+F | Find & Replace |
+| Cmd+Shift+M | Toggle raw mode |
+| Cmd+J | AI Settings |
+| Cmd+/ | AI edit / generate |
+| Cmd+? | Show keyboard shortcuts help |
+| Cmd+Shift+H | Hermes Agent task dialog |
+| Cmd+Shift+P | Present mode |
+| Cmd+B | Bold |
+| Cmd+I | Italic |
+| Cmd+E | Inline code |
+| Cmd+Shift+X | Strikethrough |
+| Cmd+Shift+K | Code block |
+| Cmd+Shift+Q | Blockquote |
+| Cmd+Shift+7 | Numbered list |
+| Cmd+0 | Paragraph |
+| Cmd+1–4 | Heading 1–4 |
+| Cmd+. | Bullet list |
+| Esc | Close find bar / dialogs / exit present mode |
 
 ---
 
@@ -159,35 +276,64 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 ### 5.1 Data Flow
 
 ```
-User types → TipTap editor → getMarkdown() → fileState.content
-                                                      ↓
-Open file → readTextFile(path) → fileState.content → TipTap editor
-                                                      ↓
+User types → TipTap editor → getMarkdown() → relativize images → fileState.content
+                                                                      ↓
+Open file → readTextFile(path) → fileState.content → resolve images → TipTap editor
+                                                                      ↓
 Save → writeTextFile(path, fileState.content)
 ```
 
 ### 5.2 Image Flow
 
 ```
-Paste/Drop image → save to {fileDir}/assets/{timestamp}.{ext}
-                 → readFile() → Blob → URL.createObjectURL()
-                 → setImage({ src: blobUrl })
-                 → on save: blobUrl → relative path in markdown
+Paste/Drop image
+  → save to {fileDir}/assets/{timestamp}.{ext}
+  → readFile() → Blob → URL.createObjectURL() (cached)
+  → setImage({ src: blobUrl })
+  → on save: blobUrl → relative assets/ path in markdown
 ```
 
 ### 5.3 File Open Flow
 
 ```
-Double-click .md file (cold start):
-  macOS → CLI args → Rust backend → emit "tauri://open-file" event
-  → frontend listener → loadFile(path) → readTextFile → set content
+Cold start:
+  macOS Apple Event / Windows+Linux CLI arg
+  → Rust backend open_file(path)
+  → create main window with ?file=URL-encoded-path
+  → frontend handleLoadFile(path) → readTextFile → set content
 
-Double-click .md file (app running):
-  macOS → Launch Services → "tauri://open-file" event on window
-  → frontend listener → loadFile(path) → readTextFile → set content
+App running:
+  macOS Apple Event / drag-drop / open dialog
+  → open_file(path)
+  → first file claims main window; subsequent files open new windows
+  → frontend loadFile(path) → readTextFile → set content
+```
 
-Drag-drop .md file:
-  Tauri drag-drop event → loadFile(path) → readTextFile → set content
+### 5.4 AI Flow
+
+```
+Ollama:
+  AI Settings → connect to http://localhost:11434/api/tags
+  → select model
+  → select text or place cursor
+  → AI toolbar prompt → /api/generate (streaming)
+  → Replace selection or Insert at cursor
+
+Hermes:
+  AI Settings → API mode: /v1/models + /v1/chat/completions
+            → CLI mode: shell execute `hermes -z <prompt>`
+  → Hermes Task Dialog sends task with optional context
+  → Insert result at cursor
+```
+
+### 5.5 PDF Export Flow
+
+```
+Export PDF
+  → editor.getHTML()
+  → html-to-pdfmake → pdfmake docDefinition
+  → createPdf().getBlob()
+  → save dialog → writeFile(path, Uint8Array)
 ```
 
 ---
@@ -198,37 +344,58 @@ Drag-drop .md file:
 capyedit/
 ├── src/
 │   ├── components/
-│   │   ├── Editor.tsx           # TipTap WYSIWYG editor
-│   │   ├── RawEditor.tsx        # Raw markdown textarea
-│   │   ├── Sidebar.tsx          # Document outline
-│   │   ├── TitleBar.tsx         # Toolbar + file info
-│   │   ├── ThemeToggle.tsx      # Light/green toggle
-│   │   ├── FindReplaceBar.tsx   # Find & replace UI
-│   │   └── TableContextMenu.tsx # Right-click table menu
+│   │   ├── Editor.tsx                 # TipTap WYSIWYG editor + image resolution
+│   │   ├── RawProseMirrorEditor.tsx   # Raw markdown textarea
+│   │   ├── Sidebar.tsx                # Outline + recent files
+│   │   ├── TitleBar.tsx               # Toolbar + file info
+│   │   ├── ThemeToggle.tsx            # Light/green toggle
+│   │   ├── FindReplaceBar.tsx         # Find & replace UI
+│   │   ├── TableContextMenu.tsx       # Right-click table menu
+│   │   ├── TableToolbar.tsx           # Floating table toolbar
+│   │   ├── SlashCommandMenu.tsx       # `/` command menu
+│   │   ├── AIEditToolbar.tsx          # Floating AI/formatting toolbar
+│   │   ├── AISettingsPanel.tsx        # Ollama + Hermes settings
+│   │   ├── HermesTaskDialog.tsx       # Hermes autonomous task dialog
+│   │   ├── ShortcutsHelp.tsx          # Keyboard shortcuts modal
+│   │   ├── PresentMode.tsx            # Fullscreen presentation overlay
+│   │   ├── ImageView.tsx              # Image NodeView with size selector
+│   │   ├── AnimatedPresence.tsx       # Reusable Apple-style popover animation wrapper
+│   │   └── MermaidNodeView.tsx        # Mermaid diagram NodeView
+│   ├── extensions/
+│   │   ├── ResizableImage.ts          # Custom image extension with data-size
+│   │   └── MermaidBlock.ts            # Mermaid code-block extension
 │   ├── hooks/
-│   │   ├── useFileOps.ts        # Open/save/save-as/new
-│   │   ├── useTheme.ts          # Theme state + persistence
-│   │   ├── useImagePaste.ts     # Clipboard image handling
-│   │   └── useFileDrop.ts       # Drag-drop + file open events
+│   │   ├── useFileOps.ts              # Open/save/save-as/new/load
+│   │   ├── useTheme.ts                # Theme state + persistence
+│   │   ├── useImagePaste.ts           # Clipboard image handling
+│   │   ├── useFileDrop.ts             # Drag-drop + file open events
+│   │   ├── useRecentFiles.ts          # Recent files persistence
+│   │   ├── useOllama.ts               # Ollama connection + generation
+│   │   └── useHermes.ts               # Hermes API/CLI connection + generation
 │   ├── lib/
-│   │   ├── markdown.ts          # Markdown → HTML converter
-│   │   └── pdf.ts               # PDF export logic
-│   ├── App.tsx                  # Root layout + state
-│   ├── main.tsx                 # React entry
-│   └── index.css                # Tailwind + theme + editor styles
+│   │   ├── markdown.ts                # Markdown → HTML converter
+│   │   ├── pdf.ts                     # PDF export logic
+│   │   ├── present.ts                 # Markdown → slides parser
+│   │   ├── mermaid.ts                 # Mermaid SVG renderer
+│   │   ├── imageManager.ts            # Image asset management (test-only, not wired)
+│   │   ├── imageStorage.ts            # Image storage helpers (test-only, not wired)
+│   │   └── fonts.data.ts              # Embedded Sarabun font data
+│   ├── App.tsx                        # Root layout + global state
+│   ├── main.tsx                       # React entry
+│   └── index.css                      # Tailwind + themes + editor styles
 ├── src-tauri/
 │   ├── src/
-│   │   ├── lib.rs               # Tauri setup + CLI arg handling
-│   │   └── main.rs              # Entry point
+│   │   ├── lib.rs                     # Tauri setup + menu + CLI/Apple Events
+│   │   └── main.rs                    # Entry point
 │   ├── Cargo.toml
-│   ├── tauri.conf.json          # App config + file associations
+│   ├── tauri.conf.json                # App config + file associations + CSP
 │   └── capabilities/
-│       └── default.json         # Permissions
-├── docs/
-│   ├── specs/
-│   │   └── 2026-07-11-capyedit-design.md
-│   └── plans/
-│       └── 2026-07-11-capyedit-implementation.md
+│       └── default.json               # Permissions
+├── docs/superpowers/
+│   ├── specs/                         # Design specs
+│   └── plans/                         # Implementation plans
+├── e2e/                               # Playwright E2E tests
+├── src/test/                          # Test setup
 └── package.json
 ```
 
@@ -240,9 +407,12 @@ capyedit/
 
 | Permission | Purpose |
 |-----------|---------|
-| `dialog:default` | File open/save dialogs |
-| `dialog:allow-open` | Open file dialog |
-| `dialog:allow-save` | Save file dialog |
+| `core:default` | Core Tauri APIs |
+| `core:window:allow-set-title` | Update window title |
+| `core:webview:allow-create-webview-window` | Open new windows |
+| `core:window:allow-close` / `destroy` | Close windows |
+| `core:event:allow-emit` | Emit menu events from Rust |
+| `dialog:default` / `allow-open` / `allow-save` / `allow-confirm` / `allow-ask` | File dialogs and confirmations |
 | `fs:default` | File system access |
 | `fs:allow-read-text-file` | Read .md files |
 | `fs:allow-read-file` | Read image files (binary) |
@@ -250,7 +420,9 @@ capyedit/
 | `fs:allow-write-file` | Save image files (binary) |
 | `fs:allow-mkdir` | Create assets/ directory |
 | `fs:scope-home-recursive` | Access files anywhere in home dir |
-| `core:event:allow-emit` | Emit events from Rust backend |
+| `shell:default` / `allow-execute` / `allow-spawn` / `allow-stdin-write` | Hermes CLI execution |
+| `clipboard-manager:default` | Clipboard access |
+| `http:default` | Localhost Ollama/Hermes HTTP requests |
 
 ### 7.2 macOS File Associations
 
@@ -261,6 +433,14 @@ capyedit/
 | .txt | Editor |
 | .csv | Editor |
 | .tsv | Editor |
+
+### 7.3 Content Security Policy
+
+- `default-src 'self'`
+- `img-src 'self' blob: data: asset: http://localhost:11434 https://api.duckduckgo.com`
+- `style-src 'self' 'unsafe-inline'`
+- `script-src 'self'`
+- `connect-src 'self' ipc: http://ipc.localhost http://localhost:11434 http://localhost:8642 https://api.duckduckgo.com`
 
 ---
 
@@ -273,10 +453,10 @@ capyedit/
 - Split-pane view
 - Image drag from browser
 - Math/LaTeX support
-- Mermaid diagrams
 - Auto-save
-- Multiple windows/tabs
-- Plugin system
+- Multiple tabs within a single window
+- Plugins / extensions marketplace
+- Collaborative editing
 
 ---
 
@@ -287,3 +467,4 @@ capyedit/
 - **Memory usage:** < 100 MB idle
 - **File save:** < 100ms for 100KB file
 - **Image paste:** < 500ms from clipboard to display
+- **PDF export:** < 3s for a 10-page document

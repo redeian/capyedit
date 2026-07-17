@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, memo } from "react";
+import { AnimatedPresence } from "./AnimatedPresence";
 import {
   Sparkles,
   Loader2,
@@ -456,17 +457,18 @@ export const AIEditToolbar = memo(function AIEditToolbar({
     };
 
     return (
-      <div
-        ref={toolbarRef}
-        className="fixed z-50 bg-surface border border-border rounded-xl shadow-2xl w-[360px] overflow-hidden"
-        style={{ top: dialogPos.top, left: dialogPos.left }}
-        onMouseDown={(e) => e.preventDefault()}
-      >
+      <AnimatedPresence open={expanded && !!dialogPos} origin="top center">
+        <div
+          ref={toolbarRef}
+          className="fixed z-50 bg-bg-primary border border-border shadow-lg rounded-xl w-[360px] overflow-hidden"
+          style={{ top: dialogPos.top, left: dialogPos.left }}
+          onMouseDown={(e) => e.preventDefault()}
+        >
         {/* Header */}
-        <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-bg-sidebar">
+        <div className="glass-pop-header">
           <div className="flex items-center gap-1.5">
             <Wand2 size={14} className="text-accent" />
-            <span className="text-xs font-semibold text-text-primary">
+            <span className="glass-pop-title">
               {hasSelection ? "AI Edit" : "AI Generate"}
             </span>
             {models.length > 0 ? (
@@ -500,10 +502,10 @@ export const AIEditToolbar = memo(function AIEditToolbar({
           </div>
           <button
             onClick={() => onSetExpanded(false)}
-            className="p-0.5 rounded hover:bg-black/5 transition-colors"
+            className="glass-pop-close"
             title="Close (Esc)"
           >
-            <X size={14} className="text-text-muted" />
+            <X size={14} />
           </button>
         </div>
 
@@ -559,7 +561,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                   : "What should the AI write? (e.g. 'a paragraph about cats')"
               }
               disabled={isGenerating}
-              className="flex-1 px-2.5 py-1.5 rounded-lg border border-border bg-bg-primary text-text-primary text-xs outline-none focus:border-accent disabled:opacity-50"
+              className="glass-pop-input flex-1 disabled:opacity-50"
             />
             <button
               onClick={() => (isGenerating ? handleCancel() : handleGenerate())}
@@ -652,6 +654,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
           </div>
         )}
       </div>
+      </AnimatedPresence>
     );
   }
 
@@ -659,15 +662,16 @@ export const AIEditToolbar = memo(function AIEditToolbar({
 
   if (isVisible && iconPos && editor) {
     return (
-      <div
-        className="fixed z-50"
-        style={{ top: iconPos.top, left: iconPos.left }}
-        onMouseDown={(e) => e.preventDefault()}
-      >
+      <AnimatedPresence open={isVisible && !!iconPos && !!editor} origin="top center">
         <div
-          className="flex items-center gap-0.5 bg-surface border border-border rounded-lg shadow-xl px-1 py-0.5"
-          style={{ width: "fit-content" }}
+          className="fixed z-50"
+          style={{ top: iconPos.top, left: iconPos.left }}
+          onMouseDown={(e) => e.preventDefault()}
         >
+          <div
+            className="glass-pop-toolbar bg-bg-primary border border-border shadow-lg"
+            style={{ width: "fit-content" }}
+          >
           {/* Heading / paragraph dropdown */}
           <div ref={headingMenuRef} className="relative">
             <button
@@ -692,7 +696,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
 
             {/* Heading dropdown menu */}
             {headingMenuOpen && (
-              <div className="absolute top-full left-0 mt-1 bg-surface border border-border rounded-lg shadow-xl py-1 min-w-[120px] z-50">
+              <div className="absolute top-full left-0 mt-1 glass-pop rounded-lg py-1 min-w-[120px] z-50">
                 <button
                   onClick={(e) => { e.preventDefault(); runCommand(() => editor.chain().focus().setParagraph().run()); setHeadingMenuOpen(false); }}
                   onMouseDown={(e) => e.preventDefault()}
@@ -847,6 +851,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
           </button>
         </div>
       </div>
+      </AnimatedPresence>
     );
   }
 

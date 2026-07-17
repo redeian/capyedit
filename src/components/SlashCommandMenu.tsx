@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { Editor } from "@tiptap/react";
+import { AnimatedPresence } from "./AnimatedPresence";
 import {
   Braces,
   Workflow,
@@ -232,15 +233,14 @@ export function SlashCommandMenu({ editor, position, onClose }: SlashMenuProps) 
     }
   };
 
-  if (!position) return null;
-
   return (
-    <div
-      ref={menuRef}
-      className="fixed z-[100] w-[280px] bg-surface border border-border rounded-xl shadow-2xl overflow-hidden"
-      style={{ top: position.top, left: position.left }}
-      onMouseDown={(e) => e.preventDefault()}
-    >
+    <AnimatedPresence open={!!position} origin="top left">
+      <div
+        ref={menuRef}
+        className="fixed z-[100] w-[280px] glass-pop rounded-xl overflow-hidden"
+        style={{ top: position!.top, left: position!.left }}
+        onMouseDown={(e) => e.preventDefault()}
+      >
       {/* Search input */}
       <div className="px-2 pt-2 pb-1">
         <input
@@ -250,7 +250,7 @@ export function SlashCommandMenu({ editor, position, onClose }: SlashMenuProps) 
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder="Filter…"
-          className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-bg-primary text-text-primary text-xs outline-none focus:border-accent"
+          className="glass-pop-input"
         />
       </div>
 
@@ -269,9 +269,9 @@ export function SlashCommandMenu({ editor, position, onClose }: SlashMenuProps) 
                 execute(item);
               }}
               onMouseEnter={() => setSelectedIndex(index)}
-              className={`flex items-center gap-2.5 w-full px-3 py-1.5 text-left transition-colors ${
+              className={`glass-pop-item transition-colors ${
                 index === selectedIndex
-                  ? "bg-accent/10 text-accent"
+                  ? "bg-accent/10 !text-accent"
                   : "text-text-primary hover:bg-black/5"
               }`}
             >
@@ -295,5 +295,6 @@ export function SlashCommandMenu({ editor, position, onClose }: SlashMenuProps) 
         )}
       </div>
     </div>
+    </AnimatedPresence>
   );
 }

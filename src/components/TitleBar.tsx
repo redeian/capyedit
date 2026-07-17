@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, memo } from "react";
 import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Sparkles, HelpCircle, Bot, Settings, Sun, Presentation } from "lucide-react";
+import { AnimatedPresence } from "./AnimatedPresence";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface TitleBarProps {
@@ -161,37 +162,50 @@ export const TitleBar = memo(function TitleBar({
             <Settings size={16} className="text-text-muted" />
           </button>
 
-          {menuOpen && (
-            <div className="absolute right-0 top-full mt-1 bg-surface border border-border rounded-lg shadow-xl py-1 min-w-[180px] z-50">
+          <AnimatedPresence open={menuOpen} origin="top right">
+            <div className="absolute right-0 top-full mt-1 w-56 glass-pop rounded-xl py-1.5 z-50">
               <button
                 onClick={() => { closeMenu(); onOpenAISettings(); }}
-                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors active:scale-[0.97]"
+                className="glass-pop-item text-xs"
               >
-                <Sparkles size={14} className={aiModel ? "text-accent" : "text-text-muted"} />
+                <span className="glass-pop-icon">
+                  <Sparkles size={14} className={aiModel ? "text-accent" : ""} />
+                </span>
                 <span>AI Settings</span>
-                {aiModel && <span className="ml-auto text-[10px] text-text-muted truncate max-w-[80px]">{aiModel}</span>}
+                <span className="flex items-center gap-2 ml-auto">
+                  {aiModel && (
+                    <span className="text-[10px] text-text-muted truncate max-w-[80px]">{aiModel}</span>
+                  )}
+                  <span className="text-[10px] text-text-muted font-mono">⌘J</span>
+                </span>
               </button>
 
-              <div className="h-px bg-border my-1" />
+              <div className="glass-pop-divider" />
 
               <button
                 onClick={() => { closeMenu(); onOpenShortcutsHelp(); }}
-                className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary hover:bg-black/5 transition-colors active:scale-[0.97]"
+                className="glass-pop-item text-xs"
               >
-                <HelpCircle size={14} className="text-text-muted" />
+                <span className="glass-pop-icon">
+                  <HelpCircle size={14} />
+                </span>
                 <span>Keyboard Shortcuts</span>
                 <span className="ml-auto text-[10px] text-text-muted font-mono">⌘?</span>
               </button>
 
-              <div className="h-px bg-border my-1" />
+              <div className="glass-pop-divider" />
 
-              <div className="flex items-center gap-2.5 w-full px-3 py-2 text-xs text-text-primary">
-                <Sun size={14} className="text-text-muted" />
+              <div className="glass-pop-item text-xs cursor-default">
+                <span className="glass-pop-icon">
+                  <Sun size={14} />
+                </span>
                 <span className="flex-1">Theme</span>
-                <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+                <span onClick={(e) => e.stopPropagation()}>
+                  <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+                </span>
               </div>
             </div>
-          )}
+          </AnimatedPresence>
         </div>
       </div>
     </div>

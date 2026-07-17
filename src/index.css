@@ -117,6 +117,177 @@ a:active {
   border-radius: 0;
 }
 
+/* ── Glassmorphic popup / floating panel standard ── */
+
+.glass-pop {
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Fainter glass for overlays that sit on top of content such as images */
+.glass-pop-faint {
+  background: color-mix(in srgb, var(--surface) 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+/* Standard menu / list item inside a glass popover */
+.glass-pop-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.375rem 0.75rem;
+  text-align: left;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  border-radius: 0.375rem;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.glass-pop-item:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.glass-pop-item-danger {
+  color: #ef4444;
+}
+
+.glass-pop-item-danger:hover {
+  background: rgba(239, 68, 68, 0.08);
+}
+
+/* Section label (e.g. "Row", "Column") inside a glass menu */
+.glass-pop-section-label {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Icon slot inside a glass menu item */
+.glass-pop-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+/* Divider inside a glass menu */
+.glass-pop-divider {
+  height: 1px;
+  background-color: var(--border);
+  margin: 0.25rem 0;
+}
+
+/* Standard header inside a glass dialog */
+.glass-pop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.glass-pop-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.glass-pop-close {
+  padding: 0.25rem;
+  border-radius: 9999px;
+  color: var(--text-muted);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.glass-pop-close:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+/* Standard floating toolbar (table toolbar, formatting toolbar) */
+.glass-pop-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.25rem 0.375rem;
+  border-radius: 0.5rem;
+}
+
+.glass-pop-toolbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border-radius: 0.375rem;
+  color: var(--text-primary);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.glass-pop-toolbtn:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+/* ── Apple-style popover animations ── */
+
+@keyframes pop-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pop-exit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.animate-pop-enter {
+  animation: pop-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-pop-exit {
+  animation: pop-exit 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
+/* Standard input inside a glass popover */
+.glass-pop-input {
+  width: 100%;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.75rem;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.glass-pop-input:focus {
+  border-color: var(--accent);
+}
+
 /* ── Image NodeView (size selector) ── */
 
 .image-node-view {
@@ -141,9 +312,6 @@ a:active {
   gap: 4px;
   padding: 4px;
   border-radius: 8px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
   z-index: 10;
   user-select: none;
 }
@@ -153,16 +321,16 @@ a:active {
   font-size: 0.75rem;
   font-weight: 600;
   border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
+  border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  background: color-mix(in srgb, var(--bg-primary) 60%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   line-height: 1;
 }
 
 .image-size-btn:hover {
-  background: rgba(0, 0, 0, 0.06);
+  background: color-mix(in srgb, var(--bg-primary) 80%, transparent);
   color: var(--text-primary);
 }
 
@@ -197,9 +365,6 @@ a:active {
   gap: 4px;
   padding: 4px;
   border-radius: 8px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
   z-index: 10;
 }
 
@@ -208,16 +373,16 @@ a:active {
   font-size: 0.875rem;
   font-weight: 600;
   border-radius: 6px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
+  border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+  background: color-mix(in srgb, var(--bg-primary) 60%, transparent);
+  color: var(--text-primary);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
   line-height: 1;
 }
 
 .present-image-size-btn:hover {
-  background: rgba(0, 0, 0, 0.08);
+  background: color-mix(in srgb, var(--bg-primary) 80%, transparent);
   color: var(--text-primary);
 }
 
@@ -333,31 +498,31 @@ a:active {
 
 /* Entry fade-in animation for first slide */
 @keyframes present-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 .present-fade-in {
-  animation: present-fade-in 200ms ease;
+  animation: present-fade-in 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Slide-in animations for navigation */
 @keyframes present-slide-in-right {
-  from { transform: translateX(100%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
+  from { transform: translateX(100%) scale(0.98); opacity: 0; }
+  to { transform: translateX(0) scale(1); opacity: 1; }
 }
 
 @keyframes present-slide-in-left {
-  from { transform: translateX(-100%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
+  from { transform: translateX(-100%) scale(0.98); opacity: 0; }
+  to { transform: translateX(0) scale(1); opacity: 1; }
 }
 
 .present-slide-in-right {
-  animation: present-slide-in-right 300ms ease;
+  animation: present-slide-in-right 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .present-slide-in-left {
-  animation: present-slide-in-left 300ms ease;
+  animation: present-slide-in-left 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Slide content scroll area */

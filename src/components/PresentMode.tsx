@@ -9,9 +9,11 @@ interface PresentModeProps {
   theme: "light" | "green";
   onExit: () => void;
   fileDir?: string | null;
+  className?: string;
+  style?: React.CSSProperties;
 }
 
-export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProps) {
+export function PresentMode({ content, theme, onExit, fileDir, className = "", style }: PresentModeProps) {
   const [resolvedContent, setResolvedContent] = useState(content);
 
   // Resolve relative image paths (assets/…) to blob URLs for display
@@ -217,7 +219,7 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
 
       // Create size selector overlay
       const selector = document.createElement("div");
-      selector.className = "present-image-size-selector";
+      selector.className = "present-image-size-selector glass-pop-faint";
       selector.style.display = "none";
 
       IMAGE_SIZE_OPTIONS.forEach((opt) => {
@@ -264,7 +266,8 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
   if (isEmpty) {
     return (
       <div
-        className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg-primary theme-${theme}`}
+        className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg-primary theme-${theme} ${className}`}
+        style={style}
       >
         <p className="text-text-muted text-xl mb-6">No content to present</p>
         <button
@@ -288,7 +291,8 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg-primary theme-${theme} present-mode ${entered ? "present-mode-entered" : ""} ${pointerActive ? "cursor-none" : ""}`}
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg-primary theme-${theme} present-mode ${entered ? "present-mode-entered" : ""} ${pointerActive ? "cursor-none" : ""} ${className}`}
+      style={style}
       data-testid="present-mode-overlay"
       onMouseMove={handleMouseMove}
     >
@@ -330,7 +334,7 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
 
       {/* ── Minimal control bar (bottom center) ── */}
       <div
-        className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2 px-3 py-2 rounded-full bg-surface/90 backdrop-blur-sm border border-border shadow-lg transition-opacity duration-300 ${showControls ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+        className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2 px-3 py-2 rounded-full glass-pop transition-opacity duration-300 ${showControls ? "opacity-100" : "opacity-0 pointer-events-none"}`}
       >
         {/* Previous */}
         <button
@@ -343,9 +347,14 @@ export function PresentMode({ content, theme, onExit, fileDir }: PresentModeProp
         </button>
 
         {/* Slide counter */}
-        <span className="text-sm text-text-muted tabular-nums min-w-[3.5rem] text-center select-none">
-          {currentSlide + 1} / {slides.length}
-        </span>
+        {slides.length > 1 && (
+          <span
+            data-testid="present-slide-number"
+            className="text-sm text-text-muted tabular-nums min-w-[3.5rem] text-center select-none"
+          >
+            {currentSlide + 1} / {slides.length}
+          </span>
+        )}
 
         {/* Next */}
         <button

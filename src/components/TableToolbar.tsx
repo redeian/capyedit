@@ -7,6 +7,7 @@ import {
   Plus,
   Minus,
 } from "lucide-react";
+import { AnimatedPresence } from "./AnimatedPresence";
 
 interface TableToolbarProps {
   editor: Editor;
@@ -59,17 +60,16 @@ export function TableToolbar({ editor }: TableToolbarProps) {
     };
   }, [editor, update]);
 
-  if (!show) return null;
-
   return (
-    <div
-      className="absolute z-50 flex items-center gap-0.5 px-1.5 py-1 rounded-lg bg-surface border border-border shadow-lg -translate-x-1/2 pointer-events-auto"
-      style={{ top: position.top, left: position.left }}
-      contentEditable={false}
-    >
+    <AnimatedPresence open={show} origin="bottom center">
+      <div
+        className="absolute z-50 glass-pop-toolbar glass-pop -translate-x-1/2 pointer-events-auto"
+        style={{ top: position.top, left: position.left }}
+        contentEditable={false}
+      >
       <button
         onClick={() => editor.chain().focus().addRowBefore().run()}
-        className="p-1 rounded hover:bg-black/5 transition-colors"
+        className="glass-pop-toolbtn"
         title="Insert row above"
       >
         <Plus size={14} />
@@ -77,7 +77,7 @@ export function TableToolbar({ editor }: TableToolbarProps) {
       </button>
       <button
         onClick={() => editor.chain().focus().addRowAfter().run()}
-        className="p-1 rounded hover:bg-black/5 transition-colors"
+        className="glass-pop-toolbtn"
         title="Insert row below"
       >
         <Rows size={12} />
@@ -86,7 +86,7 @@ export function TableToolbar({ editor }: TableToolbarProps) {
       <div className="w-px h-4 bg-border mx-0.5" />
       <button
         onClick={() => editor.chain().focus().addColumnBefore().run()}
-        className="p-1 rounded hover:bg-black/5 transition-colors"
+        className="glass-pop-toolbtn"
         title="Insert column before"
       >
         <Plus size={14} />
@@ -94,7 +94,7 @@ export function TableToolbar({ editor }: TableToolbarProps) {
       </button>
       <button
         onClick={() => editor.chain().focus().addColumnAfter().run()}
-        className="p-1 rounded hover:bg-black/5 transition-colors"
+        className="glass-pop-toolbtn"
         title="Insert column after"
       >
         <Columns size={12} />
@@ -103,7 +103,7 @@ export function TableToolbar({ editor }: TableToolbarProps) {
       <div className="w-px h-4 bg-border mx-0.5" />
       <button
         onClick={() => editor.chain().focus().deleteRow().run()}
-        className="p-1 rounded hover:bg-black/5 transition-colors"
+        className="glass-pop-toolbtn"
         title="Delete row"
       >
         <Minus size={14} />
@@ -111,7 +111,7 @@ export function TableToolbar({ editor }: TableToolbarProps) {
       </button>
       <button
         onClick={() => editor.chain().focus().deleteColumn().run()}
-        className="p-1 rounded hover:bg-black/5 transition-colors"
+        className="glass-pop-toolbtn"
         title="Delete column"
       >
         <Minus size={14} />
@@ -120,11 +120,12 @@ export function TableToolbar({ editor }: TableToolbarProps) {
       <div className="w-px h-4 bg-border mx-0.5" />
       <button
         onClick={() => editor.chain().focus().deleteTable().run()}
-        className="p-1 rounded hover:bg-red-100 text-red-500 transition-colors"
+        className="glass-pop-toolbtn text-red-500 hover:bg-red-100"
         title="Delete table"
       >
         <Trash2 size={14} />
       </button>
     </div>
+    </AnimatedPresence>
   );
 }

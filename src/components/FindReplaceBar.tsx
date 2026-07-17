@@ -3,10 +3,12 @@ import { X, ChevronUp, ChevronDown, Replace, CaseSensitive } from "lucide-react"
 import type { Editor } from "@tiptap/react";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import { AnimatedPresence } from "./AnimatedPresence";
 
 interface FindReplaceBarProps {
   editor: Editor | null;
   onClose: () => void;
+  open: boolean;
 }
 
 const findKey = new PluginKey("find-replace");
@@ -39,7 +41,7 @@ function searchDoc(editor: Editor, query: string, caseSensitive: boolean): Match
 
 // ── Component ──
 
-export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose }: FindReplaceBarProps) {
+export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose, open }: FindReplaceBarProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [replaceQuery, setReplaceQuery] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
@@ -53,9 +55,9 @@ export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose }: 
   matchesRef.current = matches;
   currentIndexRef.current = currentIndex;
 
-  // Register the highlight plugin once on mount.
+  // Register the highlight plugin while the bar is open.
   useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
+    if (!open || !editor || editor.isDestroyed) return;
 
     const plugin = new Plugin({
       key: findKey,
@@ -88,17 +90,17 @@ export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose }: 
         }
       }
     };
-  }, [editor]);
+  }, [editor, open]);
 
-  // Focus the search input on mount
+  // Focus the search input when opened
   useEffect(() => {
-    searchInputRef.current?.focus();
-  }, []);
+    if (open) searchInputRef.current?.focus();
+  }, [open]);
 
   // Re-search when query or case sensitivity changes.
   // Only updates React state — the dispatch effect below handles the editor.
   useEffect(() => {
-    if (!editor || editor.isDestroyed) {
+    if (!open || !editor || editor.isDestroyed) {
       setMatches([]);
       setCurrentIndex(0);
       return;
@@ -106,12 +108,12 @@ export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose }: 
     const found = searchDoc(editor, searchQuery, caseSensitive);
     setMatches(found);
     setCurrentIndex(0);
-  }, [editor, searchQuery, caseSensitive]);
+  }, [open, editor, searchQuery, caseSensitive]);
 
   // ── Single atomic dispatch: decorations + selection + scroll ──
   // Runs whenever matches or currentIndex change.
   useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
+    if (!open || !editor || editor.isDestroyed) return;
 
     // Guard: if matches are stale (editor was swapped, e.g. raw→render mode),
     // positions may be out of range for the current document. Skip dispatch;
@@ -159,7 +161,7 @@ export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose }: 
       }
     }
     searchInputRef.current?.focus();
-  }, [editor, matches, currentIndex]);
+  }, [open, editor, matches, currentIndex]);
 
   // ── Navigation ──
 
@@ -244,7 +246,8 @@ export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose }: 
     searchQuery && matches.length > 0 ? `${currentIndex + 1}/${matches.length}` : searchQuery ? "0/0" : "";
 
   return (
-    <div className="flex items-center gap-2 px-3 py-2 border-b border-border bg-bg-primary text-sm">
+    <AnimatedPresence open={open} origin="top center">
+      <div className="relative z-50 flex items-center gap-2 px-3 py-2 glass-pop text-sm">
       {/* Find */}
       <div className="flex items-center gap-1">
         <input
@@ -320,5 +323,6 @@ export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose }: 
         <X size={14} />
       </button>
     </div>
+    </AnimatedPresence>
   );
 });

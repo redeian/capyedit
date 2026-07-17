@@ -1,5 +1,6 @@
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { useState } from "react";
+import { AnimatedPresence } from "./AnimatedPresence";
 
 export const IMAGE_SIZE_OPTIONS = [
   { label: "S", value: "small", width: "200px", title: "Small (200px)" },
@@ -36,8 +37,8 @@ export function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
         data-size={dataSize || undefined}
         draggable={false}
       />
-      {(hovered || selected) && (
-        <div className="image-size-selector" contentEditable={false}>
+      <AnimatedPresence open={hovered || selected} origin="top right">
+        <div className="image-size-selector glass-pop-faint" contentEditable={false}>
           {IMAGE_SIZE_OPTIONS.map((opt) => (
             <button
               key={opt.value}
@@ -53,7 +54,7 @@ export function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
             </button>
           ))}
         </div>
-      )}
+      </AnimatedPresence>
     </NodeViewWrapper>
   );
 }

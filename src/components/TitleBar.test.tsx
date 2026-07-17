@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TitleBar } from "./TitleBar";
 
@@ -193,7 +193,9 @@ describe("TitleBar", () => {
       expect(screen.getByText("AI Settings")).toBeInTheDocument();
 
       await userEvent.keyboard("{Escape}");
-      expect(screen.queryByText("AI Settings")).not.toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByText("AI Settings")).not.toBeInTheDocument();
+      });
     });
   });
 

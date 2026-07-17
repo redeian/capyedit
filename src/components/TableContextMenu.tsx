@@ -1,12 +1,13 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import type { Editor } from "@tiptap/react";
 import {
   Trash2,
-  Columns,
-  Rows,
-  Plus,
-  Minus,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
 } from "lucide-react";
+import { AnimatedPresence } from "./AnimatedPresence";
 
 interface TableContextMenuProps {
   editor: Editor;
@@ -53,6 +54,18 @@ export function TableContextMenu({ editor }: TableContextMenuProps) {
     };
   }, [editor]);
 
+  // Clamp the menu inside the editor frame so it never renders outside the table area
+  useLayoutEffect(() => {
+    if (!show || !menuRef.current) return;
+    const rect = menuRef.current.getBoundingClientRect();
+    const editorRect = editor.view.dom.getBoundingClientRect();
+    const padding = 8;
+    setPosition((prev) => ({
+      x: Math.max(editorRect.left + padding, Math.min(prev.x, editorRect.right - rect.width - padding)),
+      y: Math.max(editorRect.top + padding, Math.min(prev.y, editorRect.bottom - rect.height - padding)),
+    }));
+  }, [show, editor]);
+
   // Execute a command and hide the menu
   const exec = useCallback((fn: () => boolean) => {
     fn();
@@ -60,65 +73,86 @@ export function TableContextMenu({ editor }: TableContextMenuProps) {
     editor.commands.focus();
   }, [editor]);
 
-  if (!show) return null;
-
   return (
-    <div
-      ref={menuRef}
-      className="fixed z-50 w-48 py-1 rounded-lg bg-surface border border-border shadow-xl text-sm"
-      style={{ top: position.y, left: position.x }}
-      contentEditable={false}
-    >
-      <div className="px-3 py-1.5 text-xs font-medium text-text-muted uppercase tracking-wider">Row</div>
+    <AnimatedPresence open={show} origin="top left">
+      <div
+        ref={menuRef}
+        className="fixed z-50 w-48 py-1 rounded-lg glass-pop text-sm"
+        style={{ top: position.y, left: position.x }}
+        contentEditable={false}
+      >
+      <div className="glass-pop-section-label">Row</div>
       <button
         onClick={() => exec(() => editor.chain().focus().addRowBefore().run())}
-        className="w-full flex items-center gap-3 px-3 py-1.5 hover:bg-black/5 transition-colors text-left"
+        className="glass-pop-item"
       >
-        <Plus size={14} /><Rows size={14} /> Insert above
+        <span className="glass-pop-icon">
+          <ArrowUp size={14} />
+        </span>
+        Insert above
       </button>
       <button
         onClick={() => exec(() => editor.chain().focus().addRowAfter().run())}
-        className="w-full flex items-center gap-3 px-3 py-1.5 hover:bg-black/5 transition-colors text-left"
+        className="glass-pop-item"
       >
-        <Rows size={14} /><Plus size={14} /> Insert below
+        <span className="glass-pop-icon">
+          <ArrowDown size={14} />
+        </span>
+        Insert below
       </button>
       <button
         onClick={() => exec(() => editor.chain().focus().deleteRow().run())}
-        className="w-full flex items-center gap-3 px-3 py-1.5 hover:bg-black/5 transition-colors text-left"
+        className="glass-pop-item"
       >
-        <Minus size={14} /><Rows size={14} /> Delete row
+        <span className="glass-pop-icon">
+          <Trash2 size={14} />
+        </span>
+        Delete row
       </button>
 
-      <div className="h-px bg-border my-1" />
+      <div className="glass-pop-divider" />
 
-      <div className="px-3 py-1.5 text-xs font-medium text-text-muted uppercase tracking-wider">Column</div>
+      <div className="glass-pop-section-label">Column</div>
       <button
         onClick={() => exec(() => editor.chain().focus().addColumnBefore().run())}
-        className="w-full flex items-center gap-3 px-3 py-1.5 hover:bg-black/5 transition-colors text-left"
+        className="glass-pop-item"
       >
-        <Plus size={14} /><Columns size={14} /> Insert before
+        <span className="glass-pop-icon">
+          <ArrowLeft size={14} />
+        </span>
+        Insert before
       </button>
       <button
         onClick={() => exec(() => editor.chain().focus().addColumnAfter().run())}
-        className="w-full flex items-center gap-3 px-3 py-1.5 hover:bg-black/5 transition-colors text-left"
+        className="glass-pop-item"
       >
-        <Columns size={14} /><Plus size={14} /> Insert after
+        <span className="glass-pop-icon">
+          <ArrowRight size={14} />
+        </span>
+        Insert after
       </button>
       <button
         onClick={() => exec(() => editor.chain().focus().deleteColumn().run())}
-        className="w-full flex items-center gap-3 px-3 py-1.5 hover:bg-black/5 transition-colors text-left"
+        className="glass-pop-item"
       >
-        <Minus size={14} /><Columns size={14} /> Delete column
+        <span className="glass-pop-icon">
+          <Trash2 size={14} />
+        </span>
+        Delete column
       </button>
 
-      <div className="h-px bg-border my-1" />
+      <div className="glass-pop-divider" />
 
       <button
         onClick={() => exec(() => editor.chain().focus().deleteTable().run())}
-        className="w-full flex items-center gap-3 px-3 py-1.5 hover:bg-red-100 text-red-500 transition-colors text-left"
+        className="glass-pop-item glass-pop-item-danger"
       >
-        <Trash2 size={14} /> Delete table
+        <span className="glass-pop-icon">
+          <Trash2 size={14} />
+        </span>
+        Delete table
       </button>
     </div>
+    </AnimatedPresence>
   );
 }

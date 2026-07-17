@@ -69,20 +69,20 @@ describe("PresentMode", () => {
     expect(screen.getByText("Slide 1")).toBeInTheDocument();
   });
 
-  it("wraps around from last slide to first", () => {
+  it("stays on last slide when pressing next at end", () => {
     render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
     pressKey("ArrowRight");
     pressKey("ArrowRight");
     expect(screen.getByText("Slide 3")).toBeInTheDocument();
 
     pressKey("ArrowRight");
-    expect(screen.getByText("Slide 1")).toBeInTheDocument();
+    expect(screen.getByText("Slide 3")).toBeInTheDocument();
   });
 
-  it("wraps around from first slide to last", () => {
+  it("stays on first slide when pressing previous at start", () => {
     render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
     pressKey("ArrowLeft");
-    expect(screen.getByText("Slide 3")).toBeInTheDocument();
+    expect(screen.getByText("Slide 1")).toBeInTheDocument();
   });
 
   it("goes to first slide on Home", () => {
@@ -233,18 +233,18 @@ describe("PresentMode", () => {
     expect(el.scrollTop).toBeLessThan(800);
   });
 
-  it("goes to previous slide when at top of long slide", () => {
+  it("stays on first slide when pressing previous at top of long slide", () => {
     render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
 
     // Mock: at top
     mockScrollDims(2000, 500, 0);
 
-    // Press ArrowUp — should go to previous slide (wrap to slide 3)
+    // Press ArrowUp — should stay on first slide (no wrap-around)
     act(() => {
       fireEvent.keyDown(window, { key: "ArrowUp" });
     });
 
-    expect(screen.getByText("Slide 3")).toBeInTheDocument();
+    expect(screen.getByText("Slide 1")).toBeInTheDocument();
   });
 
   it("resets scroll position after advancing to next slide", () => {

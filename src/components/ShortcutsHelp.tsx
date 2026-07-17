@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { memo, useEffect } from "react";
+import { AnimatedPresence } from "./AnimatedPresence";
 
 interface ShortcutsHelpProps {
   open: boolean;
@@ -64,30 +65,29 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({ open, onClose }: Shor
     return () => window.removeEventListener("keydown", handler);
   }, [open, onClose]);
 
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center"
-      onClick={onClose}
-    >
+    <AnimatedPresence open={open} origin="center">
+      <div
+        className="fixed inset-0 z-[60] flex items-center justify-center"
+        onClick={onClose}
+      >
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
 
       {/* Modal */}
       <div
-        className="relative bg-surface border border-border rounded-2xl shadow-2xl w-[560px] max-h-[80vh] overflow-y-auto"
+        className="relative glass-pop rounded-2xl w-[560px] max-h-[80vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-border sticky top-0 bg-surface z-10">
-          <h2 className="text-sm font-semibold text-text-primary">Keyboard Shortcuts</h2>
+        <div className="glass-pop-header sticky top-0 z-10">
+          <h2 className="glass-pop-title">Keyboard Shortcuts</h2>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-black/5 transition-colors active:scale-[0.97]"
+            className="glass-pop-close"
             title="Close (Esc)"
           >
-            <X size={16} className="text-text-muted" />
+            <X size={16} />
           </button>
         </div>
 
@@ -118,5 +118,6 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({ open, onClose }: Shor
         </div>
       </div>
     </div>
+    </AnimatedPresence>
   );
 });

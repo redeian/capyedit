@@ -21,6 +21,7 @@ import { AIEditToolbar } from "./components/AIEditToolbar";
 import { HermesTaskDialog } from "./components/HermesTaskDialog";
 import { ShortcutsHelp } from "./components/ShortcutsHelp";
 import { PresentMode } from "./components/PresentMode";
+import { AnimatedPresence } from "./components/AnimatedPresence";
 // PDF export is lazy-loaded on demand to keep initial bundle small
 
 function App() {
@@ -466,12 +467,11 @@ function App() {
         onOpenHermes={() => setHermesDialogOpen(true)}
         onPresent={() => setPresentMode(true)}
       />
-      {findReplaceVisible && (
-        <FindReplaceBar
-          editor={editor}
-          onClose={() => setFindReplaceVisible(false)}
-        />
-      )}
+      <FindReplaceBar
+        open={findReplaceVisible}
+        editor={editor}
+        onClose={() => setFindReplaceVisible(false)}
+      />
       <div className="flex flex-1 overflow-hidden">
         {sidebarVisible && (
           <aside className="w-56 border-r border-border bg-bg-sidebar overflow-y-auto flex flex-col shrink-0">
@@ -612,14 +612,14 @@ function App() {
           <button onClick={() => setError(null)} className="font-bold hover:opacity-80">&times;</button>
         </div>
       )}
-      {presentMode && (
+      <AnimatedPresence open={presentMode} origin="center">
         <PresentMode
           content={fileState.content}
           theme={theme}
           onExit={() => setPresentMode(false)}
           fileDir={fileDir}
         />
-      )}
+      </AnimatedPresence>
     </div>
   );
 }
