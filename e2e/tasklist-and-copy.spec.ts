@@ -33,6 +33,49 @@ test.describe("Rendered mode — task list and code block", () => {
     expect(Math.abs(labelCenter - textCenter)).toBeLessThan(2);
   });
 
+  test("checkbox in a task item with a nested task list stays aligned with the first line", async ({
+    page,
+  }) => {
+    // Switch to Source mode to type raw markdown with a nested task list
+    await page.getByText("Source").click();
+    await page.waitForTimeout(200);
+
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await editor.fill("");
+    await editor.type("- [ ] Parent task\n    - [ ] Child task", { delay: 20 });
+    await page.waitForTimeout(300);
+
+    // Switch back to Visual (rendered) mode
+    await page.getByText("Visual").click();
+    await page.waitForTimeout(500);
+
+    await expect(editor.locator('ul[data-type="taskList"]').first()).toBeVisible();
+
+    // The outermost (parent) task item is the first <li> among top-level task lists.
+    const parentItem = editor.locator('ul[data-type="taskList"]:not(ul ul) > li').first();
+    await expect(parentItem).toContainText("Parent task");
+
+    const labelBox = await parentItem.locator("> label").boundingBox();
+    const firstTextBox = await parentItem.locator("> div > p").first().boundingBox();
+    const itemBox = await parentItem.boundingBox();
+    expect(labelBox).toBeTruthy();
+    expect(firstTextBox).toBeTruthy();
+    expect(itemBox).toBeTruthy();
+
+    // The checkbox (label) vertical center must align with the first text line,
+    // not with the vertical center of the whole (taller) item.
+    const labelCenter = labelBox!.y + labelBox!.height / 2;
+    const textCenter = firstTextBox!.y + firstTextBox!.height / 2;
+    expect(Math.abs(labelCenter - textCenter)).toBeLessThan(3);
+
+    // Sanity check: the item is actually taller than a single line (because of
+    // the nested list), so this assertion is meaningful.
+    const itemCenter = itemBox!.y + itemBox!.height / 2;
+    expect(itemBox!.height).toBeGreaterThan(labelBox!.height * 2);
+    expect(Math.abs(labelCenter - itemCenter)).toBeGreaterThan(5);
+  });
+
   test("task list button on selection toolbar converts text to a task list", async ({ page }) => {
     const editor = page.locator(".ProseMirror");
     await editor.click();
