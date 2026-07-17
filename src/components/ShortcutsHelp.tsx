@@ -51,6 +51,7 @@ const SHORTCUT_GROUPS: { title: string; shortcuts: { keys: string; label: string
       { keys: "⌘⇧M", label: "Toggle raw mode" },
       { keys: "⌘J", label: "AI settings" },
       { keys: "⌘/", label: "Command menu" },
+      { keys: "⌘⇧/", label: "Open AI popup" },
       { keys: "⌘?", label: "Show this help" },
     ],
   },

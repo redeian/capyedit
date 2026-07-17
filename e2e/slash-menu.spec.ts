@@ -43,6 +43,14 @@ test.describe("Slash command menu", () => {
     await expect(page.getByText("Hermes Agent")).toBeVisible();
   });
 
+  test("Cmd+Shift+/ opens the AI popup directly", async ({ page }) => {
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await page.keyboard.press("Meta+Shift+/");
+
+    await expect(page.getByText("AI Generate")).toBeVisible();
+  });
+
   test("inline formatting items are available in the slash menu", async ({ page }) => {
     const editor = page.locator(".ProseMirror");
     await editor.click();

@@ -357,12 +357,16 @@ function App() {
       else if (mod && e.key === "f") { e.preventDefault(); setFindReplaceVisible((v) => !v); }
       else if (mod && e.shiftKey && e.key === "M") { e.preventDefault(); handleToggleRawMode(); }
       else if (mod && e.key === "j") { e.preventDefault(); setAiSettingsOpen(true); }
+      else if (mod && e.shiftKey && e.key === "/") {
+        e.preventDefault();
+        setAiExpanded(true);
+      }
       else if (mod && e.key === "/") {
         e.preventDefault();
         editorRef.current?.commands.focus();
         setSlashMenuTrigger((v) => v + 1);
       }
-      else if (mod && e.shiftKey && (e.key === "?" || e.key === "/")) {
+      else if (mod && e.shiftKey && e.key === "?") {
         e.preventDefault();
         setShortcutsHelpOpen(true);
       }
