@@ -47,6 +47,30 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
           class:
             "prose prose-sm max-w-none focus:outline-none min-h-full px-8 py-6 font-mono text-sm leading-relaxed whitespace-pre",
         },
+        handleKeyDown: (view, event) => {
+          // Tab inserts two spaces (indent); Shift-Tab removes up to two
+          // leading spaces from the current line (outdent). Matches the
+          // markdown indent size used by the editor.
+          if (event.key === "Tab") {
+            event.preventDefault();
+            const { state, dispatch } = view;
+            const { from, to } = state.selection;
+            if (event.shiftKey) {
+              const $from = state.doc.resolve(from);
+              const lineStart = $from.start();
+              const text = $from.parent.textContent;
+              let n = 0;
+              while (n < text.length && n < 2 && text[n] === " ") n++;
+              if (n > 0) {
+                dispatch(state.tr.delete(lineStart, lineStart + n));
+              }
+            } else {
+              dispatch(state.tr.insertText("  ", from, to));
+            }
+            return true;
+          }
+          return false;
+        },
       },
     });
 

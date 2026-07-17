@@ -32,6 +32,8 @@ const SHORTCUT_GROUPS: { title: string; shortcuts: { keys: string; label: string
       { keys: "⌘⇧9", label: "Task list" },
       { keys: "⌘]", label: "Indent list item" },
       { keys: "⌘[", label: "Outdent list item" },
+      { keys: "Tab", label: "Indent (list item / text)" },
+      { keys: "⇧Tab", label: "Outdent (list item / text)" },
     ],
   },
   {

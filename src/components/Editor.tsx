@@ -130,6 +130,35 @@ export function TipTapEditor({
           "prose prose-sm max-w-none focus:outline-none min-h-full px-8 py-6",
       },
       handleKeyDown: (view, event) => {
+        // ── Tab / Shift-Tab: keep focus inside the editor ──
+        // The browser's default Tab action moves focus to the next focusable
+        // element (checkboxes, copy buttons, etc.). We prevent that and use
+        // Tab for list indentation instead. For non-list contexts we just
+        // swallow it so focus stays put.
+        if (event.key === "Tab") {
+          event.preventDefault();
+          const ed = editorRef.current;
+          if (ed && !ed.isDestroyed) {
+            const { $from } = view.state.selection;
+            let itemType: "listItem" | "taskItem" | null = null;
+            for (let d = $from.depth; d > 0; d--) {
+              const name = $from.node(d).type.name;
+              if (name === "listItem" || name === "taskItem") {
+                itemType = name;
+                break;
+              }
+            }
+            if (itemType) {
+              if (event.shiftKey) {
+                ed.chain().focus().liftListItem(itemType).run();
+              } else {
+                ed.chain().focus().sinkListItem(itemType).run();
+              }
+            }
+          }
+          return true;
+        }
+
         // ── Slash command: "/" at start of paragraph ──
         if (
           event.key === "/" &&
