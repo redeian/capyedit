@@ -45,6 +45,7 @@ function App() {
   const [aiExpanded, setAiExpanded] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
   const [hermesDialogOpen, setHermesDialogOpen] = useState(false);
+  const [slashMenuTrigger, setSlashMenuTrigger] = useState(0);
   const [presentMode, setPresentMode] = useState(false);
 
   const ollama = useOllama();
@@ -358,7 +359,8 @@ function App() {
       else if (mod && e.key === "j") { e.preventDefault(); setAiSettingsOpen(true); }
       else if (mod && e.key === "/") {
         e.preventDefault();
-        setAiExpanded(true);
+        editorRef.current?.commands.focus();
+        setSlashMenuTrigger((v) => v + 1);
       }
       else if (mod && e.shiftKey && (e.key === "?" || e.key === "/")) {
         e.preventDefault();
@@ -513,6 +515,9 @@ function App() {
             onEditorReady={setEditor}
             scrollRef={scrollContainerRef}
             initialScrollTop={savedScrollTop}
+            slashMenuTrigger={slashMenuTrigger}
+            onOpenAI={() => setAiExpanded(true)}
+            onOpenHermes={() => setHermesDialogOpen(true)}
           />
         )}
       </div>

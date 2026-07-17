@@ -1,0 +1,45 @@
+import { test, expect } from "@playwright/test";
+import { setupTauriMocks } from "./tauri-mock";
+
+test.describe("Slash command menu", () => {
+  test.beforeEach(async ({ page }) => {
+    await setupTauriMocks(page);
+    await page.goto("/");
+    await page.waitForSelector(".ProseMirror", { timeout: 15000 });
+  });
+
+  test("Cmd+/ opens the slash command menu", async ({ page }) => {
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await page.keyboard.press("Meta+/");
+
+    const filterInput = page.locator('[placeholder="Filter…"]');
+    await expect(filterInput).toBeVisible();
+  });
+
+  test("typing ai in the slash menu opens the AI dialog", async ({ page }) => {
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await page.keyboard.press("Meta+/");
+
+    const filterInput = page.locator('[placeholder="Filter…"]');
+    await expect(filterInput).toBeVisible();
+    await filterInput.fill("ai");
+    await page.keyboard.press("Enter");
+
+    await expect(page.getByText("AI Generate")).toBeVisible();
+  });
+
+  test("typing hermes in the slash menu opens the Hermes dialog", async ({ page }) => {
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await page.keyboard.press("Meta+/");
+
+    const filterInput = page.locator('[placeholder="Filter…"]');
+    await expect(filterInput).toBeVisible();
+    await filterInput.fill("hermes");
+    await page.keyboard.press("Enter");
+
+    await expect(page.getByText("Hermes Agent")).toBeVisible();
+  });
+});

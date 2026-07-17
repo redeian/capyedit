@@ -27,6 +27,9 @@ interface EditorProps {
   onEditorReady?: (editor: Editor | null) => void;
   scrollRef?: React.RefObject<HTMLDivElement | null>;
   initialScrollTop?: number;
+  slashMenuTrigger?: number;
+  onOpenAI?: () => void;
+  onOpenHermes?: () => void;
 }
 
 // Load content into the editor WITHOUT adding to the undo history.
@@ -59,6 +62,9 @@ export function TipTapEditor({
   onEditorReady,
   scrollRef,
   initialScrollTop,
+  slashMenuTrigger,
+  onOpenAI,
+  onOpenHermes,
 }: EditorProps) {
   const lastResolvedFileDirRef = useRef<string | null>(null);
   // Track whether the latest content prop change originated from the
@@ -71,11 +77,17 @@ export function TipTapEditor({
   // ── Slash command menu state ──
   const [slashMenuPos, setSlashMenuPos] = useState<{ top: number; left: number } | null>(null);
   const slashQueryRef = useRef("");
+  const slashHadTriggerRef = useRef(false);
 
   const closeSlashMenu = useCallback(() => {
     setSlashMenuPos(null);
     slashQueryRef.current = "";
   }, []);
+
+  // Ref so the slash-menu positioning helper can be used both inside the
+  // useEditor handleKeyDown closure (which is created before the helper is
+  // declared) and in the Cmd+/ effect below.
+  const positionSlashMenuRef = useRef<(selectionFrom: number) => { top: number; left: number } | null>(null);
 
   const editor = useEditor({
     extensions: [
@@ -137,27 +149,12 @@ export function TipTapEditor({
           if (isAtStart && isParagraph) {
             event.preventDefault();
 
-            // Position the menu near the cursor, clamped to viewport
-            const coords = view.coordsAtPos(selection.from);
-            const menuWidth = 280;
-            const menuHeight = 320; // estimate: max-h-[280px] + search + padding
-            const margin = 6;
-
-            // Prefer below, flip above if not enough room
-            const spaceBelow = window.innerHeight - coords.bottom;
-            const top =
-              spaceBelow >= menuHeight + margin
-                ? coords.bottom + margin
-                : Math.max(margin, coords.top - menuHeight - margin);
-
-            // Clamp left so menu doesn't overflow right edge
-            const left = Math.max(
-              margin,
-              Math.min(coords.left - 8, window.innerWidth - menuWidth - margin),
-            );
-
-            setSlashMenuPos({ top, left });
-            slashQueryRef.current = "";
+            const pos = positionSlashMenuRef.current?.(selection.from);
+            if (pos) {
+              slashHadTriggerRef.current = true;
+              setSlashMenuPos(pos);
+              slashQueryRef.current = "";
+            }
             return true;
           }
         }
@@ -181,6 +178,43 @@ export function TipTapEditor({
       onEditorReady?.(null);
     };
   }, [editor, editorRef, onEditorReady]);
+
+  // Assign the positioning helper now that `editor` is declared.
+  positionSlashMenuRef.current = (selectionFrom: number) => {
+    const view = editor?.view;
+    if (!view) return null;
+    const coords = view.coordsAtPos(selectionFrom);
+    const menuWidth = 280;
+    const menuHeight = 320; // estimate: max-h-[280px] + search + padding
+    const margin = 6;
+
+    // Prefer below, flip above if not enough room
+    const spaceBelow = window.innerHeight - coords.bottom;
+    const top =
+      spaceBelow >= menuHeight + margin
+        ? coords.bottom + margin
+        : Math.max(margin, coords.top - menuHeight - margin);
+
+    // Clamp left so menu doesn't overflow right edge
+    const left = Math.max(
+      margin,
+      Math.min(coords.left - 8, window.innerWidth - menuWidth - margin),
+    );
+
+    return { top, left };
+  };
+
+  // Open the slash menu from an external trigger (e.g. Cmd+/).
+  useEffect(() => {
+    if (!editor || !slashMenuTrigger) return;
+    editor.commands.focus();
+    const pos = positionSlashMenuRef.current?.(editor.state.selection.from);
+    if (pos) {
+      slashHadTriggerRef.current = false;
+      setSlashMenuPos(pos);
+      slashQueryRef.current = "";
+    }
+  }, [editor, slashMenuTrigger]);
 
   // Clean up blob URLs when fileDir changes or component unmounts
   useEffect(() => {
@@ -264,6 +298,9 @@ export function TipTapEditor({
           editor={editor}
           position={slashMenuPos}
           onClose={closeSlashMenu}
+          deleteTriggerRef={slashHadTriggerRef}
+          onOpenAI={onOpenAI}
+          onOpenHermes={onOpenHermes}
         />
       )}
     </div>

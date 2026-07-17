@@ -14,12 +14,22 @@ import {
   Minus,
   Table2,
   Type,
+  Sparkles,
+  Bot,
 } from "lucide-react";
 
 interface SlashMenuProps {
   editor: Editor;
   position: { top: number; left: number } | null;
   onClose: () => void;
+  deleteTriggerRef?: React.RefObject<boolean>;
+  onOpenAI?: () => void;
+  onOpenHermes?: () => void;
+}
+
+interface SlashActionContext {
+  onOpenAI?: () => void;
+  onOpenHermes?: () => void;
 }
 
 interface SlashItem {
@@ -27,7 +37,7 @@ interface SlashItem {
   label: string;
   icon: React.ReactNode;
   description: string;
-  action: (editor: Editor) => void;
+  action: (editor: Editor, ctx: SlashActionContext) => void;
 }
 
 const ITEMS: SlashItem[] = [
@@ -130,9 +140,30 @@ const ITEMS: SlashItem[] = [
     description: "Horizontal rule",
     action: (editor) => editor.chain().focus().setHorizontalRule().run(),
   },
+  {
+    id: "ai",
+    label: "AI",
+    icon: <Sparkles size={16} />,
+    description: "Open AI assistant",
+    action: (_editor, ctx) => ctx.onOpenAI?.(),
+  },
+  {
+    id: "hermes",
+    label: "Hermes",
+    icon: <Bot size={16} />,
+    description: "Open Hermes agent",
+    action: (_editor, ctx) => ctx.onOpenHermes?.(),
+  },
 ];
 
-export function SlashCommandMenu({ editor, position, onClose }: SlashMenuProps) {
+export function SlashCommandMenu({
+  editor,
+  position,
+  onClose,
+  deleteTriggerRef,
+  onOpenAI,
+  onOpenHermes,
+}: SlashMenuProps) {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -143,7 +174,22 @@ export function SlashCommandMenu({ editor, position, onClose }: SlashMenuProps) 
         (item) =>
           item.label.toLowerCase().includes(query.toLowerCase()) ||
           item.description.toLowerCase().includes(query.toLowerCase()),
-      )
+      ).sort((a, b) => {
+        const q = query.toLowerCase();
+        const aLabelExact = a.label.toLowerCase() === q;
+        const bLabelExact = b.label.toLowerCase() === q;
+        if (aLabelExact && !bLabelExact) return -1;
+        if (!aLabelExact && bLabelExact) return 1;
+        const aLabelStart = a.label.toLowerCase().startsWith(q);
+        const bLabelStart = b.label.toLowerCase().startsWith(q);
+        if (aLabelStart && !bLabelStart) return -1;
+        if (!aLabelStart && bLabelStart) return 1;
+        const aLabelMatch = a.label.toLowerCase().includes(q);
+        const bLabelMatch = b.label.toLowerCase().includes(q);
+        if (aLabelMatch && !bLabelMatch) return -1;
+        if (!aLabelMatch && bLabelMatch) return 1;
+        return a.label.localeCompare(b.label);
+      })
     : ITEMS;
 
   // Reset selection when filter changes
@@ -191,20 +237,24 @@ export function SlashCommandMenu({ editor, position, onClose }: SlashMenuProps) 
 
   const execute = useCallback(
     (item: SlashItem) => {
-      // Remove the "/" and any typed filter text from the document
       const { from } = editor.state.selection;
-      const textFrom = from - query.length - 1; // -1 for the "/"
-      if (textFrom >= 0) {
-        editor
-          .chain()
-          .focus()
-          .deleteRange({ from: textFrom, to: from })
-          .run();
+      if (deleteTriggerRef?.current) {
+        // Remove the "/" that triggered the menu.
+        const textFrom = from - query.length - 1; // -1 for the "/"
+        if (textFrom >= 0) {
+          editor
+            .chain()
+            .focus()
+            .deleteRange({ from: textFrom, to: from })
+            .run();
+        }
+      } else {
+        editor.commands.focus();
       }
-      item.action(editor);
+      item.action(editor, { onOpenAI, onOpenHermes });
       onClose();
     },
-    [editor, query, onClose],
+    [editor, query, onClose, deleteTriggerRef, onOpenAI, onOpenHermes],
   );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

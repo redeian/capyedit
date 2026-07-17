@@ -50,7 +50,7 @@ const SHORTCUT_GROUPS: { title: string; shortcuts: { keys: string; label: string
       { keys: "⌘F", label: "Find & Replace" },
       { keys: "⌘⇧M", label: "Toggle raw mode" },
       { keys: "⌘J", label: "AI settings" },
-      { keys: "⌘/", label: "AI edit / generate" },
+      { keys: "⌘/", label: "Command menu" },
       { keys: "⌘?", label: "Show this help" },
     ],
   },
