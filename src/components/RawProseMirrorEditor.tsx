@@ -94,7 +94,7 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
     }, [editor, initialScrollTop, scrollRef]);
 
     return (
-      <div ref={scrollRef} className="flex-1 overflow-y-auto bg-bg-editor relative">
+      <div ref={scrollRef} className="flex-1 overflow-auto bg-bg-editor relative">
         <EditorContent editor={editor} />
       </div>
     );

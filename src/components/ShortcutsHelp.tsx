@@ -29,6 +29,7 @@ const SHORTCUT_GROUPS: { title: string; shortcuts: { keys: string; label: string
       { keys: "⌘4", label: "Heading 4" },
       { keys: "⌘.", label: "Bullet list" },
       { keys: "⌘⇧7", label: "Numbered list" },
+      { keys: "⌘⇧9", label: "Task list" },
     ],
   },
   {

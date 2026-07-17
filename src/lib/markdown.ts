@@ -10,18 +10,24 @@ import { Table } from "@tiptap/extension-table";
 import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
+import { TaskItem } from "@tiptap/extension-task-item";
 import { DOMSerializer, Node as ProseMirrorNode, type Schema } from "@tiptap/pm/model";
 import { ResizableImage } from "../extensions/ResizableImage";
+import { CheckboxTaskList } from "../extensions/TaskList";
+import { CopyableCodeBlock } from "../extensions/CodeBlock";
 import { MermaidBlock } from "../extensions/MermaidBlock";
 
 // Same extension stack used by the editor so markdown round-trips cleanly.
 const markdownExtensions: Extensions = [
-  StarterKit.configure({ heading: { levels: [1, 2, 3, 4, 5, 6] } }),
+  StarterKit.configure({ heading: { levels: [1, 2, 3, 4, 5, 6] }, codeBlock: false }),
+  CopyableCodeBlock,
   ResizableImage.configure({ inline: false, allowBase64: false }),
   Table.configure({ resizable: true }),
   TableRow,
   TableCell,
   TableHeader,
+  CheckboxTaskList,
+  TaskItem.configure({ nested: true }),
   MermaidBlock,
 ];
 

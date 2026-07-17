@@ -9,6 +9,7 @@ import {
   Heading3,
   List,
   ListOrdered,
+  CheckSquare,
   Quote,
   Minus,
   Table2,
@@ -71,6 +72,13 @@ const ITEMS: SlashItem[] = [
     icon: <ListOrdered size={16} />,
     description: "Ordered list",
     action: (editor) => editor.chain().focus().toggleOrderedList().run(),
+  },
+  {
+    id: "taskList",
+    label: "Task List",
+    icon: <CheckSquare size={16} />,
+    description: "Checklist with checkboxes",
+    action: (editor) => editor.chain().focus().toggleTaskList().run(),
   },
   {
     id: "table",

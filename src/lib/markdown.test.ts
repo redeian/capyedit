@@ -202,6 +202,77 @@ Some **bold** text with *italic*.
     expect(result).not.toContain("<table");
     expect(result).toContain("Some text | with pipe");
   });
+
+  // ── Task lists / checkboxes ──
+
+  it("renders an unchecked task list item", () => {
+    const result = markdownToHtml("- [ ] todo");
+    expect(result).toContain('data-type="taskList"');
+    expect(result).toContain('data-type="taskItem"');
+    expect(result).toContain('type="checkbox"');
+    expect(result).not.toContain('checked=""');
+    expect(result).not.toContain('checked="checked"');
+    expect(result).toContain("todo");
+  });
+
+  it("renders a checked task list item", () => {
+    const result = markdownToHtml("- [x] done");
+    expect(result).toContain('data-type="taskList"');
+    expect(result).toContain('data-type="taskItem"');
+    expect(result).toContain('type="checkbox"');
+    expect(result).toContain('checked="checked"');
+    expect(result).toContain("done");
+  });
+
+  it("renders compact checkbox syntax without space after marker", () => {
+    const result = markdownToHtml("-[x] compact");
+    expect(result).toContain('data-type="taskList"');
+    expect(result).toContain('data-type="taskItem"');
+    expect(result).toContain('type="checkbox"');
+    expect(result).toContain('checked="checked"');
+    expect(result).toContain("compact");
+  });
+
+  it("renders checked task list items with uppercase X", () => {
+    const result = markdownToHtml("- [X] done");
+    expect(result).toContain("checked");
+    expect(result).toContain("done");
+  });
+
+  it("renders multiple task list items", () => {
+    const input = "- [ ] first\n- [x] second";
+    const result = markdownToHtml(input);
+    expect(result).toContain('data-type="taskList"');
+    const items = result.match(/data-type="taskItem"/g);
+    expect(items?.length).toBe(2);
+    expect(result).toContain("first");
+    expect(result).toContain("second");
+  });
+
+  it("renders nested task lists", () => {
+    const input = "- [x] parent\n  - [ ] child";
+    const result = markdownToHtml(input);
+    expect(result).toContain('data-type="taskList"');
+    expect(result).toContain("parent");
+    expect(result).toContain("child");
+    // The child list should be nested inside a task item.
+    expect(result).toMatch(/<li[^>]*data-type="taskItem"[^>]*>[\s\S]*?<ul[\s\S]*?data-type="taskList"[\s\S]*?<\/ul>[\s\S]*?<\/li>/);
+  });
+
+  it("preserves task lists when mixed with other content", () => {
+    const input = `# Title
+
+- [x] task one
+- [ ] task two
+
+Paragraph after.`;
+    const result = markdownToHtml(input);
+    expect(result).toContain("<h1>Title</h1>");
+    expect(result).toContain('data-type="taskList"');
+    expect(result).toContain("task one");
+    expect(result).toContain("task two");
+    expect(result).toContain("<p>Paragraph after.</p>");
+  });
 });
 
 describe("hasMermaidDiagram", () => {

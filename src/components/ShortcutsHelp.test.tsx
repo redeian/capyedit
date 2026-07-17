@@ -32,6 +32,7 @@ describe("ShortcutsHelp", () => {
     expect(screen.getByText("Quit (close all windows)")).toBeInTheDocument();
     expect(screen.getByText("Open file")).toBeInTheDocument();
     expect(screen.getByText("Find & Replace")).toBeInTheDocument();
+    expect(screen.getByText("Task list")).toBeInTheDocument();
   });
 
   it("calls onClose when clicking the close button", async () => {

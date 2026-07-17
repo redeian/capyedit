@@ -110,8 +110,17 @@ const SHELL_MOCK = `
 `;
 
 const CLIPBOARD_MOCK = `
-  export async function writeText() {}
-  export async function readText() { return ""; }
+  export async function writeText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    }
+  }
+  export async function readText() {
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      return await navigator.clipboard.readText();
+    }
+    return "";
+  }
 `;
 
 const LOG_MOCK = `

@@ -70,6 +70,7 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Raw markdown source mode (Cmd+Shift+M) | ✅ |
 | Slash command menu (`/` at paragraph start) | ✅ |
 | Mermaid diagrams | ✅ |
+| Task lists / checkboxes | ✅ |
 | Undo/redo | ✅ |
 
 ### 3.2 File Operations (P0)
