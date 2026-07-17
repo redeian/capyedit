@@ -354,7 +354,7 @@ a:active {
   border-radius: 8px;
   margin: 1rem auto;
   display: block;
-  transition: width 0.2s ease;
+  object-fit: contain;
 }
 
 .present-image-size-selector {
@@ -705,6 +705,7 @@ a:active {
   border-radius: 8px;
   margin: 1rem auto;
   display: block;
+  object-fit: contain;
 }
 
 /* Honor the editor's image size from the very first paint so there is no
