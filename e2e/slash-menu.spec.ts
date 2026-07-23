@@ -71,4 +71,22 @@ test.describe("Slash command menu", () => {
     await filterInput.fill("strike");
     await expect(page.getByText("Strikethrough", { exact: true })).toBeVisible();
   });
+
+  test("slash menu stays closed when switching from render to source and back", async ({ page }) => {
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await page.keyboard.press("Meta+/");
+
+    const filterInput = page.locator('[placeholder="Filter…"]');
+    await expect(filterInput).toBeVisible();
+
+    // Toggle to source mode and back to render mode while the menu is open
+    await page.getByText("Source").click();
+    await page.waitForTimeout(300);
+    await page.getByText("Visual").click();
+    await page.waitForTimeout(300);
+
+    // The slash menu must not reopen after returning to render view
+    await expect(filterInput).not.toBeVisible();
+  });
 });

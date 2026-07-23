@@ -78,6 +78,10 @@ export function TipTapEditor({
   const [slashMenuPos, setSlashMenuPos] = useState<{ top: number; left: number } | null>(null);
   const slashQueryRef = useRef("");
   const slashHadTriggerRef = useRef(false);
+  // Track the last trigger value we processed. Without this, remounting
+  // TipTapEditor (e.g. toggling between render and source modes) would see
+  // the persisted counter value and reopen the slash menu.
+  const lastSlashMenuTriggerRef = useRef(slashMenuTrigger);
 
   const closeSlashMenu = useCallback(() => {
     setSlashMenuPos(null);
@@ -236,6 +240,11 @@ export function TipTapEditor({
   // Open the slash menu from an external trigger (e.g. Cmd+/).
   useEffect(() => {
     if (!editor || !slashMenuTrigger) return;
+    // Ignore trigger values already processed, including the persisted counter
+    // value present when this component remounts.
+    if (slashMenuTrigger === lastSlashMenuTriggerRef.current) return;
+    lastSlashMenuTriggerRef.current = slashMenuTrigger;
+
     editor.commands.focus();
     const pos = positionSlashMenuRef.current?.(editor.state.selection.from);
     if (pos) {

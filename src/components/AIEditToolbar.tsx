@@ -45,13 +45,30 @@ interface AIEditToolbarProps {
   onClose: () => void;
 }
 
-const QUICK_ACTIONS = [
+interface QuickAction {
+  label: string;
+  prompt: string;
+  mode?: "text" | "mermaid";
+}
+
+const QUICK_ACTIONS: QuickAction[] = [
   { label: "Improve", prompt: "Improve the writing quality, clarity, and flow of the following text. Keep the meaning the same." },
   { label: "Fix grammar", prompt: "Fix grammar, spelling, and punctuation errors in the following text. Keep the meaning and style the same." },
   { label: "Make concise", prompt: "Make the following text more concise and to the point. Remove redundancy." },
   { label: "Expand", prompt: "Expand and elaborate on the following text, adding more detail and depth while keeping the same meaning." },
   { label: "Simplify", prompt: "Simplify the following text to make it easier to understand for a general audience." },
-  { label: "Professional", prompt: "Rewrite the following text in a more professional and formal tone." },
+  {
+    label: "Mermaid",
+    mode: "mermaid",
+    prompt:
+      "Convert the following description into a valid Mermaid flowchart diagram. " +
+      "Use `flowchart TD` for top-down or `flowchart LR` for left-right layouts. " +
+      "Use simple node shapes: rectangles `A[label]`, rounded rectangles `B(label)`, diamonds `C{label}`, and circles `D((label))`. " +
+      "ALWAYS wrap every node label and every edge label in double quotes, for example `A[\"Start\"] -->|\"Yes\"| B[\"End\"]`. " +
+      "Do not use double quotes, square brackets, or parentheses inside labels. Keep labels short and plain. " +
+      "Use `<br/>` for line breaks inside quoted labels. Do not use lowercase `end` as a node id. " +
+      "Respond with ONLY the mermaid source code inside a ```mermaid fenced code block. No explanations.",
+  },
   { label: "Organize", prompt: "Organize and restructure the following ideas into a clear, logical, and concise format. Use headings, bullet points, and proper structure where appropriate. Keep all key ideas but remove redundancy and improve clarity. Respond with ONLY the reorganized text in markdown format." },
   { label: "Translate", prompt: "Translate the following text. If it is in Thai, translate it to English. If it is in English (or any other language), translate it to Thai. Keep the meaning and tone the same. Respond with ONLY the translated text." },
 ];
@@ -121,6 +138,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
   const [headingMenuOpen, setHeadingMenuOpen] = useState(false);
   const [aiResult, setAiResult] = useState<string | null>(null);
   const [lastPrompt, setLastPrompt] = useState<{ prompt: string; system?: string } | null>(null);
+  const [resultMode, setResultMode] = useState<"text" | "mermaid">("text");
   const toolbarRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const headingMenuRef = useRef<HTMLDivElement>(null);
@@ -248,6 +266,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
       setStreamingText("");
       setAiResult(null);
       setLastPrompt(null);
+      setResultMode("text");
     }
   }, [expanded]);
 
@@ -369,21 +388,38 @@ export const AIEditToolbar = memo(function AIEditToolbar({
   );
 
   // ── Result action handlers ──
+  const insertMermaidBlock = useCallback((source: string) => {
+    if (!editor) return;
+    const cleaned = stripCodeFences(source);
+    const node = editor.schema.nodes.mermaidBlock.create({
+      language: "mermaid",
+      source: cleaned,
+    });
+    const { from, to } = editor.state.selection;
+    editor.chain().focus().insertContentAt({ from, to }, node).run();
+  }, [editor]);
+
   const handleReplace = useCallback(() => {
-    if (aiResult) {
+    if (!aiResult) return;
+    if (resultMode === "mermaid" && editor) {
+      insertMermaidBlock(aiResult);
+    } else {
       onReplaceSelection(aiResult);
-      onSetExpanded(false);
-      onClose();
     }
-  }, [aiResult, onReplaceSelection, onSetExpanded, onClose]);
+    onSetExpanded(false);
+    onClose();
+  }, [aiResult, editor, resultMode, insertMermaidBlock, onReplaceSelection, onSetExpanded, onClose]);
 
   const handleInsert = useCallback(() => {
-    if (aiResult) {
+    if (!aiResult) return;
+    if (resultMode === "mermaid" && editor) {
+      insertMermaidBlock(aiResult);
+    } else {
       onInsertAtCursor(aiResult);
-      onSetExpanded(false);
-      onClose();
     }
-  }, [aiResult, onInsertAtCursor, onSetExpanded, onClose]);
+    onSetExpanded(false);
+    onClose();
+  }, [aiResult, editor, resultMode, insertMermaidBlock, onInsertAtCursor, onSetExpanded, onClose]);
 
   // Close dialog on Escape and handle post-result shortcuts (Cmd+Enter/Cmd+Shift+Enter)
   useEffect(() => {
@@ -472,7 +508,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
       <AnimatedPresence open={expanded && !!dialogPos} origin="top center">
         <div
           ref={toolbarRef}
-          className="fixed z-50 bg-bg-primary border border-border shadow-lg rounded-xl w-[360px] overflow-hidden"
+          className="fixed z-50 bg-bg-primary border border-border shadow-lg rounded-xl w-[360px] max-h-[90vh] overflow-y-auto"
           style={{ top: dialogPos.top, left: dialogPos.left }}
           onMouseDown={(e) => e.preventDefault()}
         >
@@ -527,7 +563,10 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             {QUICK_ACTIONS.slice(0, 7).map((action) => (
               <button
                 key={action.label}
-                onClick={() => handleGenerate(action.prompt)}
+                onClick={() => {
+                  setResultMode(action.mode || "text");
+                  handleGenerate(action.prompt);
+                }}
                 disabled={isGenerating}
                 className="text-[11px] px-2 py-1 rounded-md bg-black/5 hover:bg-accent/10 hover:text-accent text-text-muted transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
               >
@@ -540,7 +579,10 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             {QUICK_ACTIONS.slice(7).map((action) => (
               <button
                 key={action.label}
-                onClick={() => handleGenerate(action.prompt)}
+                onClick={() => {
+                  setResultMode(action.mode || "text");
+                  handleGenerate(action.prompt);
+                }}
                 disabled={isGenerating}
                 className="text-[11px] px-2 py-1 rounded-md bg-accent/8 hover:bg-accent/15 text-accent border border-accent/20 transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
               >
@@ -576,7 +618,14 @@ export const AIEditToolbar = memo(function AIEditToolbar({
               className="glass-pop-input flex-1 disabled:opacity-50"
             />
             <button
-              onClick={() => (isGenerating ? handleCancel() : handleGenerate())}
+              onClick={() => {
+                if (isGenerating) {
+                  handleCancel();
+                } else {
+                  setResultMode("text");
+                  handleGenerate();
+                }
+              }}
               disabled={false}
               className={`px-2.5 py-1.5 rounded-lg text-white text-xs font-medium transition-opacity flex items-center gap-1 shrink-0 active:scale-[0.97] ${isGenerating ? "bg-red-500 hover:bg-red-600" : "bg-accent hover:opacity-90"}`}
             >
