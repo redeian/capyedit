@@ -57,7 +57,7 @@ export function useFileOps() {
     }
   }, []);
 
-  const saveFile = useCallback(async () => {
+  const saveFile = useCallback(async (opts?: { skipGC?: boolean }) => {
     try {
       if (fileState.path) {
         await writeTextFile(fileState.path, fileState.content);
@@ -67,16 +67,19 @@ export function useFileOps() {
           isDirty: false,
         }));
         // Clean up image assets that are no longer referenced by any
-        // document in this directory.
-        const dir = fileState.path.substring(0, fileState.path.lastIndexOf("/"));
-        try {
-          const gcResult = await garbageCollectImages(dir);
-          console.log("Garbage collected images:", gcResult);
-        } catch (err) {
-          console.error("Failed to garbage collect images:", err);
+        // document in this directory — unless skipped (e.g. when another
+        // window has a file in the same directory with unsaved changes).
+        if (!opts?.skipGC) {
+          const dir = fileState.path.substring(0, fileState.path.lastIndexOf("/"));
+          try {
+            const gcResult = await garbageCollectImages(dir);
+            console.log("Garbage collected images:", gcResult);
+          } catch (err) {
+            console.error("Failed to garbage collect images:", err);
+          }
         }
       } else {
-        await saveFileAs();
+        await saveFileAs(opts);
       }
     } catch (err) {
       console.error("Failed to save file:", err);
@@ -84,7 +87,7 @@ export function useFileOps() {
     }
   }, [fileState]);
 
-  const saveFileAs = useCallback(async () => {
+  const saveFileAs = useCallback(async (opts?: { skipGC?: boolean }) => {
     try {
       const path = await save({
         filters: [
@@ -109,13 +112,16 @@ export function useFileOps() {
       }));
 
       // Clean up image assets that are no longer referenced by any
-      // document in this directory.
-      const dir = path.substring(0, path.lastIndexOf("/"));
-      try {
-        const gcResult = await garbageCollectImages(dir);
-        console.log("Garbage collected images:", gcResult);
-      } catch (err) {
-        console.error("Failed to garbage collect images:", err);
+      // document in this directory — unless skipped (e.g. when another
+      // window has a file in the same directory with unsaved changes).
+      if (!opts?.skipGC) {
+        const dir = path.substring(0, path.lastIndexOf("/"));
+        try {
+          const gcResult = await garbageCollectImages(dir);
+          console.log("Garbage collected images:", gcResult);
+        } catch (err) {
+          console.error("Failed to garbage collect images:", err);
+        }
       }
     } catch (err) {
       console.error("Failed to save file as:", err);

@@ -142,6 +142,35 @@ function App() {
     }
   }, [openFile]);
 
+  // ── Safe save wrappers (skip GC when other windows share the directory) ──
+  //
+  // garbageCollectImages(dir) reads only on-disk files to determine which
+  // images are orphaned. If another window has a file in the same directory
+  // with unsaved changes that reference images, those images would be deleted
+  // as "orphaned." To prevent this, we skip GC when multiple windows are open.
+  const handleSaveFile = useCallback(async () => {
+    let skipGC = false;
+    try {
+      const windows = await getAllWebviewWindows();
+      skipGC = windows.length > 1;
+    } catch {
+      // If we can't query windows, skip GC to be safe
+      skipGC = true;
+    }
+    await saveFile({ skipGC });
+  }, [saveFile]);
+
+  const handleSaveFileAs = useCallback(async () => {
+    let skipGC = false;
+    try {
+      const windows = await getAllWebviewWindows();
+      skipGC = windows.length > 1;
+    } catch {
+      skipGC = true;
+    }
+    await saveFileAs({ skipGC });
+  }, [saveFileAs]);
+
   // Track file in recent files whenever fileState.path changes (file opened/loaded)
   useEffect(() => {
     if (fileState.path && fileState.name) {
@@ -362,7 +391,7 @@ function App() {
       else if (mod && e.key === "o") { e.preventDefault(); handleOpenFile(); }
       else if (mod && e.key === "s") {
         e.preventDefault();
-        if (e.shiftKey) saveFileAs(); else saveFile();
+        if (e.shiftKey) handleSaveFileAs(); else handleSaveFile();
       }
       else if (mod && !e.shiftKey && (e.key === "w" || e.key === "W")) { e.preventDefault(); handleCloseWindow(); }
       else if (mod && !e.shiftKey && (e.key === "q" || e.key === "Q")) { e.preventDefault(); handleCloseAllWindows(); }
@@ -428,11 +457,11 @@ function App() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [handleNewFile, handleOpenFile, saveFile, saveFileAs, editor, rawMode, handleCloseWindow, handleCloseAllWindows]);
+  }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleCloseWindow, handleCloseAllWindows]);
 
   // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
-  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages });
-  menuHandlersRef.current = { handleNewFile, handleOpenFile, saveFile, saveFileAs, handleExportPdf, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages };
+  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages });
+  menuHandlersRef.current = { handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages };
 
   useEffect(() => {
     let unlistenNew: UnlistenFn | undefined;
@@ -453,20 +482,29 @@ function App() {
     const setup = async () => {
       const { listen } = await import("@tauri-apps/api/event");
       const h = menuHandlersRef.current;
-      unlistenNew = await listen("menu-new", () => h.handleNewFile());
-      unlistenOpen = await listen("menu-open", () => h.handleOpenFile());
-      unlistenSave = await listen("menu-save", () => h.saveFile());
-      unlistenSaveAs = await listen("menu-save-as", () => h.saveFileAs());
-      unlistenExportPdf = await listen("menu-export-pdf", () => h.handleExportPdf());
-      unlistenCloseWindow = await listen("menu-close-window", () => h.handleCloseWindow());
+
+      // Use window-scoped listeners for per-window actions.
+      // The Rust backend emits these via `emit_to(EventTarget::webview_window(label), ...)`
+      // so only the focused window receives them. Using `getCurrentWebviewWindow().listen()`
+      // provides defense in depth — even if the backend accidentally broadcasts,
+      // only this window's listener fires.
+      const win = getCurrentWebviewWindow();
+      unlistenNew = await win.listen("menu-new", () => h.handleNewFile());
+      unlistenOpen = await win.listen("menu-open", () => h.handleOpenFile());
+      unlistenSave = await win.listen("menu-save", () => h.handleSaveFile());
+      unlistenSaveAs = await win.listen("menu-save-as", () => h.handleSaveFileAs());
+      unlistenExportPdf = await win.listen("menu-export-pdf", () => h.handleExportPdf());
+      unlistenCloseWindow = await win.listen("menu-close-window", () => h.handleCloseWindow());
+      unlistenSidebar = await win.listen("menu-toggle-sidebar", () => setSidebarVisible((v) => !v));
+      unlistenSource = await win.listen("menu-toggle-source", () => h.handleToggleRawMode());
+      unlistenHermes = await win.listen("menu-hermes", () => setHermesDialogOpen(true));
+      unlistenAISettings = await win.listen("menu-ai-settings", () => setAiSettingsOpen(true));
+      unlistenShortcuts = await win.listen("menu-shortcuts", () => setShortcutsHelpOpen(true));
+      unlistenPresent = await win.listen("menu-present", () => setPresentMode(true));
+      unlistenCleanupImages = await win.listen("menu-cleanup-images", () => h.handleCleanupImages());
+
+      // "quit" is the only event that should reach ALL windows — keep it global.
       unlistenQuit = await listen("menu-quit", () => h.handleCloseAllWindows());
-      unlistenSidebar = await listen("menu-toggle-sidebar", () => setSidebarVisible((v) => !v));
-      unlistenSource = await listen("menu-toggle-source", () => h.handleToggleRawMode());
-      unlistenHermes = await listen("menu-hermes", () => setHermesDialogOpen(true));
-      unlistenAISettings = await listen("menu-ai-settings", () => setAiSettingsOpen(true));
-      unlistenShortcuts = await listen("menu-shortcuts", () => setShortcutsHelpOpen(true));
-      unlistenPresent = await listen("menu-present", () => setPresentMode(true));
-      unlistenCleanupImages = await listen("menu-cleanup-images", () => h.handleCleanupImages());
     };
 
     setup();
@@ -498,7 +536,7 @@ function App() {
         onToggleTheme={toggleTheme}
         onNew={handleNewFile}
         onOpen={handleOpenFile}
-        onSave={saveFile}
+        onSave={handleSaveFile}
         onExportPdf={handleExportPdf}
         onToggleSidebar={() => setSidebarVisible((v) => !v)}
         sidebarVisible={sidebarVisible}

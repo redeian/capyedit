@@ -1,4 +1,4 @@
-use tauri::{Emitter, RunEvent, WebviewUrl, WebviewWindowBuilder, menu::{MenuBuilder, SubmenuBuilder, MenuItemBuilder}};
+use tauri::{Emitter, EventTarget, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, menu::{MenuBuilder, SubmenuBuilder, MenuItemBuilder}};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -143,24 +143,96 @@ pub fn run() {
 
       app.set_menu(menu)?;
 
-      // Handle menu events
+      // Handle menu events.
+      //
+      // IMPORTANT: Most menu actions must be scoped to the **focused window only**.
+      // Using `handle.emit()` broadcasts to ALL windows — so clicking "Save" would
+      // save every open document simultaneously, and "Close Window" would close
+      // every window at once. Instead, we emit to the focused window's webview.
+      // Only "quit" remains global (it closes all windows).
+      //
+      // On the frontend, listeners use `getCurrentWebviewWindow().listen()` which
+      // only receives events targeted to that window — providing defense in depth.
       let handle = app.handle().clone();
-      app.on_menu_event(move |_app, event| {
+      app.on_menu_event(move |app_handle, event| {
+        // Get the label of the focused window (if any)
+        let focused_label = app_handle
+          .webview_windows()
+          .into_iter()
+          .find_map(|(label, w)| match w.is_focused() {
+            Ok(true) => Some(label),
+            _ => None,
+          });
+
         match event.id().as_ref() {
-          "new" => { let _ = handle.emit("menu-new", ()); },
-          "open" => { let _ = handle.emit("menu-open", ()); },
-          "save" => { let _ = handle.emit("menu-save", ()); },
-          "save_as" => { let _ = handle.emit("menu-save-as", ()); },
-          "export_pdf" => { let _ = handle.emit("menu-export-pdf", ()); },
-          "close_window" => { let _ = handle.emit("menu-close-window", ()); },
+          // "quit" is the only action that should affect ALL windows
           "quit" => { let _ = handle.emit("menu-quit", ()); },
-          "toggle_sidebar" => { let _ = handle.emit("menu-toggle-sidebar", ()); },
-          "toggle_source" => { let _ = handle.emit("menu-toggle-source", ()); },
-          "ai_settings" => { let _ = handle.emit("menu-ai-settings", ()); },
-          "hermes" => { let _ = handle.emit("menu-hermes", ()); },
-          "cleanup_images" => { let _ = handle.emit("menu-cleanup-images", ()); },
-          "shortcuts" => { let _ = handle.emit("menu-shortcuts", ()); },
-          "present" => { let _ = handle.emit("menu-present", ()); },
+          // All other actions target the focused window only
+          "new" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-new", ());
+            }
+          },
+          "open" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-open", ());
+            }
+          },
+          "save" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-save", ());
+            }
+          },
+          "save_as" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-save-as", ());
+            }
+          },
+          "export_pdf" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-export-pdf", ());
+            }
+          },
+          "close_window" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-close-window", ());
+            }
+          },
+          "toggle_sidebar" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-toggle-sidebar", ());
+            }
+          },
+          "toggle_source" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-toggle-source", ());
+            }
+          },
+          "ai_settings" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-ai-settings", ());
+            }
+          },
+          "hermes" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-hermes", ());
+            }
+          },
+          "cleanup_images" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-cleanup-images", ());
+            }
+          },
+          "shortcuts" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-shortcuts", ());
+            }
+          },
+          "present" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-present", ());
+            }
+          },
           _ => {}
         }
       });
