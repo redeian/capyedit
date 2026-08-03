@@ -47,9 +47,14 @@ export const Sidebar = memo(function Sidebar({
     };
 
     updateHeadings();
-    editor.on("update", updateHeadings);
+    const handleTransaction = ({ transaction }: { transaction: any }) => {
+      if (transaction.docChanged) {
+        updateHeadings();
+      }
+    };
+    editor.on("transaction", handleTransaction);
     return () => {
-      editor.off("update", updateHeadings);
+      editor.off("transaction", handleTransaction);
     };
   }, [editor]);
 

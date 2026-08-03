@@ -56,4 +56,25 @@ test.describe("Recent Files", () => {
 
     await expect(page.getByText("Recent")).not.toBeVisible();
   });
+
+  test("outline updates when opening a file from recent files", async ({ page }) => {
+    const editor = page.locator(".ProseMirror");
+
+    // Open the mock file so it appears in Recent and set the initial outline.
+    await page.locator('button[title*="Open file"]').click();
+    await page.waitForTimeout(500);
+    await expect(page.getByText("Recent")).toBeVisible();
+    await expect(page.locator("nav button")).toContainText("Mock Content");
+
+    // Type a different heading in the editor.
+    await editor.click();
+    await editor.fill("# Typed Heading\n\nSome content.");
+    await expect(page.locator("nav button")).toContainText("Typed Heading");
+
+    // Re-open the same file from Recent — outline should reset to the file's headings.
+    await page.locator('[title="/mock/path/test.md"]').click();
+    await page.waitForTimeout(500);
+    await expect(page.locator("nav button")).toContainText("Mock Content");
+    await expect(page.locator("nav button")).not.toContainText("Typed Heading");
+  });
 });
