@@ -9,12 +9,25 @@ import {
   Terminal,
   Globe,
   Search,
+  FileText,
+  Check,
 } from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
+import PdfPreview from "./PdfPreview";
+import {
+  PDF_THEME_OPTIONS,
+  PDF_FONT_OPTIONS,
+  TABLE_STYLE_OPTIONS,
+  type PdfThemeId,
+  type PdfCustomSettings,
+  type PdfTableStyle,
+} from "../lib/pdfThemes";
+import { getThemeStylesWithCustom } from "../lib/pdfThemeStyles";
 
 interface AISettingsPanelProps {
   open: boolean;
   onClose: () => void;
+  initialCategory?: "ollama" | "hermes" | "pdf";
   url: string;
   models: string[];
   selectedModel: string;
@@ -39,11 +52,22 @@ interface AISettingsPanelProps {
   onHermesConnect: (url?: string) => void;
   onHermesUpdateMode: (mode: "api" | "cli") => void;
   onHermesDetectPath: () => Promise<string | null>;
+  // PDF export props
+  pdfTheme: PdfThemeId;
+  onApplyPdfTheme: (theme: PdfThemeId) => void;
+  pdfCustomSettings: PdfCustomSettings;
+  onUpdatePdfCustomSetting: <K extends keyof PdfCustomSettings>(
+    key: K,
+    value: PdfCustomSettings[K],
+  ) => void;
+  onResetPdfCustomSettings: () => void;
+  onClearPdfCustomSettings: () => void;
 }
 
 const CATEGORIES = [
   { id: "ollama" as const, label: "Ollama", icon: Sparkles },
   { id: "hermes" as const, label: "Hermes Agent", icon: Bot },
+  { id: "pdf" as const, label: "PDF Export", icon: FileText },
 ];
 type CategoryId = (typeof CATEGORIES)[number]["id"];
 
@@ -101,9 +125,43 @@ function SettingRow({
   );
 }
 
+// ─── PDF custom settings controls ────────────────────────────────────────────
+
+function ColorField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value?: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-xs font-medium text-text-muted">{label}</span>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          value={value || "#000000"}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-8 h-8 rounded-md border border-border bg-transparent cursor-pointer p-0.5"
+        />
+        <input
+          type="text"
+          value={value || ""}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="#333333"
+          className="w-24 rounded-lg border border-border bg-bg-primary px-2 py-1 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/40"
+        />
+      </div>
+    </div>
+  );
+}
+
 export const AISettingsPanel = memo(function AISettingsPanel({
   open,
   onClose,
+  initialCategory = "ollama",
   url,
   models,
   selectedModel,
@@ -127,6 +185,12 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   onHermesConnect,
   onHermesUpdateMode,
   onHermesDetectPath,
+  pdfTheme,
+  onApplyPdfTheme,
+  pdfCustomSettings,
+  onUpdatePdfCustomSetting,
+  onResetPdfCustomSettings,
+  onClearPdfCustomSettings,
 }: AISettingsPanelProps) {
   const [localUrl, setLocalUrl] = useState(url);
   const [localHermesUrl, setLocalHermesUrl] = useState(hermesUrl);
@@ -134,7 +198,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   const [localHermesApiKey, setLocalHermesApiKey] = useState(hermesApiKey);
   const [localHermesMode, setLocalHermesMode] = useState(hermesMode);
   const [detecting, setDetecting] = useState(false);
-  const [category, setCategory] = useState<CategoryId>("ollama");
+  const [category, setCategory] = useState<CategoryId>(initialCategory);
   const [query, setQuery] = useState("");
   const urlInputRef = useRef<HTMLInputElement>(null);
   const hermesUrlInputRef = useRef<HTMLInputElement>(null);
@@ -147,7 +211,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
       setLocalHermesPath(hermesCliPath);
       setLocalHermesApiKey(hermesApiKey);
       setLocalHermesMode(hermesMode);
-      setCategory("ollama");
+      setCategory(initialCategory);
       setQuery("");
       // Auto-connect if not yet connected
       if (connectionStatus === "idle") {
@@ -260,7 +324,9 @@ export const AISettingsPanel = memo(function AISettingsPanel({
           <X size={18} />
         </button>
 
-        <div className="max-w-2xl mx-auto px-8 py-8">
+        <div
+          className={`mx-auto px-8 py-8 ${category === "pdf" ? "max-w-5xl" : "max-w-2xl"}`}
+        >
           {category === "ollama" && (
             <section className="space-y-6">
               <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
@@ -581,6 +647,262 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                     Click the <Bot size={12} className="inline text-hermes" /> button in the toolbar to send tasks
                   </li>
                 </ol>
+              </div>
+            </section>
+          )}
+
+          {category === "pdf" && (
+            <section className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+              <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm order-2 lg:order-1">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center">
+                      <FileText size={20} className="text-accent" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-semibold text-text-primary">PDF Export</h3>
+                      <p className="text-xs text-text-muted">Pick a preset, then fine-tune — the preview updates live</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-5 space-y-5">
+
+                  {/* Presets */}
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <h4 className="text-sm font-semibold text-text-primary">Preset theme</h4>
+                      <button
+                        onClick={onResetPdfCustomSettings}
+                        className="text-xs font-medium text-accent hover:underline"
+                      >
+                        Defaults
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {PDF_THEME_OPTIONS.map((theme) => {
+                        const active = pdfTheme === theme.id;
+                        return (
+                          <button
+                            key={theme.id}
+                            onClick={() => onApplyPdfTheme(theme.id)}
+                            title={theme.description}
+                            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all ${
+                              active
+                                ? "border-accent bg-accent/5 text-accent"
+                                : "border-border bg-bg-primary text-text-primary hover:bg-black/5"
+                            }`}
+                          >
+                            <span className="text-sm font-medium">{theme.name}</span>
+                            {active && <Check size={14} className="shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Typography */}
+                  <div className="pt-4 border-t border-border">
+                    <h4 className="text-sm font-semibold text-text-primary mb-3">Typography</h4>
+                    <div className="grid grid-cols-2 gap-4">
+                      <SettingRow label="Font family">
+                        <select
+                          value={pdfCustomSettings.fontFamily ?? "Sarabun"}
+                          onChange={(e) =>
+                            onUpdatePdfCustomSetting(
+                              "fontFamily",
+                              e.target.value as PdfCustomSettings["fontFamily"],
+                            )
+                          }
+                          className={selectClass}
+                        >
+                          {PDF_FONT_OPTIONS.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.name}
+                            </option>
+                          ))}
+                        </select>
+                      </SettingRow>
+
+                      <SettingRow label="Font size">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="range"
+                            min={8}
+                            max={16}
+                            step={0.5}
+                            value={pdfCustomSettings.fontSize ?? 10.5}
+                            onChange={(e) =>
+                              onUpdatePdfCustomSetting("fontSize", Number(e.target.value))
+                            }
+                            className="flex-1 accent-accent"
+                          />
+                          <span className="text-xs tabular-nums text-text-muted w-8 text-right">
+                            {pdfCustomSettings.fontSize ?? 10.5}
+                          </span>
+                        </div>
+                      </SettingRow>
+
+                      <SettingRow label="Line height">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="range"
+                            min={1.0}
+                            max={2.2}
+                            step={0.05}
+                            value={pdfCustomSettings.lineHeight ?? 1.4}
+                            onChange={(e) =>
+                              onUpdatePdfCustomSetting("lineHeight", Number(e.target.value))
+                            }
+                            className="flex-1 accent-accent"
+                          />
+                          <span className="text-xs tabular-nums text-text-muted w-8 text-right">
+                            {(pdfCustomSettings.lineHeight ?? 1.4).toFixed(2)}
+                          </span>
+                        </div>
+                      </SettingRow>
+                    </div>
+
+                    <div className="pt-4 border-t border-border">
+                      <h4 className="text-sm font-semibold text-text-primary mb-3">Colours</h4>
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                        <ColorField
+                          label="Body text"
+                          value={pdfCustomSettings.fontColor}
+                          onChange={(v) => onUpdatePdfCustomSetting("fontColor", v)}
+                        />
+                        <ColorField
+                          label="Headings"
+                          value={pdfCustomSettings.headingColor}
+                          onChange={(v) => onUpdatePdfCustomSetting("headingColor", v)}
+                        />
+                        <ColorField
+                          label="Quote text"
+                          value={pdfCustomSettings.blockquoteColor}
+                          onChange={(v) => onUpdatePdfCustomSetting("blockquoteColor", v)}
+                        />
+                        <ColorField
+                          label="Quote fill"
+                          value={pdfCustomSettings.blockquoteFill}
+                          onChange={(v) => onUpdatePdfCustomSetting("blockquoteFill", v)}
+                        />
+                        <ColorField
+                          label="Code text"
+                          value={pdfCustomSettings.codeColor}
+                          onChange={(v) => onUpdatePdfCustomSetting("codeColor", v)}
+                        />
+                        <ColorField
+                          label="Code fill"
+                          value={pdfCustomSettings.preFill}
+                          onChange={(v) => onUpdatePdfCustomSetting("preFill", v)}
+                        />
+                        <ColorField
+                          label="Links"
+                          value={pdfCustomSettings.linkColor}
+                          onChange={(v) => onUpdatePdfCustomSetting("linkColor", v)}
+                        />
+                        <ColorField
+                          label="Page footer"
+                          value={pdfCustomSettings.footerColor}
+                          onChange={(v) => onUpdatePdfCustomSetting("footerColor", v)}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="pt-4 border-t border-border space-y-4">
+                      <div>
+                        <h4 className="text-sm font-semibold text-text-primary">Tables</h4>
+                        <p className="text-xs text-text-muted">Grid style, borders and header colours</p>
+                      </div>
+
+                      <SettingRow label="Style">
+                        <select
+                          value={pdfCustomSettings.tableStyle ?? "bordered"}
+                          onChange={(e) =>
+                            onUpdatePdfCustomSetting(
+                              "tableStyle",
+                              e.target.value as PdfTableStyle,
+                            )
+                          }
+                          className={selectClass}
+                        >
+                          {TABLE_STYLE_OPTIONS.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.name}
+                            </option>
+                          ))}
+                        </select>
+                      </SettingRow>
+
+                      <SettingRow label="Border weight">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="range"
+                            min={0}
+                            max={2}
+                            step={0.25}
+                            value={pdfCustomSettings.tableBorderWeight ?? 0.25}
+                            onChange={(e) =>
+                              onUpdatePdfCustomSetting("tableBorderWeight", Number(e.target.value))
+                            }
+                            className="flex-1 accent-accent"
+                          />
+                          <span className="text-xs tabular-nums text-text-muted w-8 text-right">
+                            {(pdfCustomSettings.tableBorderWeight ?? 0.25).toFixed(2)}
+                          </span>
+                        </div>
+                      </SettingRow>
+
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                        <ColorField
+                          label="Border color"
+                          value={pdfCustomSettings.tableBorder}
+                          onChange={(v) => onUpdatePdfCustomSetting("tableBorder", v)}
+                        />
+                        <ColorField
+                          label="Header fill"
+                          value={pdfCustomSettings.thFill}
+                          onChange={(v) => onUpdatePdfCustomSetting("thFill", v)}
+                        />
+                        <ColorField
+                          label="Header text"
+                          value={pdfCustomSettings.thText}
+                          onChange={(v) => onUpdatePdfCustomSetting("thText", v)}
+                        />
+                        <ColorField
+                          label="Body text"
+                          value={pdfCustomSettings.tdText}
+                          onChange={(v) => onUpdatePdfCustomSetting("tdText", v)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sticky live preview */}
+              <div className="order-1 lg:order-2 lg:sticky lg:top-6 space-y-3">
+                <div className="rounded-2xl border border-border bg-surface shadow-sm overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+                    <span className="text-xs font-semibold text-text-muted uppercase tracking-wide">
+                      Live preview
+                    </span>
+                    <button
+                      onClick={onClearPdfCustomSettings}
+                      className="text-xs font-medium text-accent hover:underline"
+                    >
+                      Reset theme
+                    </button>
+                  </div>
+                  <div className="bg-black/[0.03] dark:bg-white/[0.03] p-4 flex justify-center">
+                    <PdfPreview
+                      themeStyles={getThemeStylesWithCustom(pdfTheme, pdfCustomSettings)}
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-text-muted text-center px-1">
+                  Updates instantly as you change settings.
+                </p>
               </div>
             </section>
           )}

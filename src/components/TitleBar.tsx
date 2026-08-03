@@ -18,6 +18,7 @@ interface TitleBarProps {
   onToggleRawMode: () => void;
   exporting?: boolean;
   onOpenAISettings: () => void;
+  onOpenPdfSettings?: () => void;
   onOpenShortcutsHelp: () => void;
   aiModel: string;
   hermesConnected: boolean;
@@ -40,6 +41,7 @@ export const TitleBar = memo(function TitleBar({
   onToggleRawMode,
   exporting = false,
   onOpenAISettings,
+  onOpenPdfSettings,
   onOpenShortcutsHelp,
   aiModel,
   hermesConnected,
@@ -179,6 +181,18 @@ export const TitleBar = memo(function TitleBar({
                   <span className="text-[10px] text-text-muted font-mono">⌘J</span>
                 </span>
               </button>
+
+              {onOpenPdfSettings && (
+                <button
+                  onClick={() => { closeMenu(); onOpenPdfSettings(); }}
+                  className="glass-pop-item text-xs"
+                >
+                  <span className="glass-pop-icon">
+                    <FileDown size={14} />
+                  </span>
+                  <span>PDF Export</span>
+                </button>
+              )}
 
               <div className="glass-pop-divider" />
 

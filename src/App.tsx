@@ -12,6 +12,7 @@ import { useFileDrop } from "./hooks/useFileDrop";
 import { useImageCleanup } from "./hooks/useImageCleanup";
 import { useOllama } from "./hooks/useOllama";
 import { useHermes } from "./hooks/useHermes";
+import { usePdfTheme } from "./hooks/usePdfTheme";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
 import { TitleBar } from "./components/TitleBar";
@@ -40,6 +41,7 @@ function App() {
   const [savedScrollTop, setSavedScrollTop] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
+  const [settingsCategory, setSettingsCategory] = useState<"ollama" | "hermes" | "pdf">("ollama");
   const [aiToolbarVisible, setAiToolbarVisible] = useState(false);
   const [selectedText, setSelectedText] = useState("");
   const [aiExpanded, setAiExpanded] = useState(false);
@@ -50,6 +52,7 @@ function App() {
 
   const ollama = useOllama();
   const hermes = useHermes();
+  const { pdfTheme, applyPdfTheme, pdfCustomSettings, updatePdfCustomSetting, resetPdfCustomSettings, clearPdfCustomSettings } = usePdfTheme();
 
   // Compute file directory for image path resolution (memoized)
   const fileDir = useMemo(
@@ -261,6 +264,8 @@ function App() {
       const blob = await exportToPdf(html, {
         title: fileState.name.replace(/\.md$/, ""),
         pageNumbers: true,
+        theme: pdfTheme,
+        custom: pdfCustomSettings,
       });
       const path = await save({
         filters: [{ name: "PDF", extensions: ["pdf"] }],
@@ -278,7 +283,7 @@ function App() {
     } finally {
       setExporting(false);
     }
-  }, [fileState.name]);
+  }, [fileState.name, pdfTheme, pdfCustomSettings]);
 
   // Track editor selection for AI toolbar
   useEffect(() => {
@@ -543,7 +548,14 @@ function App() {
         rawMode={rawMode}
         onToggleRawMode={handleToggleRawMode}
         exporting={exporting}
-        onOpenAISettings={() => setAiSettingsOpen(true)}
+        onOpenAISettings={() => {
+          setSettingsCategory("ollama");
+          setAiSettingsOpen(true);
+        }}
+        onOpenPdfSettings={() => {
+          setSettingsCategory("pdf");
+          setAiSettingsOpen(true);
+        }}
         onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
         aiModel={ollama.settings.model}
         hermesConnected={hermes.connectionStatus === "connected"}
@@ -636,6 +648,7 @@ function App() {
       <AISettingsPanel
         open={aiSettingsOpen}
         onClose={() => setAiSettingsOpen(false)}
+        initialCategory={settingsCategory}
         url={ollama.settings.url}
         models={ollama.models}
         selectedModel={ollama.settings.model}
@@ -659,6 +672,12 @@ function App() {
         onHermesConnect={hermes.connect}
         onHermesUpdateMode={hermes.updateMode}
         onHermesDetectPath={hermes.detectCliPath}
+        pdfTheme={pdfTheme}
+        onApplyPdfTheme={applyPdfTheme}
+        pdfCustomSettings={pdfCustomSettings}
+        onUpdatePdfCustomSetting={updatePdfCustomSetting}
+        onResetPdfCustomSettings={resetPdfCustomSettings}
+        onClearPdfCustomSettings={clearPdfCustomSettings}
       />
 
       {/* Keyboard Shortcuts Help */}
