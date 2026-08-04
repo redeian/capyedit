@@ -4,7 +4,7 @@ import { Copy, Download, Check } from "lucide-react";
 import { writeImage } from "@tauri-apps/plugin-clipboard-manager";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
-import { renderMermaid } from "../lib/mermaid";
+import { renderMermaid, renderMermaidForExport } from "../lib/mermaid";
 
 /** Export resolution scale (3× for crisp, retina-grade output). */
 const EXPORT_SCALE = 3;
@@ -13,22 +13,22 @@ const EXPORT_SCALE = 3;
 const EXPORT_TIMEOUT_MS = 4000;
 
 /**
- * Rasterise a rendered mermaid SVG to a PNG blob at `scale`× resolution.
- * Clones the rendered SVG, stamps explicit pixel dimensions, loads it as an
- * image, draws it onto a canvas and exports PNG. Uses a timeout so it never
+ * Rasterise an export-safe SVG string to a PNG blob at `scale`× resolution.
+ * The SVG is parsed and cloned with explicit pixel dimensions, loaded as an
+ * image, drawn onto a canvas and exported as PNG. Uses a timeout so it never
  * hangs silently.
  */
 async function svgToPngBlob(
-  svgEl: SVGSVGElement,
+  svgString: string,
   scale: number,
 ): Promise<Blob> {
-  // Measure intrinsic size (prefer viewBox; fall back to layout dimensions).
+  const doc = new DOMParser().parseFromString(svgString, "image/svg+xml");
+  const svgEl = doc.documentElement as unknown as SVGSVGElement;
+
+  // Measure intrinsic size (prefer viewBox; fall back to a safe default).
   const vb = svgEl.viewBox?.baseVal;
-  const rect = svgEl.getBoundingClientRect();
-  let w =
-    vb?.width || rect.width || svgEl.clientWidth || 800;
-  let h =
-    vb?.height || rect.height || svgEl.clientHeight || 600;
+  let w = vb?.width || 800;
+  let h = vb?.height || 600;
   if (w <= 0) w = 800;
   if (h <= 0) h = 600;
 
@@ -38,15 +38,14 @@ async function svgToPngBlob(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not create canvas context");
 
-  // Clone the SVG and set explicit pixel dimensions so it renders at full
-  // size, and drop the style so CSS max-width can't cap the output.
+  // Clone the SVG, set explicit pixel dimensions and drop style/max-width.
   const clone = svgEl.cloneNode(true) as SVGSVGElement;
   clone.setAttribute("width", String(canvas.width));
   clone.setAttribute("height", String(canvas.height));
   clone.removeAttribute("style");
-  const svgStr = new XMLSerializer().serializeToString(clone);
+  const outStr = new XMLSerializer().serializeToString(clone);
 
-  const svgBlob = new Blob([svgStr], {
+  const svgBlob = new Blob([outStr], {
     type: "image/svg+xml;charset=utf-8",
   });
   const url = URL.createObjectURL(svgBlob);
@@ -72,12 +71,8 @@ async function svgToPngBlob(
     URL.revokeObjectURL(url);
   }
 
-  // Paint a background matching the SVG (mermaid ships its own background).
-  const bg = getComputedStyle(svgEl).backgroundColor;
-  ctx.fillStyle =
-    bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent"
-      ? bg
-      : "#ffffff";
+  // White background for a clean, paste-ready image.
+  ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
@@ -99,7 +94,6 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const svgRef = useRef<HTMLDivElement>(null);
   const renderIdRef = useRef(0);
 
   // Source is stored in the node attribute (not as text content),
@@ -195,22 +189,32 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
     }
   };
 
-  // Rasterise the currently rendered SVG to a 3× PNG blob.
+  // Rasterise the diagram to a 3× PNG blob. Re-renders mermaid in an
+  // export-safe mode (no foreignObject) so the canvas is not tainted.
   const exportPng = useCallback(async (): Promise<Blob | null> => {
-    const svgEl = svgRef.current?.querySelector("svg");
-    if (!svgEl) {
-      setExportError("No rendered diagram to export");
+    if (!source.trim()) {
+      setExportError("No diagram to export");
       return null;
     }
+    setExportError(null);
     try {
-      setExportError(null);
-      return await svgToPngBlob(svgEl as SVGSVGElement, EXPORT_SCALE);
+      const renderId = `mermaid-export-${renderIdRef.current++}-${Date.now()}`;
+      const result = await renderMermaidForExport(
+        renderId,
+        source,
+        getTheme(),
+      );
+      if (!result.svg) {
+        setExportError(result.error || "Failed to render diagram");
+        return null;
+      }
+      return await svgToPngBlob(result.svg, EXPORT_SCALE);
     } catch (err) {
       console.error("[mermaid] export failed:", err);
       setExportError(err instanceof Error ? err.message : String(err));
       return null;
     }
-  }, []);
+  }, [source, getTheme]);
 
   // Copy the rendered diagram as a PNG image.
   const handleCopyImage = useCallback(
@@ -400,7 +404,6 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
           {/* Rendered diagram */}
           {svg && !showSource && (
             <div
-              ref={svgRef}
               className="mermaid-svg-container p-4 flex justify-center overflow-x-auto"
               dangerouslySetInnerHTML={{ __html: svg }}
             />

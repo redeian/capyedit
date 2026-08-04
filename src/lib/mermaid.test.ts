@@ -12,7 +12,7 @@ vi.mock("mermaid", () => ({
   },
 }));
 
-import { initMermaid, reinitMermaid, renderMermaid, __resetMermaidInit } from "./mermaid";
+import { initMermaid, reinitMermaid, renderMermaid, renderMermaidForExport, __resetMermaidInit } from "./mermaid";
 
 describe("mermaid", () => {
   beforeEach(() => {
@@ -75,6 +75,30 @@ describe("mermaid", () => {
 
       const result = await renderMermaid("flow-3", "invalid", "light");
       expect(result).toEqual({ svg: null, error: "string error" });
+    });
+  });
+
+  describe("renderMermaidForExport", () => {
+    it("renders with htmlLabels:false then restores the interactive config", async () => {
+      mockRender.mockResolvedValue({ svg: "<svg>export</svg>" });
+
+      const result = await renderMermaidForExport("exp-1", "graph TD; A-->B", "light");
+
+      expect(result).toEqual({ svg: "<svg>export</svg>", error: null });
+      expect(mockRender).toHaveBeenCalledTimes(1);
+      // First initialize disables html labels (canvas-safe), second restores them.
+      expect(mockInitialize).toHaveBeenNthCalledWith(1, expect.objectContaining({ htmlLabels: false }));
+      expect(mockInitialize).toHaveBeenNthCalledWith(2, expect.objectContaining({ htmlLabels: true }));
+    });
+
+    it("returns an error and still restores config when rendering fails", async () => {
+      mockRender.mockRejectedValue(new Error("boom"));
+
+      const result = await renderMermaidForExport("exp-2", "bad", "green");
+
+      expect(result).toEqual({ svg: null, error: "boom" });
+      expect(mockInitialize).toHaveBeenNthCalledWith(1, expect.objectContaining({ htmlLabels: false, theme: "forest" }));
+      expect(mockInitialize).toHaveBeenNthCalledWith(2, expect.objectContaining({ htmlLabels: true }));
     });
   });
 });

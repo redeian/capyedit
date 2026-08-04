@@ -6,12 +6,13 @@ import { writeFile } from "@tauri-apps/plugin-fs";
 import { MermaidNodeView } from "./MermaidNodeView";
 
 // Stub the mermaid renderer so the node view resolves a simple SVG synchronously.
-vi.mock("../lib/mermaid", () => ({
-  renderMermaid: vi.fn().mockResolvedValue({
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" width="100" height="50"><rect width="100" height="50" fill="#ffffff"/><text x="50" y="25">A --&gt; B</text></svg>`,
-    error: null,
-  }),
-}));
+vi.mock("../lib/mermaid", () => {
+  const MOCK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" width="100" height="50"><rect width="100" height="50" fill="#ffffff"/><text x="50" y="25">A --&gt; B</text></svg>`;
+  return {
+    renderMermaid: vi.fn().mockResolvedValue({ svg: MOCK_SVG, error: null }),
+    renderMermaidForExport: vi.fn().mockResolvedValue({ svg: MOCK_SVG, error: null }),
+  };
+});
 
 // jsdom has no canvas toBlob/2d drawing for SVG rasterisation. Stub canvas so
 // svgToPngBlob produces a real Blob without touching a real 2d context.

@@ -51,17 +51,28 @@ const themeMap: Record<string, MermaidTheme> = {
   green: "forest",
 };
 
-export async function initMermaid(theme: string = "light"): Promise<void> {
-  if (initialized) return;
-  const mermaid = await getMermaid();
-  mermaid.initialize({
+const DEFAULT_FONT =
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+
+/** Build the mermaid.initialize config for a given theme and label mode. */
+function buildInitConfig(
+  theme: string,
+  htmlLabels: boolean,
+): import("mermaid").MermaidConfig {
+  return {
     startOnLoad: false,
     theme: themeMap[theme] || "default",
     securityLevel: "strict",
-    fontFamily:
-      "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    fontFamily: DEFAULT_FONT,
     suppressErrorRendering: true,
-  });
+    htmlLabels,
+  };
+}
+
+export async function initMermaid(theme: string = "light"): Promise<void> {
+  if (initialized) return;
+  const mermaid = await getMermaid();
+  mermaid.initialize(buildInitConfig(theme, true));
   initialized = true;
 }
 
@@ -108,5 +119,43 @@ export async function renderMermaid(
     // Always clean up orphaned DOM elements Mermaid may have left behind,
     // especially on parse errors where Mermaid throws before its own cleanup.
     cleanupOrphans(id);
+  }
+}
+
+/**
+ * Render mermaid source to an export-safe SVG string.
+ *
+ * On-screen rendering uses HTML labels (`htmlLabels: true`), which produce
+ * `<foreignObject>` nodes. Drawing those onto a canvas taints it and `toBlob`
+ * fails with a SecurityError, so exporting them directly is impossible. This
+ * re-renders the same diagram with `htmlLabels: false` (plain `<text>` labels,
+ * no foreignObject), which rasterises cleanly, then restores the interactive
+ * config so on-screen rendering is unchanged.
+ */
+export async function renderMermaidForExport(
+  id: string,
+  source: string,
+  theme: string = "light",
+): Promise<MermaidRenderResult> {
+  const mermaid = await getMermaid();
+  const container = getRenderContainer();
+
+  // Switch to SVG-text labels for a canvas-safe export.
+  initialized = false;
+  mermaid.initialize(buildInitConfig(theme, false));
+  initialized = true;
+
+  try {
+    const { svg } = await mermaid.render(id, source, container);
+    return { svg, error: null };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { svg: null, error: message };
+  } finally {
+    cleanupOrphans(id);
+    // Restore the interactive HTML-label config for on-screen rendering.
+    initialized = false;
+    mermaid.initialize(buildInitConfig(theme, true));
+    initialized = true;
   }
 }
