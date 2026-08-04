@@ -9,19 +9,28 @@ import { renderMermaid } from "../lib/mermaid";
 /** Export resolution scale (3× for crisp, retina-grade output). */
 const EXPORT_SCALE = 3;
 
+/** Cap how long we wait for the SVG image to rasterise before failing. */
+const EXPORT_TIMEOUT_MS = 4000;
+
 /**
  * Rasterise a rendered mermaid SVG to a PNG blob at `scale`× resolution.
- * The SVG is re-serialised with explicit pixel dimensions so the image renders
- * at the target size, then drawn onto a canvas and exported as PNG.
+ * Clones the rendered SVG, stamps explicit pixel dimensions, loads it as an
+ * image, draws it onto a canvas and exports PNG. Uses a timeout so it never
+ * hangs silently.
  */
 async function svgToPngBlob(
   svgEl: SVGSVGElement,
   scale: number,
 ): Promise<Blob> {
-  // Measure the intrinsic size (prefer the viewBox, fall back to layout size).
+  // Measure intrinsic size (prefer viewBox; fall back to layout dimensions).
   const vb = svgEl.viewBox?.baseVal;
-  const w = vb?.width || svgEl.clientWidth || 800;
-  const h = vb?.height || svgEl.clientHeight || 600;
+  const rect = svgEl.getBoundingClientRect();
+  let w =
+    vb?.width || rect.width || svgEl.clientWidth || 800;
+  let h =
+    vb?.height || rect.height || svgEl.clientHeight || 600;
+  if (w <= 0) w = 800;
+  if (h <= 0) h = 600;
 
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(w * scale);
@@ -29,42 +38,48 @@ async function svgToPngBlob(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not create canvas context");
 
-  // Serialise the SVG, stripping size-related attrs so we can inject explicit
-  // pixel dimensions and avoid CSS max-width capping the rendered size.
-  let svgStr = new XMLSerializer().serializeToString(svgEl);
-  svgStr = svgStr.replace(/<svg\b[^>]*>/, (openTag) => {
-    const cleaned = openTag
-      .replace(/\s(width|height)="[^"]*"/g, "")
-      .replace(/\sstyle="[^"]*"/, "");
-    return cleaned.replace(
-      /^<svg\b/,
-      `<svg width="${canvas.width}" height="${canvas.height}"`,
-    );
-  });
+  // Clone the SVG and set explicit pixel dimensions so it renders at full
+  // size, and drop the style so CSS max-width can't cap the output.
+  const clone = svgEl.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute("width", String(canvas.width));
+  clone.setAttribute("height", String(canvas.height));
+  clone.removeAttribute("style");
+  const svgStr = new XMLSerializer().serializeToString(clone);
 
   const svgBlob = new Blob([svgStr], {
     type: "image/svg+xml;charset=utf-8",
   });
   const url = URL.createObjectURL(svgBlob);
+  let img: HTMLImageElement;
   try {
-    const img = new Image();
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error("Failed to load rendered SVG"));
-      img.src = url;
+    img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      const timer = setTimeout(
+        () => reject(new Error("Timed out rasterising the diagram")),
+        EXPORT_TIMEOUT_MS,
+      );
+      i.onload = () => {
+        clearTimeout(timer);
+        resolve(i);
+      };
+      i.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error("Failed to load the rendered diagram"));
+      };
+      i.src = url;
     });
-
-    // Paint a background matching the SVG (mermaid ships its own background).
-    const bg = getComputedStyle(svgEl).backgroundColor;
-    ctx.fillStyle =
-      bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent"
-        ? bg
-        : "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   } finally {
     URL.revokeObjectURL(url);
   }
+
+  // Paint a background matching the SVG (mermaid ships its own background).
+  const bg = getComputedStyle(svgEl).backgroundColor;
+  ctx.fillStyle =
+    bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent"
+      ? bg
+      : "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
@@ -81,6 +96,7 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
   const [editing, setEditing] = useState(false);
   const [editCode, setEditCode] = useState("");
   const [copied, setCopied] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const svgRef = useRef<HTMLDivElement>(null);
@@ -190,50 +206,79 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
       setExportError(null);
       return await svgToPngBlob(svgEl as SVGSVGElement, EXPORT_SCALE);
     } catch (err) {
-      setExportError(`Export failed: ${err}`);
+      console.error("[mermaid] export failed:", err);
+      setExportError(err instanceof Error ? err.message : String(err));
       return null;
     }
   }, []);
 
   // Copy the rendered diagram as a PNG image.
-  const handleCopyImage = async () => {
-    const blob = await exportPng();
-    if (!blob) return;
-    try {
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      try {
-        await writeImage(bytes);
-      } catch {
-        // Fall back to the web Clipboard API (Chromium / browsers).
-        await navigator.clipboard.write([
-          new ClipboardItem({ "image/png": blob }),
-        ]);
-      }
-      setCopied(true);
+  const handleCopyImage = useCallback(
+    async (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (exporting) return;
+      setExporting(true);
+      setCopied(false);
       setExportError(null);
-      setTimeout(() => setCopied(false), 1500);
-    } catch (err) {
-      setExportError(`Copy failed: ${err}`);
-    }
-  };
+      try {
+        const blob = await exportPng();
+        if (!blob) return;
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+
+        // Prefer the Tauri clipboard plugin, then the web Clipboard API.
+        try {
+          await writeImage(bytes);
+        } catch {
+          if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+            await navigator.clipboard.write([
+              new ClipboardItem({ "image/png": blob }),
+            ]);
+          } else {
+            throw new Error(
+              "Image clipboard unavailable (clipboard.writeImage is not supported here)",
+            );
+          }
+        }
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1600);
+      } catch (err) {
+        console.error("[mermaid] copy failed:", err);
+        setExportError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setExporting(false);
+      }
+    },
+    [exporting, exportPng],
+  );
 
   // Download the rendered diagram as a PNG file (via the native save dialog).
-  const handleDownloadImage = async () => {
-    const blob = await exportPng();
-    if (!blob) return;
-    try {
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      const path = await save({
-        filters: [{ name: "PNG Image", extensions: ["png"] }],
-        defaultPath: "diagram.png",
-      });
-      if (!path) return;
-      await writeFile(path, bytes);
+  const handleDownloadImage = useCallback(
+    async (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (exporting) return;
+      setExporting(true);
       setExportError(null);
-    } catch (err) {
-      setExportError(`Download failed: ${err}`);
-    }
-  };
+      try {
+        const blob = await exportPng();
+        if (!blob) return;
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const path = await save({
+          filters: [{ name: "PNG Image", extensions: ["png"] }],
+          defaultPath: "diagram.png",
+        });
+        if (!path) return;
+        await writeFile(path, bytes);
+      } catch (err) {
+        console.error("[mermaid] download failed:", err);
+        setExportError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setExporting(false);
+      }
+    },
+    [exporting, exportPng],
+  );
 
   return (
     <NodeViewWrapper
@@ -245,49 +290,56 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
       onDoubleClick={handleDoubleClick}
     >
       {/* Header bar */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-bg-sidebar rounded-t-lg">
+      <div
+        className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-border bg-bg-sidebar rounded-t-lg"
+        contentEditable={false}
+      >
         <div className="flex items-center gap-2">
           <svg viewBox="0 0 24 24" width="14" height="14" className="text-accent" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
           </svg>
           <span className="text-xs font-medium text-text-muted">mermaid</span>
           {error && <span className="text-[10px] text-red-500">— render error</span>}
+          {exportError && (
+            <span className="text-[10px] text-red-500 truncate max-w-[220px]" title={exportError}>
+              — {exportError}
+            </span>
+          )}
         </div>
         {!editing && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             {svg && !showSource && (
               <div className="flex items-center gap-1">
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleCopyImage();
-                  }}
+                  type="button"
+                  onClick={handleCopyImage}
+                  disabled={exporting}
                   title="Copy rendered diagram as PNG (3×)"
-                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-black/5 hover:bg-black/10 text-text-muted hover:text-text-primary transition-colors"
+                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-black/5 hover:bg-black/10 text-text-muted hover:text-text-primary transition-colors disabled:opacity-50"
                 >
                   {copied ? (
                     <Check size={11} className="text-green-600" />
                   ) : (
-                    <Copy size={11} />
+                    <Copy size={11} className={exporting ? "animate-pulse" : ""} />
                   )}
-                  {copied ? "Copied" : "Copy"}
+                  {copied ? "Copied" : exporting ? "Exporting…" : "Copy"}
                 </button>
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDownloadImage();
-                  }}
+                  type="button"
+                  onClick={handleDownloadImage}
+                  disabled={exporting}
                   title="Download rendered diagram as PNG (3×)"
-                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-black/5 hover:bg-black/10 text-text-muted hover:text-text-primary transition-colors"
+                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-black/5 hover:bg-black/10 text-text-muted hover:text-text-primary transition-colors disabled:opacity-50"
                 >
-                  <Download size={11} />
-                  Download
+                  <Download size={11} className={exporting ? "animate-pulse" : ""} />
+                  {exporting ? "Exporting…" : "Download"}
                 </button>
               </div>
             )}
             <div className="flex items-center bg-black/5 rounded-md p-0.5">
             <button
-              onClick={(e) => { e.stopPropagation(); setShowSource(false); }}
+              type="button"
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowSource(false); }}
               className={`text-[10px] px-2 py-0.5 rounded transition-colors ${
                 !showSource
                   ? "bg-surface text-text-primary shadow-sm font-medium"
@@ -298,7 +350,8 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
               Diagram
             </button>
             <button
-              onClick={(e) => { e.stopPropagation(); setShowSource(true); }}
+              type="button"
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowSource(true); }}
               className={`text-[10px] px-2 py-0.5 rounded transition-colors ${
                 showSource
                   ? "bg-surface text-text-primary shadow-sm font-medium"
@@ -376,9 +429,6 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
       {!editing && (
         <div className="px-3 py-1 border-t border-border text-[10px] text-text-muted/60 flex items-center gap-2">
           <span>Double-click to edit</span>
-          {exportError && (
-            <span className="text-red-500 ml-auto">{exportError}</span>
-          )}
         </div>
       )}
     </NodeViewWrapper>
