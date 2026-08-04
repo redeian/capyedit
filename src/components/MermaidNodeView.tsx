@@ -1,6 +1,78 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
+import { Copy, Download, Check } from "lucide-react";
+import { writeImage } from "@tauri-apps/plugin-clipboard-manager";
+import { save } from "@tauri-apps/plugin-dialog";
+import { writeFile } from "@tauri-apps/plugin-fs";
 import { renderMermaid } from "../lib/mermaid";
+
+/** Export resolution scale (3× for crisp, retina-grade output). */
+const EXPORT_SCALE = 3;
+
+/**
+ * Rasterise a rendered mermaid SVG to a PNG blob at `scale`× resolution.
+ * The SVG is re-serialised with explicit pixel dimensions so the image renders
+ * at the target size, then drawn onto a canvas and exported as PNG.
+ */
+async function svgToPngBlob(
+  svgEl: SVGSVGElement,
+  scale: number,
+): Promise<Blob> {
+  // Measure the intrinsic size (prefer the viewBox, fall back to layout size).
+  const vb = svgEl.viewBox?.baseVal;
+  const w = vb?.width || svgEl.clientWidth || 800;
+  const h = vb?.height || svgEl.clientHeight || 600;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not create canvas context");
+
+  // Serialise the SVG, stripping size-related attrs so we can inject explicit
+  // pixel dimensions and avoid CSS max-width capping the rendered size.
+  let svgStr = new XMLSerializer().serializeToString(svgEl);
+  svgStr = svgStr.replace(/<svg\b[^>]*>/, (openTag) => {
+    const cleaned = openTag
+      .replace(/\s(width|height)="[^"]*"/g, "")
+      .replace(/\sstyle="[^"]*"/, "");
+    return cleaned.replace(
+      /^<svg\b/,
+      `<svg width="${canvas.width}" height="${canvas.height}"`,
+    );
+  });
+
+  const svgBlob = new Blob([svgStr], {
+    type: "image/svg+xml;charset=utf-8",
+  });
+  const url = URL.createObjectURL(svgBlob);
+  try {
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error("Failed to load rendered SVG"));
+      img.src = url;
+    });
+
+    // Paint a background matching the SVG (mermaid ships its own background).
+    const bg = getComputedStyle(svgEl).backgroundColor;
+    ctx.fillStyle =
+      bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent"
+        ? bg
+        : "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+
+  return await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("Canvas toBlob returned null"))),
+      "image/png",
+    );
+  });
+}
 
 export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProps) {
   const [svg, setSvg] = useState<string | null>(null);
@@ -8,7 +80,10 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
   const [showSource, setShowSource] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editCode, setEditCode] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const svgRef = useRef<HTMLDivElement>(null);
   const renderIdRef = useRef(0);
 
   // Source is stored in the node attribute (not as text content),
@@ -104,6 +179,62 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
     }
   };
 
+  // Rasterise the currently rendered SVG to a 3× PNG blob.
+  const exportPng = useCallback(async (): Promise<Blob | null> => {
+    const svgEl = svgRef.current?.querySelector("svg");
+    if (!svgEl) {
+      setExportError("No rendered diagram to export");
+      return null;
+    }
+    try {
+      setExportError(null);
+      return await svgToPngBlob(svgEl as SVGSVGElement, EXPORT_SCALE);
+    } catch (err) {
+      setExportError(`Export failed: ${err}`);
+      return null;
+    }
+  }, []);
+
+  // Copy the rendered diagram as a PNG image.
+  const handleCopyImage = async () => {
+    const blob = await exportPng();
+    if (!blob) return;
+    try {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      try {
+        await writeImage(bytes);
+      } catch {
+        // Fall back to the web Clipboard API (Chromium / browsers).
+        await navigator.clipboard.write([
+          new ClipboardItem({ "image/png": blob }),
+        ]);
+      }
+      setCopied(true);
+      setExportError(null);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (err) {
+      setExportError(`Copy failed: ${err}`);
+    }
+  };
+
+  // Download the rendered diagram as a PNG file (via the native save dialog).
+  const handleDownloadImage = async () => {
+    const blob = await exportPng();
+    if (!blob) return;
+    try {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const path = await save({
+        filters: [{ name: "PNG Image", extensions: ["png"] }],
+        defaultPath: "diagram.png",
+      });
+      if (!path) return;
+      await writeFile(path, bytes);
+      setExportError(null);
+    } catch (err) {
+      setExportError(`Download failed: ${err}`);
+    }
+  };
+
   return (
     <NodeViewWrapper
       className={`mermaid-block my-4 rounded-lg border-2 transition-colors ${
@@ -123,7 +254,38 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
           {error && <span className="text-[10px] text-red-500">— render error</span>}
         </div>
         {!editing && (
-          <div className="flex items-center bg-black/5 rounded-md p-0.5">
+          <div className="flex items-center gap-1.5">
+            {svg && !showSource && (
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleCopyImage();
+                  }}
+                  title="Copy rendered diagram as PNG (3×)"
+                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-black/5 hover:bg-black/10 text-text-muted hover:text-text-primary transition-colors"
+                >
+                  {copied ? (
+                    <Check size={11} className="text-green-600" />
+                  ) : (
+                    <Copy size={11} />
+                  )}
+                  {copied ? "Copied" : "Copy"}
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDownloadImage();
+                  }}
+                  title="Download rendered diagram as PNG (3×)"
+                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-black/5 hover:bg-black/10 text-text-muted hover:text-text-primary transition-colors"
+                >
+                  <Download size={11} />
+                  Download
+                </button>
+              </div>
+            )}
+            <div className="flex items-center bg-black/5 rounded-md p-0.5">
             <button
               onClick={(e) => { e.stopPropagation(); setShowSource(false); }}
               className={`text-[10px] px-2 py-0.5 rounded transition-colors ${
@@ -146,6 +308,7 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
             >
               Source
             </button>
+            </div>
           </div>
         )}
       </div>
@@ -184,6 +347,7 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
           {/* Rendered diagram */}
           {svg && !showSource && (
             <div
+              ref={svgRef}
               className="mermaid-svg-container p-4 flex justify-center overflow-x-auto"
               dangerouslySetInnerHTML={{ __html: svg }}
             />
@@ -212,6 +376,9 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
       {!editing && (
         <div className="px-3 py-1 border-t border-border text-[10px] text-text-muted/60 flex items-center gap-2">
           <span>Double-click to edit</span>
+          {exportError && (
+            <span className="text-red-500 ml-auto">{exportError}</span>
+          )}
         </div>
       )}
     </NodeViewWrapper>
