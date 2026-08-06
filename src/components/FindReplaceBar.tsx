@@ -54,6 +54,9 @@ export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose, op
   const currentIndexRef = useRef(0);
   matchesRef.current = matches;
   currentIndexRef.current = currentIndex;
+  // Set while we dispatch our own selection/decorations transaction, so the
+  // update listener below doesn't re-search in response to our own dispatch.
+  const suppressRescanRef = useRef(false);
 
   // Register the highlight plugin while the bar is open.
   useEffect(() => {
@@ -110,6 +113,25 @@ export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose, op
     setCurrentIndex(0);
   }, [open, editor, searchQuery, caseSensitive]);
 
+  // Re-search whenever the document changes (e.g. the user edits text directly
+  // in the editor). Without this, `matches` holds stale positions after an edit
+  // and the highlight/selection drift off by the amount edited.
+  useEffect(() => {
+    if (!open || !editor || editor.isDestroyed) return;
+    const onUpdate = () => {
+      if (suppressRescanRef.current) return;
+      const found = searchDoc(editor, searchQuery, caseSensitive);
+      setMatches(found);
+      setCurrentIndex((prev) =>
+        found.length === 0 ? 0 : Math.min(prev, found.length - 1),
+      );
+    };
+    editor.on("update", onUpdate);
+    return () => {
+      editor.off("update", onUpdate);
+    };
+  }, [open, editor, searchQuery, caseSensitive]);
+
   // ── Single atomic dispatch: decorations + selection + scroll ──
   // Runs whenever matches or currentIndex change.
   useEffect(() => {
@@ -145,7 +167,9 @@ export const FindReplaceBar = memo(function FindReplaceBar({ editor, onClose, op
         tr.setSelection(TextSelection.create(editor.state.doc, m.from, m.to));
       }
     }
+    suppressRescanRef.current = true;
     editor.view.dispatch(tr);
+    suppressRescanRef.current = false;
 
     // Manually scroll the outer container so the match is centered in view.
     // ProseMirror's built-in scrollIntoView only scrolls its own editable div,

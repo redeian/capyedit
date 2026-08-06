@@ -133,6 +133,12 @@ export function TipTapEditor({
         class:
           "prose prose-sm max-w-none focus:outline-none min-h-full px-8 py-6",
       },
+      // ProseMirror's default clipboard serializer joins block nodes with
+      // "\n\n" (a blank line between every paragraph), which makes copied
+      // text come out with extra blank lines. Join with a single "\n" so
+      // the copy matches what's on screen.
+      clipboardTextSerializer: (slice) =>
+        slice.content.textBetween(0, slice.content.size, "\n"),
       handleKeyDown: (view, event) => {
         // ── Tab / Shift-Tab: keep focus inside the editor ──
         // The browser's default Tab action moves focus to the next focusable
