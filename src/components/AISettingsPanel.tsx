@@ -67,7 +67,7 @@ interface AISettingsPanelProps {
 const CATEGORIES = [
   { id: "ollama" as const, label: "Ollama", icon: Sparkles },
   { id: "hermes" as const, label: "Hermes Agent", icon: Bot },
-  { id: "pdf" as const, label: "PDF Export", icon: FileText },
+  { id: "pdf" as const, label: "Export", icon: FileText },
 ];
 type CategoryId = (typeof CATEGORIES)[number]["id"];
 
@@ -660,8 +660,8 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                       <FileText size={20} className="text-accent" />
                     </div>
                     <div>
-                      <h3 className="text-base font-semibold text-text-primary">PDF Export</h3>
-                      <p className="text-xs text-text-muted">Pick a preset, then fine-tune — the preview updates live</p>
+                      <h3 className="text-base font-semibold text-text-primary">Export</h3>
+                      <p className="text-xs text-text-muted">Theme for PDF &amp; Word export — pick a preset, then fine-tune (preview updates live)</p>
                     </div>
                   </div>
                 </div>

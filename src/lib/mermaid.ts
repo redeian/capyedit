@@ -159,3 +159,112 @@ export async function renderMermaidForExport(
     initialized = true;
   }
 }
+
+// ─── Rasterisation helpers (shared with the node view and exports) ───────────
+
+/** Export resolution scale (3× for crisp, retina-grade output). */
+const EXPORT_SCALE = 3;
+
+/** Cap how long we wait for the SVG image to rasterise before failing. */
+const EXPORT_TIMEOUT_MS = 4000;
+
+/**
+ * Rasterise an export-safe SVG string to a PNG blob at `scale`× resolution.
+ * The SVG is parsed and cloned with explicit pixel dimensions, loaded as an
+ * image, drawn onto a canvas and exported as PNG. Uses a timeout so it never
+ * hangs silently.
+ */
+export async function svgToPngBlob(
+  svgString: string,
+  scale: number = EXPORT_SCALE,
+): Promise<Blob> {
+  const doc = new DOMParser().parseFromString(svgString, "image/svg+xml");
+  const svgEl = doc.documentElement as unknown as SVGSVGElement;
+
+  // Measure intrinsic size (prefer viewBox; fall back to a safe default).
+  const vb = svgEl.viewBox?.baseVal;
+  let w = vb?.width || 800;
+  let h = vb?.height || 600;
+  if (w <= 0) w = 800;
+  if (h <= 0) h = 600;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Could not create canvas context");
+
+  // Clone the SVG, set explicit pixel dimensions and drop style/max-width.
+  const clone = svgEl.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute("width", String(canvas.width));
+  clone.setAttribute("height", String(canvas.height));
+  clone.removeAttribute("style");
+  const outStr = new XMLSerializer().serializeToString(clone);
+
+  const svgBlob = new Blob([outStr], {
+    type: "image/svg+xml;charset=utf-8",
+  });
+  const url = URL.createObjectURL(svgBlob);
+  let img: HTMLImageElement;
+  try {
+    img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      const timer = setTimeout(
+        () => reject(new Error("Timed out rasterising the diagram")),
+        EXPORT_TIMEOUT_MS,
+      );
+      i.onload = () => {
+        clearTimeout(timer);
+        resolve(i);
+      };
+      i.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error("Failed to load the rendered diagram"));
+      };
+      i.src = url;
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+
+  // White background for a clean, paste-ready image.
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+  return await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("Canvas toBlob returned null"))),
+      "image/png",
+    );
+  });
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Render mermaid source to a PNG data URL (for embedding in exports).
+ * Returns null if rendering fails.
+ */
+export async function renderMermaidToDataUrl(
+  source: string,
+  theme: string = "light",
+): Promise<string | null> {
+  if (!source.trim()) return null;
+  const id = `mermaid-export-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const result = await renderMermaidForExport(id, source, theme);
+  if (!result.svg) return null;
+  try {
+    const blob = await svgToPngBlob(result.svg);
+    return await blobToDataUrl(blob);
+  } catch {
+    return null;
+  }
+}

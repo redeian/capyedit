@@ -11,6 +11,7 @@ vi.mock("../lib/mermaid", () => {
   return {
     renderMermaid: vi.fn().mockResolvedValue({ svg: MOCK_SVG, error: null }),
     renderMermaidForExport: vi.fn().mockResolvedValue({ svg: MOCK_SVG, error: null }),
+    svgToPngBlob: vi.fn().mockResolvedValue(new Blob(["png"], { type: "image/png" })),
   };
 });
 

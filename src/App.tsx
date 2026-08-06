@@ -39,7 +39,7 @@ function App() {
   const [rawMode, setRawMode] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [savedScrollTop, setSavedScrollTop] = useState(0);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<"pdf" | "word" | null>(null);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [settingsCategory, setSettingsCategory] = useState<"ollama" | "hermes" | "pdf">("ollama");
   const [aiToolbarVisible, setAiToolbarVisible] = useState(false);
@@ -254,36 +254,56 @@ function App() {
     }
   }, [handleLoadFile]);
 
-  // PDF export (lazy-loaded)
-  const handleExportPdf = useCallback(async () => {
-    if (!editorRef.current) return;
-    setExporting(true);
-    try {
-      const { exportToPdf } = await import("./lib/pdf");
-      const html = editorRef.current.getHTML();
-      const blob = await exportToPdf(html, {
-        title: fileState.name.replace(/\.md$/, ""),
-        pageNumbers: true,
-        theme: pdfTheme,
-        custom: pdfCustomSettings,
-      });
-      const path = await save({
-        filters: [{ name: "PDF", extensions: ["pdf"] }],
-        defaultPath: fileState.name.replace(/\.md$/, "") + ".pdf",
-      });
-      if (!path) {
-        setExporting(false);
-        return;
+  // PDF / Word export (lazy-loaded)
+  const runExport = useCallback(
+    async (format: "pdf" | "word") => {
+      if (!editorRef.current) return;
+      setExporting(format);
+      try {
+        const html = editorRef.current.getHTML();
+        const baseName = fileState.name.replace(/\.md$/, "");
+        const options = {
+          title: baseName,
+          pageNumbers: true,
+          theme: pdfTheme,
+          custom: pdfCustomSettings,
+        };
+        let blob: Blob;
+        let filter: { name: string; extensions: string[] };
+        if (format === "pdf") {
+          const { exportToPdf } = await import("./lib/pdf");
+          blob = await exportToPdf(html, options);
+          filter = { name: "PDF", extensions: ["pdf"] };
+        } else {
+          const { exportToWord } = await import("./lib/word");
+          blob = await exportToWord(html, options);
+          filter = { name: "Word Document", extensions: ["docx"] };
+        }
+        const path = await save({
+          filters: [filter],
+          defaultPath: `${baseName}.${filter.extensions[0]}`,
+        });
+        if (!path) {
+          setExporting(null);
+          return;
+        }
+        const arrayBuffer = await blob.arrayBuffer();
+        await writeFile(path, new Uint8Array(arrayBuffer));
+        setNotification(null);
+      } catch (err) {
+        setNotification({
+          message: `${format === "pdf" ? "PDF" : "Word"} export failed: ${err}`,
+          kind: "error",
+        });
+      } finally {
+        setExporting(null);
       }
-      const arrayBuffer = await blob.arrayBuffer();
-      await writeFile(path, new Uint8Array(arrayBuffer));
-      setNotification(null);
-    } catch (err) {
-      setNotification({ message: `PDF export failed: ${err}`, kind: "error" });
-    } finally {
-      setExporting(false);
-    }
-  }, [fileState.name, pdfTheme, pdfCustomSettings]);
+    },
+    [fileState.name, pdfTheme, pdfCustomSettings],
+  );
+
+  const handleExportPdf = useCallback(() => runExport("pdf"), [runExport]);
+  const handleExportWord = useCallback(() => runExport("word"), [runExport]);
 
   // Track editor selection for AI toolbar
   useEffect(() => {
@@ -465,8 +485,8 @@ function App() {
   }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleCloseWindow, handleCloseAllWindows]);
 
   // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
-  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages });
-  menuHandlersRef.current = { handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages };
+  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages });
+  menuHandlersRef.current = { handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages };
 
   useEffect(() => {
     let unlistenNew: UnlistenFn | undefined;
@@ -474,6 +494,7 @@ function App() {
     let unlistenSave: UnlistenFn | undefined;
     let unlistenSaveAs: UnlistenFn | undefined;
     let unlistenExportPdf: UnlistenFn | undefined;
+    let unlistenExportWord: UnlistenFn | undefined;
     let unlistenCloseWindow: UnlistenFn | undefined;
     let unlistenQuit: UnlistenFn | undefined;
     let unlistenSidebar: UnlistenFn | undefined;
@@ -499,6 +520,7 @@ function App() {
       unlistenSave = await win.listen("menu-save", () => h.handleSaveFile());
       unlistenSaveAs = await win.listen("menu-save-as", () => h.handleSaveFileAs());
       unlistenExportPdf = await win.listen("menu-export-pdf", () => h.handleExportPdf());
+      unlistenExportWord = await win.listen("menu-export-word", () => h.handleExportWord());
       unlistenCloseWindow = await win.listen("menu-close-window", () => h.handleCloseWindow());
       unlistenSidebar = await win.listen("menu-toggle-sidebar", () => setSidebarVisible((v) => !v));
       unlistenSource = await win.listen("menu-toggle-source", () => h.handleToggleRawMode());
@@ -519,6 +541,7 @@ function App() {
       unlistenSave?.();
       unlistenSaveAs?.();
       unlistenExportPdf?.();
+      unlistenExportWord?.();
       unlistenCloseWindow?.();
       unlistenQuit?.();
       unlistenSidebar?.();
@@ -543,6 +566,7 @@ function App() {
         onOpen={handleOpenFile}
         onSave={handleSaveFile}
         onExportPdf={handleExportPdf}
+        onExportWord={handleExportWord}
         onToggleSidebar={() => setSidebarVisible((v) => !v)}
         sidebarVisible={sidebarVisible}
         rawMode={rawMode}
@@ -618,7 +642,7 @@ function App() {
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
-          <span>Exporting PDF…</span>
+          <span>Exporting {exporting === "pdf" ? "PDF" : "Word"}…</span>
         </div>
       )}
       {/* AI Edit Toolbar — floating on selection */}

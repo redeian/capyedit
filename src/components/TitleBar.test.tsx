@@ -12,11 +12,12 @@ const defaultProps = {
   onOpen: vi.fn(),
   onSave: vi.fn(),
   onExportPdf: vi.fn(),
+  onExportWord: vi.fn(),
   onToggleSidebar: vi.fn(),
   sidebarVisible: true,
   rawMode: false,
   onToggleRawMode: vi.fn(),
-  exporting: false,
+  exporting: null,
   onOpenAISettings: vi.fn(),
   onOpenShortcutsHelp: vi.fn(),
   aiModel: "",
@@ -49,13 +50,13 @@ describe("TitleBar", () => {
     expect(screen.getByTitle("Save (Cmd+S)")).toBeInTheDocument();
   });
 
-  it("renders export PDF button", () => {
+  it("renders export button", () => {
     render(<TitleBar {...defaultProps} />);
-    expect(screen.getByTitle("Export PDF")).toBeInTheDocument();
+    expect(screen.getByTitle("Export")).toBeInTheDocument();
   });
 
   it("disables export button when exporting", () => {
-    render(<TitleBar {...defaultProps} exporting={true} />);
+    render(<TitleBar {...defaultProps} exporting="pdf" />);
     const btn = screen.getByTitle("Exporting PDF…");
     expect(btn).toBeDisabled();
   });
@@ -109,11 +110,20 @@ describe("TitleBar", () => {
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
-  it("calls onExportPdf when export button is clicked", async () => {
+  it("calls onExportPdf when PDF is chosen from export menu", async () => {
     const onExportPdf = vi.fn();
     render(<TitleBar {...defaultProps} onExportPdf={onExportPdf} />);
-    await userEvent.click(screen.getByTitle("Export PDF"));
+    await userEvent.click(screen.getByTitle("Export"));
+    await userEvent.click(screen.getByText("PDF"));
     expect(onExportPdf).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls onExportWord when Word is chosen from export menu", async () => {
+    const onExportWord = vi.fn();
+    render(<TitleBar {...defaultProps} onExportWord={onExportWord} />);
+    await userEvent.click(screen.getByTitle("Export"));
+    await userEvent.click(screen.getByText("Word"));
+    expect(onExportWord).toHaveBeenCalledTimes(1);
   });
 
   it("calls onToggleSidebar when sidebar toggle is clicked", async () => {

@@ -4,85 +4,7 @@ import { Copy, Download, Check } from "lucide-react";
 import { writeImage } from "@tauri-apps/plugin-clipboard-manager";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
-import { renderMermaid, renderMermaidForExport } from "../lib/mermaid";
-
-/** Export resolution scale (3× for crisp, retina-grade output). */
-const EXPORT_SCALE = 3;
-
-/** Cap how long we wait for the SVG image to rasterise before failing. */
-const EXPORT_TIMEOUT_MS = 4000;
-
-/**
- * Rasterise an export-safe SVG string to a PNG blob at `scale`× resolution.
- * The SVG is parsed and cloned with explicit pixel dimensions, loaded as an
- * image, drawn onto a canvas and exported as PNG. Uses a timeout so it never
- * hangs silently.
- */
-async function svgToPngBlob(
-  svgString: string,
-  scale: number,
-): Promise<Blob> {
-  const doc = new DOMParser().parseFromString(svgString, "image/svg+xml");
-  const svgEl = doc.documentElement as unknown as SVGSVGElement;
-
-  // Measure intrinsic size (prefer viewBox; fall back to a safe default).
-  const vb = svgEl.viewBox?.baseVal;
-  let w = vb?.width || 800;
-  let h = vb?.height || 600;
-  if (w <= 0) w = 800;
-  if (h <= 0) h = 600;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(w * scale);
-  canvas.height = Math.round(h * scale);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Could not create canvas context");
-
-  // Clone the SVG, set explicit pixel dimensions and drop style/max-width.
-  const clone = svgEl.cloneNode(true) as SVGSVGElement;
-  clone.setAttribute("width", String(canvas.width));
-  clone.setAttribute("height", String(canvas.height));
-  clone.removeAttribute("style");
-  const outStr = new XMLSerializer().serializeToString(clone);
-
-  const svgBlob = new Blob([outStr], {
-    type: "image/svg+xml;charset=utf-8",
-  });
-  const url = URL.createObjectURL(svgBlob);
-  let img: HTMLImageElement;
-  try {
-    img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const i = new Image();
-      const timer = setTimeout(
-        () => reject(new Error("Timed out rasterising the diagram")),
-        EXPORT_TIMEOUT_MS,
-      );
-      i.onload = () => {
-        clearTimeout(timer);
-        resolve(i);
-      };
-      i.onerror = () => {
-        clearTimeout(timer);
-        reject(new Error("Failed to load the rendered diagram"));
-      };
-      i.src = url;
-    });
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-
-  // White background for a clean, paste-ready image.
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-  return await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error("Canvas toBlob returned null"))),
-      "image/png",
-    );
-  });
-}
+import { renderMermaid, renderMermaidForExport, svgToPngBlob } from "../lib/mermaid";
 
 export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProps) {
   const [svg, setSvg] = useState<string | null>(null);
@@ -208,7 +130,7 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
         setExportError(result.error || "Failed to render diagram");
         return null;
       }
-      return await svgToPngBlob(result.svg, EXPORT_SCALE);
+      return await svgToPngBlob(result.svg);
     } catch (err) {
       console.error("[mermaid] export failed:", err);
       setExportError(err instanceof Error ? err.message : String(err));
