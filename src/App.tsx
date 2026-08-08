@@ -13,6 +13,7 @@ import { useImageCleanup } from "./hooks/useImageCleanup";
 import { useOllama } from "./hooks/useOllama";
 import { useHermes } from "./hooks/useHermes";
 import { usePdfTheme } from "./hooks/usePdfTheme";
+import { useGeneralSettings } from "./hooks/useGeneralSettings";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
 import { TitleBar } from "./components/TitleBar";
@@ -41,7 +42,7 @@ function App() {
   const [savedScrollTop, setSavedScrollTop] = useState(0);
   const [exporting, setExporting] = useState<"pdf" | "word" | null>(null);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
-  const [settingsCategory, setSettingsCategory] = useState<"ollama" | "hermes" | "pdf">("ollama");
+  const [settingsCategory, setSettingsCategory] = useState<"general" | "ollama" | "hermes" | "pdf">("general");
   const [aiToolbarVisible, setAiToolbarVisible] = useState(false);
   const [selectedText, setSelectedText] = useState("");
   const [aiExpanded, setAiExpanded] = useState(false);
@@ -52,6 +53,7 @@ function App() {
 
   const ollama = useOllama();
   const hermes = useHermes();
+  const { recentFilesCount, setRecentFilesCount } = useGeneralSettings();
   const { pdfTheme, applyPdfTheme, pdfCustomSettings, updatePdfCustomSetting, resetPdfCustomSettings, clearPdfCustomSettings } = usePdfTheme();
 
   // Compute file directory for image path resolution (memoized)
@@ -560,8 +562,6 @@ function App() {
       <TitleBar
         fileName={fileState.name}
         isDirty={fileState.isDirty}
-        theme={theme}
-        onToggleTheme={toggleTheme}
         onNew={handleNewFile}
         onOpen={handleOpenFile}
         onSave={handleSaveFile}
@@ -572,16 +572,11 @@ function App() {
         rawMode={rawMode}
         onToggleRawMode={handleToggleRawMode}
         exporting={exporting}
-        onOpenAISettings={() => {
-          setSettingsCategory("ollama");
-          setAiSettingsOpen(true);
-        }}
-        onOpenPdfSettings={() => {
-          setSettingsCategory("pdf");
+        onOpenSettings={() => {
+          setSettingsCategory("general");
           setAiSettingsOpen(true);
         }}
         onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
-        aiModel={ollama.settings.model}
         hermesConnected={hermes.connectionStatus === "connected"}
         onOpenHermes={() => setHermesDialogOpen(true)}
         onPresent={() => setPresentMode(true)}
@@ -600,6 +595,7 @@ function App() {
               onOpenRecent={handleLoadFile}
               onRemoveRecent={removeRecentFile}
               onClearRecent={clearRecentFiles}
+              maxVisibleRecent={recentFilesCount}
             />
           </aside>
         )}
@@ -702,6 +698,11 @@ function App() {
         onUpdatePdfCustomSetting={updatePdfCustomSetting}
         onResetPdfCustomSettings={resetPdfCustomSettings}
         onClearPdfCustomSettings={clearPdfCustomSettings}
+        recentFilesCount={recentFilesCount}
+        onSetRecentFilesCount={setRecentFilesCount}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
       />
 
       {/* Keyboard Shortcuts Help */}

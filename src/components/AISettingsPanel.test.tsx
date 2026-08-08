@@ -29,6 +29,11 @@ const baseProps = {
   onHermesConnect: vi.fn(),
   onHermesUpdateMode: vi.fn(),
   onHermesDetectPath: vi.fn().mockResolvedValue(null),
+  recentFilesCount: 5,
+  onSetRecentFilesCount: vi.fn(),
+  theme: "light" as const,
+  onToggleTheme: vi.fn(),
+  onOpenShortcutsHelp: vi.fn(),
 };
 
 describe("AISettingsPanel PDF export section", () => {
@@ -89,5 +94,44 @@ describe("AISettingsPanel PDF export section", () => {
       target: { value: "NotoSerifThai" },
     });
     expect(onUpdate).toHaveBeenCalledWith("fontFamily", "NotoSerifThai");
+  });
+});
+
+describe("AISettingsPanel General section", () => {
+  it("renders the recent-files count, theme and shortcuts controls", () => {
+    render(<AISettingsPanel {...baseProps} initialCategory="general" />);
+    expect(screen.getByText("Recent files shown")).toBeInTheDocument();
+    expect(screen.getByText("Theme")).toBeInTheDocument();
+    expect(screen.getByText("Keyboard Shortcuts")).toBeInTheDocument();
+  });
+
+  it("increments and decrements the recent-files count", () => {
+    const onSet = vi.fn();
+    render(
+      <AISettingsPanel
+        {...baseProps}
+        initialCategory="general"
+        recentFilesCount={5}
+        onSetRecentFilesCount={onSet}
+      />,
+    );
+    fireEvent.click(screen.getByTitle("Increase"));
+    expect(onSet).toHaveBeenCalledWith(6);
+    fireEvent.click(screen.getByTitle("Decrease"));
+    expect(onSet).toHaveBeenCalledWith(4);
+  });
+
+  it("toggles the theme", () => {
+    const onToggle = vi.fn();
+    render(
+      <AISettingsPanel
+        {...baseProps}
+        initialCategory="general"
+        theme="light"
+        onToggleTheme={onToggle}
+      />,
+    );
+    fireEvent.click(screen.getByText("light"));
+    expect(onToggle).toHaveBeenCalledTimes(1);
   });
 });

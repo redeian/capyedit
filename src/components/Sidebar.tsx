@@ -15,6 +15,8 @@ interface SidebarProps {
   onOpenRecent: (path: string) => void;
   onRemoveRecent: (path: string) => void;
   onClearRecent: () => void;
+  /** How many recent files to show before collapsing the rest. */
+  maxVisibleRecent?: number;
 }
 
 export const Sidebar = memo(function Sidebar({
@@ -23,9 +25,48 @@ export const Sidebar = memo(function Sidebar({
   onOpenRecent,
   onRemoveRecent,
   onClearRecent,
+  maxVisibleRecent = 5,
 }: SidebarProps) {
   const [headings, setHeadings] = useState<HeadingItem[]>([]);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [showAllRecent, setShowAllRecent] = useState(false);
+
+  // Show the most recent files first, collapsing the rest behind a toggle.
+  const MAX_VISIBLE_RECENT = Math.max(1, maxVisibleRecent);
+  const recentCount = recentFiles.length;
+  const hiddenRecentCount = Math.max(0, recentCount - MAX_VISIBLE_RECENT);
+  const visibleRecent = recentFiles.slice(0, MAX_VISIBLE_RECENT);
+
+  const renderFileItem = (file: RecentFile) => (
+    <div
+      key={file.path}
+      className="group relative flex items-center gap-2.5 px-4 py-2 rounded-none cursor-pointer transition-colors hover:bg-black/[0.03] active:bg-black/[0.06] active:scale-[0.99]"
+      onClick={() => onOpenRecent(file.path)}
+      title={file.path}
+    >
+      <div className="shrink-0 w-7 h-7 rounded-[7px] bg-black/[0.04] flex items-center justify-center">
+        <FileText size={13} className="text-text-muted/70" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-[13px] font-medium text-text-primary leading-tight truncate">
+          {file.name.replace(/\.(md|txt|markdown)$/, "")}
+        </div>
+        <div className="text-[11px] text-text-muted/50 mt-0.5">
+          {formatDate(file.openedAt)}
+        </div>
+      </div>
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onRemoveRecent(file.path);
+        }}
+        className="opacity-0 group-hover:opacity-100 absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-black/[0.06] transition-opacity"
+        title="Remove"
+      >
+        <X size={12} className="text-text-muted/40" />
+      </button>
+    </div>
+  );
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) {
@@ -114,36 +155,26 @@ export const Sidebar = memo(function Sidebar({
             </button>
           </div>
           <div className="space-y-[1px]">
-            {recentFiles.map((file) => (
-              <div
-                key={file.path}
-                className="group relative flex items-center gap-2.5 px-4 py-2 rounded-none cursor-pointer transition-colors hover:bg-black/[0.03] active:bg-black/[0.06] active:scale-[0.99]"
-                onClick={() => onOpenRecent(file.path)}
-                title={file.path}
-              >
-                <div className="shrink-0 w-7 h-7 rounded-[7px] bg-black/[0.04] flex items-center justify-center">
-                  <FileText size={13} className="text-text-muted/70" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-[13px] font-medium text-text-primary leading-tight truncate">
-                    {file.name.replace(/\.(md|txt|markdown)$/, "")}
-                  </div>
-                  <div className="text-[11px] text-text-muted/50 mt-0.5">
-                    {formatDate(file.openedAt)}
-                  </div>
-                </div>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRemoveRecent(file.path);
-                  }}
-                  className="opacity-0 group-hover:opacity-100 absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-black/[0.06] transition-opacity"
-                  title="Remove"
-                >
-                  <X size={12} className="text-text-muted/40" />
-                </button>
+            {visibleRecent.map(renderFileItem)}
+
+            {/* Older files, revealed when expanded */}
+            {showAllRecent && hiddenRecentCount > 0 && (
+              <div className="animate-fade-in">
+                {recentFiles.slice(MAX_VISIBLE_RECENT).map(renderFileItem)}
               </div>
-            ))}
+            )}
+
+            {/* Toggle: show all / show less */}
+            {hiddenRecentCount > 0 && (
+              <button
+                onClick={() => setShowAllRecent((v) => !v)}
+                className="w-full text-left px-4 py-1.5 text-[11px] font-medium text-text-muted/60 hover:text-accent hover:bg-black/[0.03] transition-colors rounded-none"
+              >
+                {showAllRecent
+                  ? "Show less"
+                  : `Show all (${hiddenRecentCount} more)`}
+              </button>
+            )}
           </div>
         </div>
       )}

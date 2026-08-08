@@ -1,13 +1,10 @@
 import { useState, useRef, useEffect, memo } from "react";
-import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, Sparkles, HelpCircle, Bot, Settings, Sun, Presentation, FileType2 } from "lucide-react";
+import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, HelpCircle, Bot, Settings, Presentation, FileType2 } from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
-import { ThemeToggle } from "./ThemeToggle";
 
 interface TitleBarProps {
   fileName: string;
   isDirty: boolean;
-  theme: "light" | "green";
-  onToggleTheme: () => void;
   onNew: () => void;
   onOpen: () => void;
   onSave: () => void;
@@ -18,10 +15,8 @@ interface TitleBarProps {
   rawMode: boolean;
   onToggleRawMode: () => void;
   exporting?: "pdf" | "word" | null;
-  onOpenAISettings: () => void;
-  onOpenPdfSettings?: () => void;
+  onOpenSettings: () => void;
   onOpenShortcutsHelp: () => void;
-  aiModel: string;
   hermesConnected: boolean;
   onOpenHermes: () => void;
   onPresent: () => void;
@@ -30,8 +25,6 @@ interface TitleBarProps {
 export const TitleBar = memo(function TitleBar({
   fileName,
   isDirty,
-  theme,
-  onToggleTheme,
   onNew,
   onOpen,
   onSave,
@@ -42,10 +35,8 @@ export const TitleBar = memo(function TitleBar({
   rawMode,
   onToggleRawMode,
   exporting = null,
-  onOpenAISettings,
-  onOpenPdfSettings,
+  onOpenSettings,
   onOpenShortcutsHelp,
-  aiModel,
   hermesConnected,
   onOpenHermes,
   onPresent,
@@ -207,32 +198,15 @@ export const TitleBar = memo(function TitleBar({
           <AnimatedPresence open={menuOpen} origin="top right">
             <div className="absolute right-0 top-full mt-1 w-56 glass-pop rounded-xl py-1.5 z-50">
               <button
-                onClick={() => { closeMenu(); onOpenAISettings(); }}
+                onClick={() => { closeMenu(); onOpenSettings(); }}
                 className="glass-pop-item text-xs"
               >
                 <span className="glass-pop-icon">
-                  <Sparkles size={14} className={aiModel ? "text-accent" : ""} />
+                  <Settings size={14} />
                 </span>
-                <span>AI Settings</span>
-                <span className="flex items-center gap-2 ml-auto">
-                  {aiModel && (
-                    <span className="text-[10px] text-text-muted truncate max-w-[80px]">{aiModel}</span>
-                  )}
-                  <span className="text-[10px] text-text-muted font-mono">⌘J</span>
-                </span>
+                <span>Settings</span>
+                <span className="ml-auto text-[10px] text-text-muted font-mono">⌘,</span>
               </button>
-
-              {onOpenPdfSettings && (
-                <button
-                  onClick={() => { closeMenu(); onOpenPdfSettings(); }}
-                  className="glass-pop-item text-xs"
-                >
-                  <span className="glass-pop-icon">
-                    <FileDown size={14} />
-                  </span>
-                  <span>Export Settings</span>
-                </button>
-              )}
 
               <div className="glass-pop-divider" />
 
@@ -246,18 +220,6 @@ export const TitleBar = memo(function TitleBar({
                 <span>Keyboard Shortcuts</span>
                 <span className="ml-auto text-[10px] text-text-muted font-mono">⌘?</span>
               </button>
-
-              <div className="glass-pop-divider" />
-
-              <div className="glass-pop-item text-xs cursor-default">
-                <span className="glass-pop-icon">
-                  <Sun size={14} />
-                </span>
-                <span className="flex-1">Theme</span>
-                <span onClick={(e) => e.stopPropagation()}>
-                  <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-                </span>
-              </div>
             </div>
           </AnimatedPresence>
         </div>

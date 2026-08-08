@@ -390,6 +390,22 @@ a:active {
   pointer-events: none;
 }
 
+/* Subtle fade/slide for expanding lists (e.g. "Show all" recent files) */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 180ms ease-out forwards;
+}
+
 /* Standard input inside a glass popover */
 .glass-pop-input {
   width: 100%;

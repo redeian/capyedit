@@ -6,8 +6,6 @@ import { TitleBar } from "./TitleBar";
 const defaultProps = {
   fileName: "Untitled",
   isDirty: false,
-  theme: "light" as const,
-  onToggleTheme: vi.fn(),
   onNew: vi.fn(),
   onOpen: vi.fn(),
   onSave: vi.fn(),
@@ -18,9 +16,8 @@ const defaultProps = {
   rawMode: false,
   onToggleRawMode: vi.fn(),
   exporting: null,
-  onOpenAISettings: vi.fn(),
+  onOpenSettings: vi.fn(),
   onOpenShortcutsHelp: vi.fn(),
-  aiModel: "",
   hermesConnected: false,
   onOpenHermes: vi.fn(),
   onPresent: vi.fn(),
@@ -156,31 +153,29 @@ describe("TitleBar", () => {
     it("opens menu when settings button is clicked", async () => {
       render(<TitleBar {...defaultProps} />);
       await userEvent.click(screen.getByTitle("Settings"));
-      expect(screen.getByText("AI Settings")).toBeInTheDocument();
+      expect(screen.getByText("Settings")).toBeInTheDocument();
       expect(screen.getByText("Keyboard Shortcuts")).toBeInTheDocument();
-      expect(screen.getByText("Theme")).toBeInTheDocument();
     });
 
     it("closes menu when clicking outside", async () => {
       render(<TitleBar {...defaultProps} />);
       await userEvent.click(screen.getByTitle("Settings"));
-      expect(screen.getByText("AI Settings")).toBeInTheDocument();
+      expect(screen.getByText("Settings")).toBeInTheDocument();
 
       // Click the editor area (outside the menu)
       await userEvent.click(screen.getByText("Visual"));
-      // Menu should close — AI Settings should no longer be visible
-      // (it's in a portal-like dropdown, so it disappears from the DOM)
+      // Menu should close — Settings should no longer be visible
       await vi.waitFor(() => {
-        expect(screen.queryByText("AI Settings")).not.toBeInTheDocument();
+        expect(screen.queryByText("Settings")).not.toBeInTheDocument();
       });
     });
 
-    it("calls onOpenAISettings when AI Settings is clicked", async () => {
-      const onOpenAISettings = vi.fn();
-      render(<TitleBar {...defaultProps} onOpenAISettings={onOpenAISettings} />);
+    it("calls onOpenSettings when Settings is clicked", async () => {
+      const onOpenSettings = vi.fn();
+      render(<TitleBar {...defaultProps} onOpenSettings={onOpenSettings} />);
       await userEvent.click(screen.getByTitle("Settings"));
-      await userEvent.click(screen.getByText("AI Settings"));
-      expect(onOpenAISettings).toHaveBeenCalledTimes(1);
+      await userEvent.click(screen.getByText("Settings"));
+      expect(onOpenSettings).toHaveBeenCalledTimes(1);
     });
 
     it("calls onOpenShortcutsHelp when Keyboard Shortcuts is clicked", async () => {
@@ -191,20 +186,14 @@ describe("TitleBar", () => {
       expect(onOpenShortcutsHelp).toHaveBeenCalledTimes(1);
     });
 
-    it("shows AI model name in menu when set", async () => {
-      render(<TitleBar {...defaultProps} aiModel="llama3.2" />);
-      await userEvent.click(screen.getByTitle("Settings"));
-      expect(screen.getByText("llama3.2")).toBeInTheDocument();
-    });
-
     it("closes menu with Escape key", async () => {
       render(<TitleBar {...defaultProps} />);
       await userEvent.click(screen.getByTitle("Settings"));
-      expect(screen.getByText("AI Settings")).toBeInTheDocument();
+      expect(screen.getByText("Settings")).toBeInTheDocument();
 
       await userEvent.keyboard("{Escape}");
       await waitFor(() => {
-        expect(screen.queryByText("AI Settings")).not.toBeInTheDocument();
+        expect(screen.queryByText("Settings")).not.toBeInTheDocument();
       });
     });
   });

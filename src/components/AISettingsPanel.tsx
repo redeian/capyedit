@@ -11,6 +11,9 @@ import {
   Search,
   FileText,
   Check,
+  Settings,
+  Sun,
+  Keyboard,
 } from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
 import PdfPreview from "./PdfPreview";
@@ -27,7 +30,7 @@ import { getThemeStylesWithCustom } from "../lib/pdfThemeStyles";
 interface AISettingsPanelProps {
   open: boolean;
   onClose: () => void;
-  initialCategory?: "ollama" | "hermes" | "pdf";
+  initialCategory?: "general" | "ollama" | "hermes" | "pdf";
   url: string;
   models: string[];
   selectedModel: string;
@@ -62,9 +65,16 @@ interface AISettingsPanelProps {
   ) => void;
   onResetPdfCustomSettings: () => void;
   onClearPdfCustomSettings: () => void;
+  // General settings
+  recentFilesCount: number;
+  onSetRecentFilesCount: (n: number) => void;
+  theme: "light" | "green";
+  onToggleTheme: () => void;
+  onOpenShortcutsHelp: () => void;
 }
 
 const CATEGORIES = [
+  { id: "general" as const, label: "General", icon: Settings },
   { id: "ollama" as const, label: "Ollama", icon: Sparkles },
   { id: "hermes" as const, label: "Hermes Agent", icon: Bot },
   { id: "pdf" as const, label: "Export", icon: FileText },
@@ -191,6 +201,11 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   onUpdatePdfCustomSetting,
   onResetPdfCustomSettings,
   onClearPdfCustomSettings,
+  recentFilesCount,
+  onSetRecentFilesCount,
+  theme,
+  onToggleTheme,
+  onOpenShortcutsHelp,
 }: AISettingsPanelProps) {
   const [localUrl, setLocalUrl] = useState(url);
   const [localHermesUrl, setLocalHermesUrl] = useState(hermesUrl);
@@ -327,6 +342,88 @@ export const AISettingsPanel = memo(function AISettingsPanel({
         <div
           className={`mx-auto px-8 py-8 ${category === "pdf" ? "max-w-5xl" : "max-w-2xl"}`}
         >
+          {category === "general" && (
+            <section className="space-y-6">
+              <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center">
+                      <Settings size={20} className="text-accent" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-semibold text-text-primary">General</h3>
+                      <p className="text-xs text-text-muted">Appearance and editor preferences</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-5 space-y-5">
+                  {/* Recent files count */}
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-medium text-text-primary">Recent files shown</div>
+                      <p className="text-xs text-text-muted mt-0.5">
+                        How many recent files appear in the sidebar before collapsing the rest.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => onSetRecentFilesCount(recentFilesCount - 1)}
+                        disabled={recentFilesCount <= 1}
+                        className="w-8 h-8 rounded-lg border border-border bg-bg-primary text-text-primary text-lg leading-none hover:bg-black/5 disabled:opacity-30 transition-colors active:scale-[0.97]"
+                        title="Decrease"
+                      >
+                        −
+                      </button>
+                      <span className="w-10 text-center text-sm font-semibold text-text-primary tabular-nums">
+                        {recentFilesCount}
+                      </span>
+                      <button
+                        onClick={() => onSetRecentFilesCount(recentFilesCount + 1)}
+                        disabled={recentFilesCount >= 20}
+                        className="w-8 h-8 rounded-lg border border-border bg-bg-primary text-text-primary text-lg leading-none hover:bg-black/5 disabled:opacity-30 transition-colors active:scale-[0.97]"
+                        title="Increase"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-border" />
+
+                  {/* Theme */}
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-medium text-text-primary">Theme</div>
+                      <p className="text-xs text-text-muted mt-0.5">
+                        Switch between the light and green color schemes.
+                      </p>
+                    </div>
+                    <button
+                      onClick={onToggleTheme}
+                      className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-bg-primary text-sm text-text-primary hover:bg-black/5 transition-colors active:scale-[0.97] shrink-0"
+                    >
+                      <Sun size={14} className="text-accent" />
+                      <span className="capitalize">{theme}</span>
+                    </button>
+                  </div>
+
+                  <div className="pt-4 border-t border-border" />
+
+                  {/* Keyboard shortcuts */}
+                  <button
+                    onClick={onOpenShortcutsHelp}
+                    className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl border border-border bg-bg-primary text-left hover:bg-black/5 transition-colors active:scale-[0.99]"
+                  >
+                    <Keyboard size={16} className="text-accent" />
+                    <span className="text-sm font-medium text-text-primary">Keyboard Shortcuts</span>
+                    <span className="ml-auto text-[10px] text-text-muted font-mono">⌘?</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
           {category === "ollama" && (
             <section className="space-y-6">
               <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
