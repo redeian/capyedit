@@ -18,6 +18,7 @@ import {
   resolveMarkdownImages,
   relativizeMarkdownImages,
 } from "../lib/imageManager";
+import { slugify } from "../lib/slug";
 
 interface EditorProps {
   content: string;
@@ -52,6 +53,34 @@ function loadContentWithoutHistory(editor: Editor, content: string) {
   }
   // Fallback: use setContent if markdown parser is unavailable
   editor.commands.setContent(content || "", { contentType: "markdown" as any });
+}
+
+// ── Internal anchor links (#slug → jump to heading) ─────────────────────────
+
+/** Map heading slug → absolute document position (first occurrence wins). */
+export function headingSlugIndex(editor: Editor): Map<string, number> {
+  const index = new Map<string, number>();
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === "heading") {
+      const slug = slugify(node.textContent);
+      if (slug && !index.has(slug)) index.set(slug, pos);
+    }
+  });
+  return index;
+}
+
+/** Scroll the editor's outer scroll container so a document position is visible. */
+function scrollEditorToPos(
+  editor: Editor,
+  scrollRef: React.RefObject<HTMLDivElement | null> | undefined,
+  pos: number,
+): void {
+  const container = scrollRef?.current;
+  if (!container) return;
+  const coords = editor.view.coordsAtPos(pos);
+  if (!coords) return;
+  const containerTop = container.getBoundingClientRect().top;
+  container.scrollTop += coords.top - containerTop - 24;
 }
 
 export function TipTapEditor({
@@ -139,6 +168,24 @@ export function TipTapEditor({
       // the copy matches what's on screen.
       clipboardTextSerializer: (slice) =>
         slice.content.textBetween(0, slice.content.size, "\n"),
+      // Internal anchor links: #[slug] → jump to the matching heading.
+      // Returning true stops the Link extension's default window.open().
+      handleClickOn: (_view, _pos, _node, _nodePos, event) => {
+        if (event.button !== 0) return false;
+        const anchor = (event.target as HTMLElement | null)?.closest?.("a");
+        const href = anchor?.getAttribute("href") ?? "";
+        if (!href.startsWith("#") || href.length <= 1) return false;
+        // Internal link — we own it (prevents a useless window.open("#...")).
+        event.preventDefault();
+        const ed = editorRef.current;
+        if (!ed || ed.isDestroyed) return true;
+        const targetPos = headingSlugIndex(ed).get(href.slice(1));
+        if (targetPos === undefined) return true; // no matching heading; no-op
+        ed.commands.focus();
+        ed.commands.setTextSelection({ from: targetPos, to: targetPos });
+        scrollEditorToPos(ed, scrollRef, targetPos);
+        return true;
+      },
       handleKeyDown: (view, event) => {
         // ── Tab / Shift-Tab: keep focus inside the editor ──
         // The browser's default Tab action moves focus to the next focusable

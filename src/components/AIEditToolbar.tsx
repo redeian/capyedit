@@ -22,8 +22,10 @@ import {
   ChevronDown,
   RefreshCw,
   Workflow,
+  Link2,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
+import { LinkMenu } from "./LinkMenu";
 
 interface AIEditToolbarProps {
   editor: Editor | null;
@@ -136,12 +138,14 @@ export const AIEditToolbar = memo(function AIEditToolbar({
   const [dialogHeight, setDialogHeight] = useState(300);
   const [searchingWeb, setSearchingWeb] = useState(false);
   const [headingMenuOpen, setHeadingMenuOpen] = useState(false);
+  const [linkMenuOpen, setLinkMenuOpen] = useState(false);
   const [aiResult, setAiResult] = useState<string | null>(null);
   const [lastPrompt, setLastPrompt] = useState<{ prompt: string; system?: string } | null>(null);
   const [resultMode, setResultMode] = useState<"text" | "mermaid">("text");
   const toolbarRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const headingMenuRef = useRef<HTMLDivElement>(null);
+  const linkMenuRef = useRef<HTMLDivElement>(null);
 
   const scrollContainerRef = useRef<HTMLElement | null>(null);
 
@@ -283,6 +287,38 @@ export const AIEditToolbar = memo(function AIEditToolbar({
     window.addEventListener("mousedown", handler);
     return () => window.removeEventListener("mousedown", handler);
   }, [headingMenuOpen]);
+
+  // Close link menu on outside click / Escape
+  useEffect(() => {
+    if (!linkMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (linkMenuRef.current && !linkMenuRef.current.contains(e.target as Node)) {
+        setLinkMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLinkMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [linkMenuOpen]);
+
+  // Cmd+K opens the link menu (when the toolbar is visible)
+  useEffect(() => {
+    if (!isVisible || expanded) return;
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setLinkMenuOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [isVisible, expanded]);
 
   // Cancel generation
   const handleCancel = useCallback(() => {
@@ -915,6 +951,22 @@ export const AIEditToolbar = memo(function AIEditToolbar({
           >
             <Workflow size={14} />
           </FormatButton>
+
+          {/* Link */}
+          <div ref={linkMenuRef} className="relative">
+            <FormatButton
+              onClick={() => setLinkMenuOpen((v) => !v)}
+              isActive={editor.isActive("link")}
+              title="Link (⌘K)"
+            >
+              <Link2 size={14} />
+            </FormatButton>
+            {linkMenuOpen && (
+              <div className="absolute top-full right-0 mt-1">
+                <LinkMenu editor={editor} onClose={() => setLinkMenuOpen(false)} />
+              </div>
+            )}
+          </div>
 
           {/* Divider */}
           <div className="w-px h-5 bg-border mx-0.5" />
