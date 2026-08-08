@@ -39,13 +39,28 @@ export function PresentMode({ content, theme, onExit, fileDir, className = "", s
   const [hasNavigated, setHasNavigated] = useState(false);
   const [entered, setEntered] = useState(false);
   const [showControls, setShowControls] = useState(false);
+  const [showExit, setShowExit] = useState(false);
   const [pointerActive, setPointerActive] = useState(false);
+  const [fontScale, setFontScale] = useState(1);
+  const [trail, setTrail] = useState<{ id: number; x: number; y: number; t: number }[]>([]);
 
   const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const controlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const pointerPosRef = useRef({ x: 0, y: 0 });
-  const [pointerPos, setPointerPos] = useState({ x: 0, y: 0 });
+  const pointerPosRef = useRef<{ x: number; y: number } | null>(null);
+  const [pointerPos, setPointerPos] = useState<{ x: number; y: number } | null>(null);
+  const trailRef = useRef<{ id: number; x: number; y: number; t: number }[]>([]);
+  const trailIdRef = useRef(0);
+
+  const TRAIL_MS = 300;
+  const MIN_FONT_SCALE = 0.7;
+  const MAX_FONT_SCALE = 1.6;
+
+  const changeFontScale = useCallback((delta: number) => {
+    setFontScale((prev) =>
+      Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, Math.round((prev + delta) * 10) / 10)),
+    );
+  }, []);
 
   // ── Entry ──
   useEffect(() => {
@@ -127,15 +142,19 @@ export function PresentMode({ content, theme, onExit, fileDir, className = "", s
     [isTransitioning, currentSlide],
   );
 
-  // ── Show controls on mouse move, auto-hide ──
-  const handleMouseMove = useCallback(() => {
-    if (pointerActive) return; // keep cursor visible in pointer mode
-    setShowControls(true);
-    if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
-    controlsTimerRef.current = setTimeout(() => setShowControls(false), 2500);
-  }, [pointerActive]);
+  // ── Show the exit button on any mouse move (auto-hide); show the bottom
+  // toolbar only when the mouse is near the bottom edge of the screen ──
+  const BOTTOM_ZONE = 100;
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    // Exit button: appear on any move, then auto-hide.
+    setShowExit(true);
+    if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    exitTimerRef.current = setTimeout(() => setShowExit(false), 2500);
+    // Bottom toolbar: only when the pointer is in the bottom zone.
+    setShowControls(e.clientY > window.innerHeight - BOTTOM_ZONE);
+  }, []);
 
-  // ── Pointer mode: follow mouse ──
+  // ── Pointer mode: track the mouse position ──
   useEffect(() => {
     if (!pointerActive) return;
     const handler = (e: MouseEvent) => {
@@ -144,6 +163,39 @@ export function PresentMode({ content, theme, onExit, fileDir, className = "", s
     };
     window.addEventListener("mousemove", handler);
     return () => window.removeEventListener("mousemove", handler);
+  }, [pointerActive]);
+
+  // ── Pointer trail: sample at ~60fps for a smooth continuous line ──
+  useEffect(() => {
+    if (!pointerActive) return;
+    let raf: number;
+    const loop = () => {
+      const now = Date.now();
+      const pts = trailRef.current;
+      // Prune points older than the trail window.
+      while (pts.length && now - pts[0].t > TRAIL_MS) pts.shift();
+      // Sample the current pointer position each frame so fast mouse moves
+      // still produce a dense, smooth path (not sparse dots).
+      const cur = pointerPosRef.current;
+      // Don't draw a trail until the mouse has actually moved, so the trail
+      // starts where the pointer is (not at the top-left (0,0) corner).
+      if (!cur) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
+      const last = pts[pts.length - 1];
+      if (!last || Math.abs(last.x - cur.x) > 1 || Math.abs(last.y - cur.y) > 1) {
+        pts.push({ id: trailIdRef.current++, x: cur.x, y: cur.y, t: now });
+      }
+      setTrail([...pts]);
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      trailRef.current = [];
+      setTrail([]);
+    };
   }, [pointerActive]);
 
   // ── Keyboard ──
@@ -171,17 +223,23 @@ export function PresentMode({ content, theme, onExit, fileDir, className = "", s
       } else if (e.key === "p" || e.key === "P") {
         e.preventDefault();
         setPointerActive((v) => !v);
+      } else if (e.key === "+" || e.key === "=") {
+        e.preventDefault();
+        changeFontScale(0.1);
+      } else if (e.key === "-" || e.key === "_") {
+        e.preventDefault();
+        changeFontScale(-0.1);
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [navigate, goToSlide, onExit, slides.length]);
+  }, [navigate, goToSlide, onExit, slides.length, changeFontScale]);
 
   // ── Cleanup ──
   useEffect(() => {
     return () => {
       if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
-      if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
     };
   }, []);
 
@@ -258,7 +316,7 @@ export function PresentMode({ content, theme, onExit, fileDir, className = "", s
   return (
     <div
       className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg-primary theme-${theme} present-mode ${entered ? "present-mode-entered" : ""} ${pointerActive ? "cursor-none" : ""} ${className}`}
-      style={style}
+      style={{ ...style, "--present-font-scale": fontScale } as React.CSSProperties}
       data-testid="present-mode-overlay"
       onMouseMove={handleMouseMove}
     >
@@ -275,8 +333,8 @@ export function PresentMode({ content, theme, onExit, fileDir, className = "", s
         </div>
       </div>
 
-      {/* ── Pointer indicator ── */}
-      {pointerActive && (
+      {/* ── Pointer indicator (hollow ring) ── */}
+      {pointerActive && pointerPos && (
         <div
           className="pointer-events-none fixed z-[60] rounded-full border-2 border-accent"
           style={{
@@ -289,10 +347,40 @@ export function PresentMode({ content, theme, onExit, fileDir, className = "", s
         />
       )}
 
+      {/* ── Pointer trail (smooth fading line) ── */}
+      {pointerActive && trail.length > 1 && (
+        <svg
+          className="pointer-events-none fixed inset-0 z-[59]"
+          width="100%"
+          height="100%"
+        >
+          {trail.slice(1).map((p, i) => {
+            const prev = trail[i];
+            const age = (Date.now() - p.t) / TRAIL_MS; // 0 (new) → 1 (old)
+            const opacity = (1 - age) * 0.5;
+            const width = 4 + (1 - age) * 4;
+            return (
+              <line
+                key={p.id}
+                x1={prev.x}
+                y1={prev.y}
+                x2={p.x}
+                y2={p.y}
+                stroke="var(--accent)"
+                strokeWidth={width}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity={opacity}
+              />
+            );
+          })}
+        </svg>
+      )}
+
       {/* ── Exit button (top-right, always visible briefly) ── */}
       <button
         onClick={onExit}
-        className={`fixed top-4 right-4 z-[60] p-2 rounded-lg text-text-muted hover:bg-black/10 hover:text-text-primary transition-opacity duration-300 ${showControls || pointerActive ? "opacity-100" : "opacity-0"}`}
+        className={`fixed top-4 right-4 z-[60] p-2 rounded-lg text-text-muted hover:bg-black/10 hover:text-text-primary transition-opacity duration-300 ${showExit ? "opacity-100" : "opacity-0"}`}
         title="Exit (Esc)"
       >
         <X size={20} />
@@ -330,6 +418,29 @@ export function PresentMode({ content, theme, onExit, fileDir, className = "", s
           title="Next (→)"
         >
           <ChevronRight size={20} />
+        </button>
+
+        <div className="w-px h-5 bg-border mx-0.5" />
+
+        {/* Font size controls */}
+        <button
+          onClick={() => changeFontScale(-0.1)}
+          disabled={fontScale <= MIN_FONT_SCALE}
+          className="p-1.5 rounded-full text-text-primary hover:bg-black/10 disabled:opacity-20 disabled:cursor-default transition-colors active:scale-95"
+          title="Decrease font size (−)"
+        >
+          <span className="text-sm font-semibold leading-none">A−</span>
+        </button>
+        <span className="text-xs text-text-muted tabular-nums w-8 text-center select-none">
+          {Math.round(fontScale * 100)}%
+        </span>
+        <button
+          onClick={() => changeFontScale(0.1)}
+          disabled={fontScale >= MAX_FONT_SCALE}
+          className="p-1.5 rounded-full text-text-primary hover:bg-black/10 disabled:opacity-20 disabled:cursor-default transition-colors active:scale-95"
+          title="Increase font size (+)"
+        >
+          <span className="text-base font-semibold leading-none">A+</span>
         </button>
 
         <div className="w-px h-5 bg-border mx-0.5" />

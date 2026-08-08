@@ -265,4 +265,77 @@ describe("PresentMode", () => {
     expect(screen.getByText("Slide 2")).toBeInTheDocument();
     expect(el.scrollTop).toBe(0);
   });
+
+  it("increases font scale with the + key", () => {
+    render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
+    const overlay = document.querySelector('[data-testid="present-mode-overlay"]') as HTMLElement;
+    expect(overlay.style.getPropertyValue("--present-font-scale")).toBe("1");
+    act(() => {
+      fireEvent.keyDown(window, { key: "+" });
+    });
+    expect(overlay.style.getPropertyValue("--present-font-scale")).toBe("1.1");
+  });
+
+  it("decreases font scale with the - key and clamps at the minimum", () => {
+    render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
+    const overlay = document.querySelector('[data-testid="present-mode-overlay"]') as HTMLElement;
+    act(() => {
+      fireEvent.keyDown(window, { key: "-" });
+    });
+    expect(overlay.style.getPropertyValue("--present-font-scale")).toBe("0.9");
+    // Press - many times to hit the floor
+    for (let i = 0; i < 10; i++) {
+      act(() => {
+        fireEvent.keyDown(window, { key: "-" });
+      });
+    }
+    expect(overlay.style.getPropertyValue("--present-font-scale")).toBe("0.7");
+  });
+
+  it("toggles the pointer on and off with the P key", () => {
+    render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
+    expect(screen.queryByTitle("Pointer (P)")).toBeInTheDocument();
+    act(() => {
+      fireEvent.keyDown(window, { key: "p" });
+    });
+    // Move the mouse so the pointer ring appears
+    act(() => {
+      fireEvent.mouseMove(window, { clientX: 300, clientY: 200 });
+    });
+    // Pointer indicator ring appears (hollow accent circle)
+    expect(document.querySelectorAll(".pointer-events-none.fixed.rounded-full.border-2").length).toBeGreaterThan(0);
+    act(() => {
+      fireEvent.keyDown(window, { key: "p" });
+    });
+    expect(document.querySelectorAll(".pointer-events-none.fixed.rounded-full.border-2").length).toBe(0);
+  });
+
+  it("shows the font-size controls when the mouse is near the bottom", () => {
+    render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
+    // Enable pointer mode
+    act(() => {
+      fireEvent.keyDown(window, { key: "p" });
+    });
+    // Move the mouse into the bottom zone — the control bar should appear
+    act(() => {
+      fireEvent.mouseMove(document.querySelector('[data-testid="present-mode-overlay"]') as HTMLElement, {
+        clientY: window.innerHeight - 20,
+      });
+    });
+    expect(screen.getByTitle("Increase font size (+)")).toBeInTheDocument();
+    expect(screen.getByTitle("Decrease font size (−)")).toBeInTheDocument();
+  });
+
+  it("hides the control bar when the mouse is away from the bottom", () => {
+    render(<PresentMode content={multiSlideContent} theme="light" onExit={vi.fn()} />);
+    act(() => {
+      fireEvent.mouseMove(document.querySelector('[data-testid="present-mode-overlay"]') as HTMLElement, {
+        clientY: 100,
+      });
+    });
+    // The control bar should be hidden (opacity 0 / pointer-events none)
+    const bar = document.querySelector(".glass-pop") as HTMLElement | null;
+    expect(bar).toBeTruthy();
+    expect(bar!.className).toContain("pointer-events-none");
+  });
 });
