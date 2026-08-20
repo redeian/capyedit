@@ -24,6 +24,7 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 - **Portable files** — Saves standard `.md` files, no proprietary format
 - **AI-assisted writing** — Optional local Ollama and Hermes agent integration
 - **Presentation mode** — Turn a document into fullscreen slides instantly
+- **Export to PDF, Word & PowerPoint** — Clean, print-ready documents and theme-ready slide decks
 
 ---
 
@@ -38,6 +39,8 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Styling | Tailwind CSS v4 |
 | Icons | lucide-react |
 | PDF Export | pdfmake + html-to-pdfmake (Sarabun Thai font) |
+| Word Export | docx |
+| PowerPoint Export | pptxgenjs |
 | Diagrams | Mermaid |
 | AI (local) | Ollama API, Hermes Agent API/CLI |
 | Web Search | DuckDuckGo Instant Answer API |
@@ -84,7 +87,7 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Drag-drop file to open | ✅ |
 | Double-click supported file to open (file association) | ✅ |
 | Cold-start file open (CLI args / Apple Events) | ✅ |
-| Supported extensions: .md, .markdown, .txt, .csv, .tsv | ✅ |
+| Supported extensions: .md, .markdown, .txt, .typ, .csv, .tsv | ✅ |
 | Close window (Cmd+W) | ✅ |
 | Quit (Cmd+Q) | ✅ |
 
@@ -119,8 +122,13 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Feature | Status |
 |---------|--------|
 | Export to PDF (A4, Notion-like styling) | ✅ |
+| Export to Word (.docx) with embedded Thai font | ✅ |
+| Export to PowerPoint (.pptx) | ✅ |
 | Embedded Thai font (Sarabun) | ✅ |
 | Page numbers on multi-page exports | ✅ |
+| PPTX slides split like Presentation Mode (`---` / headings) | ✅ |
+| PPTX uses default Title + Content layout (theme-inheriting) | ✅ |
+| PPTX renders images, tables, and Mermaid diagrams | ✅ |
 
 ### 3.6 Presentation Mode (P1)
 
@@ -179,7 +187,7 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 ```
 
 ### 4.2 Title Bar
-- Left: New, Open, Save, Export PDF, Toggle Sidebar, Present
+- Left: New, Open, Save, Export (PDF / Word / PowerPoint), Toggle Sidebar, Present
 - Center: File name + unsaved indicator (●)
 - Right: Visual/Source toggle, Hermes status button, Settings menu (AI Settings, Shortcuts, Theme)
 
@@ -347,6 +355,28 @@ Export PDF
   → save dialog → writeFile(path, Uint8Array)
 ```
 
+### 5.6 Word Export Flow
+
+```
+Export Word
+  → editor.getHTML()
+  → build .docx via `docx` (embed active Thai font)
+  → Packer.toBlob()
+  → save dialog → writeFile(path, Uint8Array)
+```
+
+### 5.7 PowerPoint Export Flow
+
+```
+Export PowerPoint
+  → editor.getMarkdown()
+  → parseSlides() (same split as Presentation Mode: `---` / headings)
+  → per slide: markdownToHtml → preprocess images + Mermaid
+  → build on default Title + Content layout (placeholders, theme tx1 colour)
+  → pptxgenjs write({ outputType: 'blob' })
+  → save dialog → writeFile(path, Uint8Array)
+```
+
 ---
 
 ## 6. File Structure
@@ -387,6 +417,8 @@ capyedit/
 │   ├── lib/
 │   │   ├── markdown.ts                # Markdown → HTML converter
 │   │   ├── pdf.ts                     # PDF export logic
+│   │   ├── word.ts                    # Word (.docx) export logic
+│   │   ├── pptx.ts                    # PowerPoint (.pptx) export logic
 │   │   ├── present.ts                 # Markdown → slides parser
 │   │   ├── mermaid.ts                 # Mermaid SVG renderer
 │   │   ├── imageManager.ts            # Blob URL cache + markdown ↔ blob URL conversion
@@ -443,6 +475,7 @@ capyedit/
 | .md | Editor |
 | .markdown | Editor |
 | .txt | Editor |
+| .typ | Editor |
 | .csv | Editor |
 | .tsv | Editor |
 
@@ -459,7 +492,7 @@ capyedit/
 ## 8. Out of Scope (Future)
 
 - Dark theme
-- Export to HTML, DOCX
+- Export to HTML
 - Spell check
 - Project-based file tree
 - Split-pane view
@@ -480,3 +513,4 @@ capyedit/
 - **File save:** < 100ms for 100KB file
 - **Image paste:** < 500ms from clipboard to display
 - **PDF export:** < 3s for a 10-page document
+- **PPTX export:** < 3s for a 10-slide deck

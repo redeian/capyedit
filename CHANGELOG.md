@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+- **PowerPoint (.pptx) export**: builds each slide on PowerPoint's default Title + Content layout using native placeholders, so re-theming in PowerPoint restyles fonts, colours and positions. Slides are split exactly like Presentation Mode (`---` separators / headings). Text is stamped with the theme scheme colour (`tx1`) and no explicit font face so theme changes propagate to every run. Images, tables, and Mermaid diagrams render as content.
+- **Open `.typ` (Typst) files**: `.typ` is now accepted in the open dialog, drag-and-drop, and image garbage-collection scan, alongside `.md` / `.markdown` / `.txt` / `.csv` / `.tsv`.
+
 ## 0.2.1
 
 ### Added

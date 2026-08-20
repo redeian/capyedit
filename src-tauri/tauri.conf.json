@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "CapyEdit",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "identifier": "com.markdigitalacademy.capyedit",
   "build": {
     "frontendDist": "../dist",
@@ -27,7 +27,7 @@
     ],
     "fileAssociations": [
       {
-        "ext": ["md", "markdown", "txt", "csv", "tsv"],
+        "ext": ["md", "markdown", "txt", "typ", "csv", "tsv"],
         "name": "text",
         "description": "Text File",
         "role": "Editor"
