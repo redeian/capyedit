@@ -33,7 +33,7 @@ export function useFileOps() {
       const selected = await open({
         multiple: false,
         filters: [
-          { name: "Text Files", extensions: ["md", "markdown", "txt", "csv", "tsv"] },
+          { name: "Text Files", extensions: ["md", "markdown", "txt", "typ", "csv", "tsv"] },
           { name: "All Files", extensions: ["*"] },
         ],
       });
@@ -91,9 +91,9 @@ export function useFileOps() {
     try {
       const path = await save({
         filters: [
-          { name: "Text Files", extensions: ["md", "txt", "csv", "tsv"] },
+          { name: "Text Files", extensions: ["md", "txt", "typ", "csv", "tsv"] },
         ],
-        defaultPath: fileState.name.endsWith(".md") || fileState.name.endsWith(".txt") || fileState.name.endsWith(".csv") || fileState.name.endsWith(".tsv")
+        defaultPath: fileState.name.endsWith(".md") || fileState.name.endsWith(".txt") || fileState.name.endsWith(".typ") || fileState.name.endsWith(".csv") || fileState.name.endsWith(".tsv")
           ? fileState.name
           : `${fileState.name}.md`,
       });

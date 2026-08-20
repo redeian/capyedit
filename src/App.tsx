@@ -65,7 +65,7 @@ function App() {
   // Update window title to show the file name
   useEffect(() => {
     const appWindow = getCurrentWebviewWindow();
-    const displayName = fileState.name.replace(/\.(md|txt|markdown|csv|tsv)$/, "");
+    const displayName = fileState.name.replace(/\.(md|txt|typ|markdown|csv|tsv)$/, "");
     appWindow.setTitle(`${displayName} \u2014 CapyEdit`);
   }, [fileState.name]);
 
@@ -263,7 +263,7 @@ function App() {
       setExporting(format);
       try {
         const html = editorRef.current.getHTML();
-        const baseName = fileState.name.replace(/\.md$/, "");
+        const baseName = fileState.name.replace(/\.(md|txt|typ|markdown|csv|tsv)$/, "");
         const options = {
           title: baseName,
           pageNumbers: true,
@@ -628,7 +628,7 @@ function App() {
           <div className="absolute inset-0 bg-accent/10 backdrop-blur-[2px]" />
           <div className="bg-surface border-2 border-dashed border-accent rounded-2xl px-8 py-6 shadow-lg">
             <p className="text-text-primary text-lg font-medium">Drop file to open</p>
-            <p className="text-text-muted text-sm mt-1">.md files &middot; images</p>
+            <p className="text-text-muted text-sm mt-1">.md / .txt / .typ files &middot; images</p>
           </div>
         </div>
       )}
