@@ -77,6 +77,7 @@ pub fn run() {
       let save_as_item = MenuItemBuilder::with_id("save_as", "Save As...").accelerator("CmdOrCtrl+Shift+S").build(app)?;
       let export_pdf_item = MenuItemBuilder::with_id("export_pdf", "Export PDF...").build(app)?;
       let export_word_item = MenuItemBuilder::with_id("export_word", "Export Word...").build(app)?;
+      let export_pptx_item = MenuItemBuilder::with_id("export_pptx", "Export PowerPoint...").build(app)?;
       let close_window_item = MenuItemBuilder::with_id("close_window", "Close Window").accelerator("CmdOrCtrl+W").build(app)?;
       let quit_item = MenuItemBuilder::with_id("quit", "Quit CapyEdit").accelerator("CmdOrCtrl+Q").build(app)?;
 
@@ -89,6 +90,7 @@ pub fn run() {
         .separator()
         .item(&export_pdf_item)
         .item(&export_word_item)
+        .item(&export_pptx_item)
         .separator()
         .item(&close_window_item)
         .item(&quit_item)
@@ -198,6 +200,11 @@ pub fn run() {
           "export_word" => {
             if let Some(ref label) = focused_label {
               let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-export-word", ());
+            }
+          },
+          "export_pptx" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-export-pptx", ());
             }
           },
           "close_window" => {

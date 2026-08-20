@@ -10,11 +10,12 @@ interface TitleBarProps {
   onSave: () => void;
   onExportPdf: () => void;
   onExportWord: () => void;
+  onExportPptx: () => void;
   onToggleSidebar: () => void;
   sidebarVisible: boolean;
   rawMode: boolean;
   onToggleRawMode: () => void;
-  exporting?: "pdf" | "word" | null;
+  exporting?: "pdf" | "word" | "pptx" | null;
   onOpenSettings: () => void;
   onOpenShortcutsHelp: () => void;
   hermesConnected: boolean;
@@ -30,6 +31,7 @@ export const TitleBar = memo(function TitleBar({
   onSave,
   onExportPdf,
   onExportWord,
+  onExportPptx,
   onToggleSidebar,
   sidebarVisible,
   rawMode,
@@ -96,7 +98,7 @@ export const TitleBar = memo(function TitleBar({
             onClick={() => setExportMenuOpen((v) => !v)}
             disabled={!!exporting}
             className={`p-1.5 rounded transition-colors ${exporting ? "opacity-40 cursor-not-allowed" : "hover:bg-black/5"}`}
-            title={exporting ? `Exporting ${exporting === "pdf" ? "PDF" : "Word"}…` : "Export"}
+            title={exporting ? `Exporting ${exporting === "pdf" ? "PDF" : exporting === "word" ? "Word" : "PowerPoint"}…` : "Export"}
           >
             <FileDown size={16} />
           </button>
@@ -122,6 +124,16 @@ export const TitleBar = memo(function TitleBar({
                 </span>
                 <span>Word</span>
                 <span className="ml-auto text-[10px] text-text-muted">.docx</span>
+              </button>
+              <button
+                onClick={() => { setExportMenuOpen(false); onExportPptx(); }}
+                className="glass-pop-item text-xs"
+              >
+                <span className="glass-pop-icon">
+                  <Presentation size={14} />
+                </span>
+                <span>PowerPoint</span>
+                <span className="ml-auto text-[10px] text-text-muted">.pptx</span>
               </button>
             </div>
           </AnimatedPresence>

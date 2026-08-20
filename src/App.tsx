@@ -40,7 +40,7 @@ function App() {
   const [rawMode, setRawMode] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [savedScrollTop, setSavedScrollTop] = useState(0);
-  const [exporting, setExporting] = useState<"pdf" | "word" | null>(null);
+  const [exporting, setExporting] = useState<"pdf" | "word" | "pptx" | null>(null);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [settingsCategory, setSettingsCategory] = useState<"general" | "ollama" | "hermes" | "pdf">("general");
   const [aiToolbarVisible, setAiToolbarVisible] = useState(false);
@@ -256,13 +256,17 @@ function App() {
     }
   }, [handleLoadFile]);
 
-  // PDF / Word export (lazy-loaded)
+  // PDF / Word / PowerPoint export (lazy-loaded)
   const runExport = useCallback(
-    async (format: "pdf" | "word") => {
+    async (format: "pdf" | "word" | "pptx") => {
       if (!editorRef.current) return;
       setExporting(format);
       try {
         const html = editorRef.current.getHTML();
+        const markdown =
+          format === "pptx"
+            ? (editorRef.current as any).getMarkdown?.() || ""
+            : "";
         const baseName = fileState.name.replace(/\.(md|txt|typ|markdown|csv|tsv)$/, "");
         const options = {
           title: baseName,
@@ -276,10 +280,14 @@ function App() {
           const { exportToPdf } = await import("./lib/pdf");
           blob = await exportToPdf(html, options);
           filter = { name: "PDF", extensions: ["pdf"] };
-        } else {
+        } else if (format === "word") {
           const { exportToWord } = await import("./lib/word");
           blob = await exportToWord(html, options);
           filter = { name: "Word Document", extensions: ["docx"] };
+        } else {
+          const { exportToPptx } = await import("./lib/pptx");
+          blob = await exportToPptx(markdown, options);
+          filter = { name: "PowerPoint Presentation", extensions: ["pptx"] };
         }
         const path = await save({
           filters: [filter],
@@ -294,7 +302,7 @@ function App() {
         setNotification(null);
       } catch (err) {
         setNotification({
-          message: `${format === "pdf" ? "PDF" : "Word"} export failed: ${err}`,
+          message: `${format === "pdf" ? "PDF" : format === "word" ? "Word" : "PowerPoint"} export failed: ${err}`,
           kind: "error",
         });
       } finally {
@@ -306,6 +314,7 @@ function App() {
 
   const handleExportPdf = useCallback(() => runExport("pdf"), [runExport]);
   const handleExportWord = useCallback(() => runExport("word"), [runExport]);
+  const handleExportPptx = useCallback(() => runExport("pptx"), [runExport]);
 
   // Track editor selection for AI toolbar
   useEffect(() => {
@@ -487,8 +496,8 @@ function App() {
   }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleCloseWindow, handleCloseAllWindows]);
 
   // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
-  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages });
-  menuHandlersRef.current = { handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages };
+  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages });
+  menuHandlersRef.current = { handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages };
 
   useEffect(() => {
     let unlistenNew: UnlistenFn | undefined;
@@ -497,6 +506,7 @@ function App() {
     let unlistenSaveAs: UnlistenFn | undefined;
     let unlistenExportPdf: UnlistenFn | undefined;
     let unlistenExportWord: UnlistenFn | undefined;
+    let unlistenExportPptx: UnlistenFn | undefined;
     let unlistenCloseWindow: UnlistenFn | undefined;
     let unlistenQuit: UnlistenFn | undefined;
     let unlistenSidebar: UnlistenFn | undefined;
@@ -523,6 +533,7 @@ function App() {
       unlistenSaveAs = await win.listen("menu-save-as", () => h.handleSaveFileAs());
       unlistenExportPdf = await win.listen("menu-export-pdf", () => h.handleExportPdf());
       unlistenExportWord = await win.listen("menu-export-word", () => h.handleExportWord());
+      unlistenExportPptx = await win.listen("menu-export-pptx", () => h.handleExportPptx());
       unlistenCloseWindow = await win.listen("menu-close-window", () => h.handleCloseWindow());
       unlistenSidebar = await win.listen("menu-toggle-sidebar", () => setSidebarVisible((v) => !v));
       unlistenSource = await win.listen("menu-toggle-source", () => h.handleToggleRawMode());
@@ -544,6 +555,7 @@ function App() {
       unlistenSaveAs?.();
       unlistenExportPdf?.();
       unlistenExportWord?.();
+      unlistenExportPptx?.();
       unlistenCloseWindow?.();
       unlistenQuit?.();
       unlistenSidebar?.();
@@ -567,6 +579,7 @@ function App() {
         onSave={handleSaveFile}
         onExportPdf={handleExportPdf}
         onExportWord={handleExportWord}
+        onExportPptx={handleExportPptx}
         onToggleSidebar={() => setSidebarVisible((v) => !v)}
         sidebarVisible={sidebarVisible}
         rawMode={rawMode}
@@ -638,7 +651,7 @@ function App() {
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>
-          <span>Exporting {exporting === "pdf" ? "PDF" : "Word"}…</span>
+          <span>Exporting {exporting === "pdf" ? "PDF" : exporting === "word" ? "Word" : "PowerPoint"}…</span>
         </div>
       )}
       {/* AI Edit Toolbar — floating on selection */}
