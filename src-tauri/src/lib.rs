@@ -80,6 +80,12 @@ pub fn run() {
       let export_pptx_item = MenuItemBuilder::with_id("export_pptx", "Export PowerPoint...").build(app)?;
       let close_window_item = MenuItemBuilder::with_id("close_window", "Close Window").accelerator("CmdOrCtrl+W").build(app)?;
       let quit_item = MenuItemBuilder::with_id("quit", "Quit CapyEdit").accelerator("CmdOrCtrl+Q").build(app)?;
+      // Undo/redo are driven by the shared document-level history on the
+      // frontend (works across WYSIWYG/source modes). Use id-based items so
+      // their actions emit menu-undo / menu-redo to the focused window instead
+      // of relying on macOS-only native PredefinedMenuItem undo/redo roles.
+      let undo_item = MenuItemBuilder::with_id("undo", "Undo").accelerator("CmdOrCtrl+Z").build(app)?;
+      let redo_item = MenuItemBuilder::with_id("redo", "Redo").accelerator("CmdOrCtrl+Shift+Z").build(app)?;
 
       let file_menu = SubmenuBuilder::new(app, "File")
         .item(&new_item)
@@ -110,8 +116,8 @@ pub fn run() {
 
       // Edit menu — required on macOS for Cmd+C/V/X/A/Z to work
       let edit_menu = SubmenuBuilder::new(app, "Edit")
-        .undo()
-        .redo()
+        .item(&undo_item)
+        .item(&redo_item)
         .separator()
         .cut()
         .copy()
@@ -190,6 +196,16 @@ pub fn run() {
           "save_as" => {
             if let Some(ref label) = focused_label {
               let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-save-as", ());
+            }
+          },
+          "undo" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-undo", ());
+            }
+          },
+          "redo" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-redo", ());
             }
           },
           "export_pdf" => {

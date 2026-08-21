@@ -127,6 +127,10 @@ export function TipTapEditor({
       StarterKit.configure({
         heading: { levels: [1, 2, 3, 4, 5, 6] },
         codeBlock: false,
+        // Undo/redo is handled by the shared document-level history in
+        // useFileOps (Option A), so it survives mode switches. Disable TipTap's
+        // native per-editor undo/redo to avoid two conflicting undo stacks.
+        undoRedo: false,
       }),
       CopyableCodeBlock,
       ResizableImage.configure({
@@ -187,6 +191,17 @@ export function TipTapEditor({
         return true;
       },
       handleKeyDown: (view, event) => {
+        // ── Undo/redo keys are handled by the shared history in App.tsx ──
+        // Swallow them here so ProseMirror never also fires a native undo on
+        // the contenteditable (which would fight the shared stack). The App
+        // window handler still receives the event (preventDefault does not stop
+        // propagation) and runs the shared undo/redo.
+        const mod = event.metaKey || event.ctrlKey;
+        if (mod && (event.key.toLowerCase() === "z" || event.key.toLowerCase() === "y")) {
+          event.preventDefault();
+          return true;
+        }
+
         // ── Tab / Shift-Tab: keep focus inside the editor ──
         // The browser's default Tab action moves focus to the next focusable
         // element (checkboxes, copy buttons, etc.). We prevent that and use

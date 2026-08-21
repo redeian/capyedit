@@ -2,7 +2,6 @@ import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import Document from "@tiptap/extension-document";
 import Text from "@tiptap/extension-text";
 import Paragraph from "@tiptap/extension-paragraph";
-import History from "@tiptap/extension-history";
 import { forwardRef, useEffect, useRef } from "react";
 
 interface RawProseMirrorEditorProps {
@@ -33,7 +32,11 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
     const isExternalChange = useRef(false);
 
     const editor = useEditor({
-      extensions: [Document, Text, Paragraph, History],
+      extensions: [Document, Text, Paragraph],
+      // Note: no History extension. Undo/redo is handled by the shared
+      // document-level history in useFileOps (Option A), so it works seamlessly
+      // across WYSIWYG/source mode switches. A native History here would keep a
+      // second, incompatible undo stack that dies on mode switch.
       content: textToDoc(content),
       onUpdate: ({ editor: ed }) => {
         if (isExternalChange.current) {

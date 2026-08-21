@@ -16,6 +16,7 @@ describe("useFileOps", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.garbageCollectImages.mockClear();
+    vi.useRealTimers();
   });
 
   it("starts with an empty Untitled document", () => {
@@ -187,5 +188,75 @@ describe("useFileOps", () => {
 
     expect(mocks.garbageCollectImages).toHaveBeenCalledTimes(1);
     expect(mocks.garbageCollectImages).toHaveBeenCalledWith("/mock/path");
+  });
+
+  // ── Shared undo/redo (works across WYSIWYG/source mode switches) ──
+
+  it("undo/redo restore prior content across separate edit steps", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useFileOps());
+
+    act(() => result.current.updateContent("first"));
+    act(() => vi.advanceTimersByTime(1000)); // new undo step
+    act(() => result.current.updateContent("second"));
+    act(() => vi.advanceTimersByTime(1000)); // new undo step
+    act(() => result.current.updateContent("third"));
+
+    act(() => result.current.undo());
+    expect(result.current.fileState.content).toBe("second");
+    act(() => result.current.undo());
+    expect(result.current.fileState.content).toBe("first");
+    act(() => result.current.undo());
+    expect(result.current.fileState.content).toBe("");
+
+    act(() => result.current.redo());
+    expect(result.current.fileState.content).toBe("first");
+    act(() => result.current.redo());
+    expect(result.current.fileState.content).toBe("second");
+    act(() => result.current.redo());
+    expect(result.current.fileState.content).toBe("third");
+
+    vi.useRealTimers();
+  });
+
+  it("undo does not run past the start of the document", () => {
+    const { result } = renderHook(() => useFileOps());
+    act(() => result.current.undo());
+    expect(result.current.fileState.content).toBe("");
+  });
+
+  it("loading a file resets undo history", async () => {
+    const { result } = renderHook(() => useFileOps());
+    act(() => result.current.updateContent("scratch"));
+
+    await act(async () => {
+      await result.current.loadFile("/some/path/loaded.md");
+    });
+
+    act(() => result.current.undo());
+    expect(result.current.fileState.content).toBe("# Mock Content\n\nThis is test content.");
+  });
+
+  it("newFile resets undo history", () => {
+    const { result } = renderHook(() => useFileOps());
+    act(() => result.current.updateContent("scratch"));
+    act(() => result.current.newFile());
+    act(() => result.current.undo());
+    expect(result.current.fileState.content).toBe("");
+  });
+
+  it("undo can return a document to a clean (saved) state", async () => {
+    const { result } = renderHook(() => useFileOps());
+    await act(async () => {
+      await result.current.loadFile("/some/path/loaded.md");
+    });
+    expect(result.current.fileState.isDirty).toBe(false);
+
+    act(() => result.current.updateContent("modified"));
+    expect(result.current.fileState.isDirty).toBe(true);
+
+    act(() => result.current.undo());
+    expect(result.current.fileState.content).toBe("# Mock Content\n\nThis is test content.");
+    expect(result.current.fileState.isDirty).toBe(false);
   });
 });

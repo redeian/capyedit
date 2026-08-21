@@ -29,7 +29,7 @@ import { AnimatedPresence } from "./components/AnimatedPresence";
 
 function App() {
   const { theme, toggleTheme } = useTheme();
-  const { fileState, updateContent, openFile, saveFile, saveFileAs, loadFile } = useFileOps();
+  const { fileState, updateContent, undo, redo, openFile, saveFile, saveFileAs, loadFile } = useFileOps();
   const { recentFiles, addRecentFile, removeRecentFile, clearRecentFiles } = useRecentFiles();
   const editorRef = useRef<Editor | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -423,7 +423,18 @@ function App() {
 
     const handler = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key === "n") { e.preventDefault(); handleNewFile(); }
+      // Undo / redo — driven by the shared document-level history so they work
+      // seamlessly across WYSIWYG and source modes (both editors' native
+      // histories are disabled). We skip form fields (search/replace box, AI
+      // inputs, etc.) so their own native undo keeps working.
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      const inFormField = tag === "INPUT" || tag === "TEXTAREA";
+      if (!inFormField && mod && (e.key === "z" || e.key === "Z")) {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+      }
+      else if (!inFormField && mod && (e.key === "y" || e.key === "Y")) { e.preventDefault(); redo(); }
+      else if (mod && e.key === "n") { e.preventDefault(); handleNewFile(); }
       else if (mod && e.key === "o") { e.preventDefault(); handleOpenFile(); }
       else if (mod && e.key === "s") {
         e.preventDefault();
@@ -493,11 +504,11 @@ function App() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleCloseWindow, handleCloseAllWindows]);
+  }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, undo, redo, handleCloseWindow, handleCloseAllWindows]);
 
   // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
-  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages });
-  menuHandlersRef.current = { handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages };
+  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo: undo, handleRedo: redo });
+  menuHandlersRef.current = { handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo: undo, handleRedo: redo };
 
   useEffect(() => {
     let unlistenNew: UnlistenFn | undefined;
@@ -516,6 +527,8 @@ function App() {
     let unlistenShortcuts: UnlistenFn | undefined;
     let unlistenPresent: UnlistenFn | undefined;
     let unlistenCleanupImages: UnlistenFn | undefined;
+    let unlistenUndo: UnlistenFn | undefined;
+    let unlistenRedo: UnlistenFn | undefined;
 
     const setup = async () => {
       const { listen } = await import("@tauri-apps/api/event");
@@ -542,6 +555,8 @@ function App() {
       unlistenShortcuts = await win.listen("menu-shortcuts", () => setShortcutsHelpOpen(true));
       unlistenPresent = await win.listen("menu-present", () => setPresentMode(true));
       unlistenCleanupImages = await win.listen("menu-cleanup-images", () => h.handleCleanupImages());
+      unlistenUndo = await win.listen("menu-undo", () => h.handleUndo());
+      unlistenRedo = await win.listen("menu-redo", () => h.handleRedo());
 
       // "quit" is the only event that should reach ALL windows — keep it global.
       unlistenQuit = await listen("menu-quit", () => h.handleCloseAllWindows());
@@ -565,6 +580,8 @@ function App() {
       unlistenShortcuts?.();
       unlistenPresent?.();
       unlistenCleanupImages?.();
+      unlistenUndo?.();
+      unlistenRedo?.();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

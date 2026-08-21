@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { garbageCollectImages } from "../lib/imageStorage";
+import { useHistory } from "./useHistory";
 
 export interface FileState {
   path: string | null;
@@ -20,13 +21,43 @@ export function useFileOps() {
     isDirty: false,
   });
 
+  // Shared, mode-independent undo/redo history. Every edit flows through
+  // updateContent below, which records a snapshot into this single stack — so
+  // undo/redo works seamlessly across WYSIWYG / source mode switches (the two
+  // editors no longer keep their own, incompatible histories).
+  const { record, undo: historyUndo, redo: historyRedo, reset } = useHistory(fileState.content);
+
   const updateContent = useCallback((newContent: string) => {
+    record(newContent);
     setFileState((prev) => ({
       ...prev,
       content: newContent,
       isDirty: newContent !== prev.savedContent,
     }));
-  }, []);
+  }, [record]);
+
+  // Undo / redo replace the whole document content. The editor's external-sync
+  // path loads it without adding to its own history, so there is no feedback
+  // loop and no duplicate history entry.
+  const undo = useCallback(() => {
+    const content = historyUndo();
+    if (content === null) return;
+    setFileState((prev) => ({
+      ...prev,
+      content,
+      isDirty: content !== prev.savedContent,
+    }));
+  }, [historyUndo]);
+
+  const redo = useCallback(() => {
+    const content = historyRedo();
+    if (content === null) return;
+    setFileState((prev) => ({
+      ...prev,
+      content,
+      isDirty: content !== prev.savedContent,
+    }));
+  }, [historyRedo]);
 
   const openFile = useCallback(async () => {
     try {
@@ -44,6 +75,7 @@ export function useFileOps() {
       const content = await readTextFile(path);
       const name = path.split("/").pop() || path.split("\\").pop() || "Untitled";
 
+      reset(content);
       setFileState({
         path,
         name,
@@ -55,7 +87,7 @@ export function useFileOps() {
       console.error("Failed to open file:", err);
       throw err;
     }
-  }, []);
+  }, [reset]);
 
   const saveFile = useCallback(async (opts?: { skipGC?: boolean }) => {
     try {
@@ -130,6 +162,7 @@ export function useFileOps() {
   }, [fileState]);
 
   const newFile = useCallback(() => {
+    reset("");
     setFileState({
       path: null,
       name: "Untitled",
@@ -137,12 +170,13 @@ export function useFileOps() {
       savedContent: "",
       isDirty: false,
     });
-  }, []);
+  }, [reset]);
 
   const loadFile = useCallback(async (path: string) => {
     try {
       const content = await readTextFile(path);
       const name = path.split("/").pop() || path.split("\\").pop() || "Untitled";
+      reset(content);
       setFileState({
         path,
         name,
@@ -154,11 +188,13 @@ export function useFileOps() {
       console.error("Failed to load file:", err);
       throw err;
     }
-  }, []);
+  }, [reset]);
 
   return {
     fileState,
     updateContent,
+    undo,
+    redo,
     openFile,
     saveFile,
     saveFileAs,
