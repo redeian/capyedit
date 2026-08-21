@@ -23,6 +23,9 @@ import {
   RefreshCw,
   Workflow,
   Link2,
+  Copy,
+  Check,
+  AlertCircle,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { LinkMenu } from "./LinkMenu";
@@ -142,6 +145,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
   const [aiResult, setAiResult] = useState<string | null>(null);
   const [lastPrompt, setLastPrompt] = useState<{ prompt: string; system?: string } | null>(null);
   const [resultMode, setResultMode] = useState<"text" | "mermaid">("text");
+  const [copied, setCopied] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const headingMenuRef = useRef<HTMLDivElement>(null);
@@ -196,7 +200,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
       return;
     }
 
-    const dialogWidth = 360;
+    const dialogWidth = 600;
     const estHeight = dialogHeight;
     const margin = 8;
 
@@ -495,11 +499,24 @@ export const AIEditToolbar = memo(function AIEditToolbar({
       .then((result) => {
         const cleaned = stripCodeFences(result);
         setAiResult(cleaned);
+        setStreamingText("");
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : "Failed to generate. Is Ollama running?");
       });
   }, [lastPrompt, onGenerate]);
+
+  // Copy the AI result to the clipboard
+  const copyResult = useCallback(async () => {
+    if (!aiResult) return;
+    try {
+      await navigator.clipboard.writeText(aiResult);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // ignore clipboard failures
+    }
+  }, [aiResult]);
 
   // ── Formatting command helpers ──
   const runCommand = useCallback(
@@ -546,220 +563,267 @@ export const AIEditToolbar = memo(function AIEditToolbar({
       <AnimatedPresence open={expanded && !!dialogPos} origin="top center">
         <div
           ref={toolbarRef}
-          className="fixed z-50 bg-bg-primary border border-border shadow-lg rounded-xl w-[360px] flex flex-col"
+          className="fixed z-50 bg-bg-primary border border-border shadow-2xl rounded-2xl w-[600px] max-w-[calc(100vw-24px)] flex flex-col overflow-hidden"
           style={{
             top: dialogPos.top,
             left: dialogPos.left,
-            maxHeight: Math.min(window.innerHeight * 0.9 - 8, window.innerHeight - dialogPos.top - 8),
+            maxHeight: Math.min(window.innerHeight * 0.92 - 8, window.innerHeight - dialogPos.top - 8),
           }}
           onMouseDown={(e) => e.preventDefault()}
         >
-        {/* Header */}
-        <div className="glass-pop-header shrink-0">
-          <div className="flex items-center gap-1.5">
-            <Wand2 size={14} className="text-accent" />
-            <span className="glass-pop-title">
-              {hasSelection ? "AI Edit" : "AI Generate"}
-            </span>
-            {models.length > 0 ? (
-              <div className="relative" onMouseDown={(e) => e.preventDefault()}>
-                <select
-                  value={model}
-                  onChange={(e) => onSelectModel(e.target.value)}
-                  className="text-[10px] text-text-muted bg-black/5 px-1.5 py-0.5 rounded border-none outline-none cursor-pointer hover:bg-black/10 transition-colors appearance-none pr-5"
-                  title="Change model"
-                >
-                  {models.map((m) => (
-                    <option key={m} value={m}>{m}</option>
-                  ))}
-                </select>
-                <ChevronDown size={9} className="absolute right-1 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+          {/* Header */}
+          <div className="shrink-0 px-4 py-3 border-b border-border flex items-center justify-between gap-3 bg-surface/40">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center shrink-0">
+                <Wand2 size={16} className="text-accent" />
               </div>
-            ) : model ? (
-              <span className="text-[10px] text-text-muted bg-black/5 px-1.5 py-0.5 rounded">
-                {model}
-              </span>
-            ) : null}
-            <button
-              onClick={onToggleWebSearch}
-              className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors ${webSearchEnabled ? "bg-accent/15 text-accent" : "bg-black/5 text-text-muted hover:bg-black/10"}`}
-              title={webSearchEnabled ? "Web search is ON — click to disable" : "Web search is OFF — click to enable"}
-              onMouseDown={(e) => e.preventDefault()}
-            >
-              <Globe size={11} />
-              <span>Web</span>
-            </button>
-          </div>
-          <button
-            onClick={() => onSetExpanded(false)}
-            className="glass-pop-close"
-            title="Close (Esc)"
-          >
-            <X size={14} />
-          </button>
-        </div>
-
-        {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto min-h-0">
-          {/* Quick actions — only in edit mode (has selection) */}
-          {hasSelection && (
-            <div className="px-3 pt-2.5 pb-1 flex flex-wrap gap-1 items-center">
-              {QUICK_ACTIONS.slice(0, 7).map((action) => (
-                <button
-                  key={action.label}
-                  onClick={() => {
-                    setResultMode(action.mode || "text");
-                    handleGenerate(action.prompt);
-                  }}
-                  disabled={isGenerating}
-                  className="text-[11px] px-2 py-1 rounded-md bg-black/5 hover:bg-accent/10 hover:text-accent text-text-muted transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  {action.label}
-                </button>
-              ))}
-              {/* Divider */}
-              <div className="w-px h-4 bg-border mx-0.5" />
-              {/* Translate action */}
-              {QUICK_ACTIONS.slice(7).map((action) => (
-                <button
-                  key={action.label}
-                  onClick={() => {
-                    setResultMode(action.mode || "text");
-                    handleGenerate(action.prompt);
-                  }}
-                  disabled={isGenerating}
-                  className="text-[11px] px-2 py-1 rounded-md bg-accent/8 hover:bg-accent/15 text-accent border border-accent/20 transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  {action.label}
-                </button>
-              ))}
+              <div className="min-w-0">
+                <div className="text-sm font-semibold text-text-primary leading-tight truncate">
+                  {hasSelection ? "AI Edit" : "AI Generate"}
+                </div>
+                <div className="text-[10px] text-text-muted leading-tight truncate">
+                  {hasSelection ? "Revise the selected text" : "Write new text at the cursor"}
+                </div>
+              </div>
             </div>
-          )}
 
-          {/* Web search status */}
-          {searchingWeb && (
-            <div className="px-3 py-1.5 flex items-center gap-2 text-xs text-text-muted">
-              <Loader2 size={12} className="animate-spin text-accent" />
-              <span>Searching the web…</span>
-            </div>
-          )}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {models.length > 0 ? (
+                <div className="relative" onMouseDown={(e) => e.preventDefault()}>
+                  <select
+                    value={model}
+                    onChange={(e) => onSelectModel(e.target.value)}
+                    className="text-[11px] text-text-muted bg-black/5 px-2 py-1 rounded-lg border border-border outline-none cursor-pointer hover:bg-black/10 transition-colors appearance-none pr-6 max-w-[160px] truncate"
+                    title="Change model"
+                  >
+                    {models.map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                  <ChevronDown size={11} className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+                </div>
+              ) : model ? (
+                <span className="text-[11px] text-text-muted bg-black/5 px-2 py-1 rounded-lg border border-border">
+                  {model}
+                </span>
+              ) : null}
 
-          {/* Custom instruction input */}
-          <div className="px-3 py-2">
-            <div className="flex gap-1.5">
-              <input
-                ref={inputRef}
-                type="text"
-                value={instruction}
-                onChange={(e) => setInstruction(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={
-                  hasSelection
-                    ? "Custom instruction… (e.g. 'translate to Spanish')"
-                    : "What should the AI write? (e.g. 'a paragraph about cats')"
-                }
-                disabled={isGenerating}
-                className="glass-pop-input flex-1 disabled:opacity-50"
-              />
               <button
-                onClick={() => {
-                  if (isGenerating) {
-                    handleCancel();
-                  } else {
-                    setResultMode("text");
-                    handleGenerate();
-                  }
-                }}
-                disabled={false}
-                className={`px-2.5 py-1.5 rounded-lg text-white text-xs font-medium transition-opacity flex items-center gap-1 shrink-0 active:scale-[0.97] ${isGenerating ? "bg-red-500 hover:bg-red-600" : "bg-accent hover:opacity-90"}`}
+                onClick={onToggleWebSearch}
+                className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors border ${
+                  webSearchEnabled
+                    ? "bg-accent/15 text-accent border-accent/30"
+                    : "bg-black/5 text-text-muted border-border hover:bg-black/10"
+                }`}
+                title={webSearchEnabled ? "Web search is ON — click to disable" : "Web search is OFF — click to enable"}
+                onMouseDown={(e) => e.preventDefault()}
               >
-                {isGenerating ? <><Loader2 size={12} className="animate-spin" /><span>Cancel</span></> : <><Sparkles size={12} /><span>Run</span></>}
+                <Globe size={12} />
+                <span>Web</span>
+              </button>
+
+              <button
+                onClick={() => onSetExpanded(false)}
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-text-muted hover:bg-black/5 hover:text-text-primary transition-colors active:scale-[0.97]"
+                title="Close (Esc)"
+              >
+                <X size={16} />
               </button>
             </div>
           </div>
 
-          {/* Streaming / Result preview */}
-          {streamingText && (
-            <div className="px-3 pb-2">
-              <div className="flex items-center justify-between mb-1">
-                <div className="text-[10px] font-medium text-text-muted uppercase tracking-wider">
-                  {aiResult ? "Result" : "Preview"}
+          {/* Body */}
+          <div className="flex-1 overflow-y-auto min-h-0 px-4 py-3 space-y-3">
+            {/* Quick actions — only in edit mode (has selection) */}
+            {hasSelection && (
+              <div>
+                <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider mb-1.5">
+                  Quick actions
                 </div>
-                {isGenerating && (
-                  <button
-                    onClick={handleCancel}
-                    className="text-[10px] text-red-500 hover:text-red-600 font-medium transition-colors"
-                  >
-                    Cancel
-                  </button>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUICK_ACTIONS.slice(0, 7).map((action) => (
+                    <button
+                      key={action.label}
+                      onClick={() => {
+                        setResultMode(action.mode || "text");
+                        handleGenerate(action.prompt);
+                      }}
+                      disabled={isGenerating}
+                      className="text-[11px] px-2.5 py-1.5 rounded-lg bg-black/5 hover:bg-accent/10 hover:text-accent text-text-muted transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {action.label}
+                    </button>
+                  ))}
+                  <div className="w-px h-4 bg-border mx-0.5 self-center" />
+                  {QUICK_ACTIONS.slice(7).map((action) => (
+                    <button
+                      key={action.label}
+                      onClick={() => {
+                        setResultMode(action.mode || "text");
+                        handleGenerate(action.prompt);
+                      }}
+                      disabled={isGenerating}
+                      className="text-[11px] px-2.5 py-1.5 rounded-lg bg-accent/8 hover:bg-accent/15 text-accent border border-accent/20 transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {action.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Web search status */}
+            {searchingWeb && (
+              <div className="flex items-center gap-2 text-xs text-text-muted bg-black/5 rounded-lg px-3 py-2">
+                <Loader2 size={13} className="animate-spin text-accent" />
+                <span>Searching the web for context…</span>
+              </div>
+            )}
+
+            {/* Instruction input */}
+            <div>
+              <label className="text-[10px] font-semibold text-text-muted uppercase tracking-wider mb-1.5 block">
+                {hasSelection ? "Instruction" : "What should the AI write?"}
+              </label>
+              <div className="flex gap-2">
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={instruction}
+                  onChange={(e) => setInstruction(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder={
+                    hasSelection
+                      ? "e.g. translate to Spanish, make it more formal…"
+                      : "e.g. a paragraph about cats…"
+                  }
+                  disabled={isGenerating}
+                  className="flex-1 px-3 py-2 rounded-lg border border-border bg-bg-primary text-sm text-text-primary outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:opacity-50 transition-shadow"
+                />
+                <button
+                  onClick={() => {
+                    if (isGenerating) {
+                      handleCancel();
+                    } else {
+                      setResultMode("text");
+                      handleGenerate();
+                    }
+                  }}
+                  className={`px-4 py-2 rounded-lg text-white text-sm font-medium transition-opacity flex items-center gap-1.5 shrink-0 active:scale-[0.97] ${
+                    isGenerating ? "bg-red-500 hover:bg-red-600" : "bg-accent hover:opacity-90"
+                  }`}
+                >
+                  {isGenerating ? (
+                    <><Loader2 size={14} className="animate-spin" /><span>Stop</span></>
+                  ) : (
+                    <><Sparkles size={14} /><span>Run</span></>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Streaming / Result */}
+            {(streamingText || aiResult) && (
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider">
+                    {aiResult ? "Result" : "Generating…"}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {aiResult && (
+                      <>
+                        <span className="text-[10px] text-text-muted tabular-nums">
+                          {aiResult.length.toLocaleString()} chars
+                        </span>
+                        <button
+                          onClick={copyResult}
+                          onMouseDown={(e) => e.preventDefault()}
+                          className="flex items-center gap-1 text-[11px] font-medium text-text-muted hover:text-text-primary transition-colors"
+                        >
+                          {copied ? <Check size={12} className="text-green-500" /> : <Copy size={12} />}
+                          <span>{copied ? "Copied" : "Copy"}</span>
+                        </button>
+                      </>
+                    )}
+                    {isGenerating && (
+                      <button
+                        onClick={handleCancel}
+                        className="text-[11px] text-red-500 hover:text-red-600 font-medium transition-colors"
+                      >
+                        Stop
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="text-sm text-text-primary bg-black/5 dark:bg-white/5 border border-border/50 rounded-xl p-3 max-h-[40vh] overflow-y-auto whitespace-pre-wrap leading-relaxed">
+                  {aiResult || streamingText}
+                </div>
+              </div>
+            )}
+
+            {/* Error */}
+            {error && (
+              <div className="flex items-start gap-2 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30 px-3 py-2">
+                <AlertCircle size={14} className="shrink-0 mt-0.5 text-red-500" />
+                <span className="text-xs text-red-500">{error}</span>
+              </div>
+            )}
+
+            {/* Context preview */}
+            {!streamingText && !error && (
+              <div>
+                {hasSelection ? (
+                  <>
+                    <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider mb-1.5">
+                      Selected ({selectedText.length.toLocaleString()} chars)
+                    </div>
+                    <div className="text-xs text-text-muted bg-black/5 dark:bg-white/5 border border-border/50 rounded-lg p-2.5 max-h-24 overflow-y-auto whitespace-pre-wrap leading-relaxed">
+                      {selectedText.slice(0, 300)}{selectedText.length > 300 ? "…" : ""}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-xs text-text-muted bg-black/5 dark:bg-white/5 border border-border/50 rounded-lg p-2.5 leading-relaxed">
+                    No text selected — the AI will generate new text from your instruction and insert it at the cursor.
+                  </div>
                 )}
               </div>
-              <div className="text-xs text-text-primary bg-black/5 rounded-lg p-2 max-h-32 overflow-y-auto whitespace-pre-wrap leading-relaxed">
-                {aiResult || streamingText}
-              </div>
-            </div>
-          )}
+            )}
+          </div>
 
-          {/* Error */}
-          {error && (
-            <div className="px-3 pb-2">
-              <div className="text-xs text-red-500 flex items-center gap-1.5">
-                <span>{error}</span>
-              </div>
-            </div>
-          )}
-
-          {/* Context preview */}
-          {!streamingText && !error && (
-            <div className="px-3 pb-2.5">
-              {hasSelection ? (
-                <>
-                  <div className="text-[10px] font-medium text-text-muted uppercase tracking-wider mb-1">
-                    Selected ({selectedText.length} chars)
-                  </div>
-                  <div className="text-xs text-text-muted bg-black/5 rounded-lg p-2 max-h-20 overflow-y-auto whitespace-pre-wrap leading-relaxed line-clamp-3">
-                    {selectedText.slice(0, 200)}{selectedText.length > 200 ? "…" : ""}
-                  </div>
-                </>
-              ) : (
-                <div className="text-xs text-text-muted bg-black/5 rounded-lg p-2 leading-relaxed">
-                  No text selected — the AI will generate new text from your instruction and insert it at the cursor.
-                </div>
+          {/* Action buttons — shown when AI result is ready */}
+          {aiResult && !isGenerating && (
+            <div className="px-4 py-3 border-t border-border shrink-0 flex gap-2">
+              {hasSelection && (
+                <button
+                  onClick={handleReplace}
+                  onMouseDown={(e) => e.preventDefault()}
+                  className="flex-1 px-3 py-2 rounded-lg bg-accent text-white text-sm font-medium hover:opacity-90 transition-opacity flex items-center justify-center gap-1.5 active:scale-[0.97]"
+                >
+                  <span>Replace selection</span>
+                </button>
               )}
+              <button
+                onClick={handleInsert}
+                onMouseDown={(e) => e.preventDefault()}
+                className={`px-3 py-2 rounded-lg text-sm font-medium transition-opacity flex items-center justify-center gap-1.5 active:scale-[0.97] ${
+                  hasSelection
+                    ? "bg-black/5 text-text-primary hover:bg-black/10"
+                    : "flex-1 bg-accent text-white hover:opacity-90"
+                }`}
+              >
+                <span>Insert</span>
+              </button>
+              <button
+                onClick={handleRegenerate}
+                onMouseDown={(e) => e.preventDefault()}
+                className="px-3 py-2 rounded-lg bg-black/5 text-text-muted hover:bg-black/10 hover:text-text-primary text-sm font-medium transition-colors flex items-center justify-center gap-1.5 active:scale-[0.97]"
+              >
+                <RefreshCw size={13} />
+                <span>Redo</span>
+              </button>
             </div>
           )}
         </div>
-
-        {/* Action buttons — shown when AI result is ready */}
-        {aiResult && !isGenerating && (
-          <div className="px-3 py-2.5 flex gap-1.5 border-t border-border shrink-0">
-            {hasSelection && (
-              <button
-                onClick={handleReplace}
-                onMouseDown={(e) => e.preventDefault()}
-                className="flex-1 px-2 py-1.5 rounded-lg bg-accent text-white text-[11px] font-medium hover:opacity-90 transition-opacity flex items-center justify-center gap-1 active:scale-[0.97]"
-              >
-                <span>Replace</span>
-              </button>
-            )}
-            <button
-              onClick={handleInsert}
-              onMouseDown={(e) => e.preventDefault()}
-              className={`px-2 py-1.5 rounded-lg text-[11px] font-medium transition-opacity flex items-center justify-center gap-1 active:scale-[0.97] ${hasSelection ? "bg-black/5 text-text-primary hover:bg-black/10" : "flex-1 bg-accent text-white hover:opacity-90"}`}
-            >
-              <span>Insert</span>
-            </button>
-            <button
-              onClick={handleRegenerate}
-              onMouseDown={(e) => e.preventDefault()}
-              className="px-2 py-1.5 rounded-lg bg-black/5 text-text-muted hover:bg-black/10 hover:text-text-primary text-[11px] font-medium transition-colors flex items-center justify-center gap-1 active:scale-[0.97]"
-            >
-              <RefreshCw size={11} />
-              <span>Redo</span>
-            </button>
-          </div>
-        )}
-      </div>
       </AnimatedPresence>
     );
   }

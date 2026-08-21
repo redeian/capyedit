@@ -8,10 +8,14 @@ interface OllamaModel {
   modified_at?: string;
 }
 
+type WebSearchProvider = "duckduckgo" | "ollama";
+
 interface OllamaSettings {
   url: string;
   model: string;
   webSearchEnabled: boolean;
+  apiKey: string;
+  webSearchProvider: WebSearchProvider;
 }
 
 // ── Persistence ──
@@ -20,17 +24,25 @@ const SETTINGS_KEY = "capyedit-ollama-settings";
 
 function loadSettings(): OllamaSettings {
   const defaultUrl = "http://localhost:11434";
-  if (typeof window === "undefined") return { url: defaultUrl, model: "", webSearchEnabled: false };
+  if (typeof window === "undefined") {
+    return { url: defaultUrl, model: "", webSearchEnabled: false, apiKey: "", webSearchProvider: "duckduckgo" };
+  }
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return { url: parsed.url || defaultUrl, model: parsed.model || "", webSearchEnabled: parsed.webSearchEnabled ?? false };
+      return {
+        url: parsed.url || defaultUrl,
+        model: parsed.model || "",
+        webSearchEnabled: parsed.webSearchEnabled ?? false,
+        apiKey: parsed.apiKey || "",
+        webSearchProvider: parsed.webSearchProvider === "ollama" ? "ollama" : "duckduckgo",
+      };
     }
   } catch {
     // ignore
   }
-  return { url: defaultUrl, model: "", webSearchEnabled: false };
+  return { url: defaultUrl, model: "", webSearchEnabled: false, apiKey: "", webSearchProvider: "duckduckgo" };
 }
 
 function saveSettings(settings: OllamaSettings) {
@@ -85,6 +97,14 @@ export function useOllama() {
     setSettings((prev) => ({ ...prev, webSearchEnabled: !prev.webSearchEnabled }));
   }, []);
 
+  const updateApiKey = useCallback((apiKey: string) => {
+    setSettings((prev) => ({ ...prev, apiKey }));
+  }, []);
+
+  const setWebSearchProvider = useCallback((provider: WebSearchProvider) => {
+    setSettings((prev) => ({ ...prev, webSearchProvider: provider }));
+  }, []);
+
   // ── Connect: fetch model list from Ollama ──
 
   const connect = useCallback(async (url?: string) => {
@@ -127,9 +147,70 @@ export function useOllama() {
     }
   }, [settings.url]);
 
-  // ── Web search via DuckDuckGo Instant Answer API ──
+  // ── Web search via Ollama web search API ──
 
-  const searchWeb = useCallback(async (query: string): Promise<string> => {
+  const ollamaSearchWeb = useCallback(async (query: string): Promise<string> => {
+    const key = settingsRef.current.apiKey.trim();
+    if (!key) return "";
+    try {
+      const resp = await fetch("https://ollama.com/api/web_search", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${key}`,
+        },
+        body: JSON.stringify({ query, max_results: 5 }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!resp.ok) return "";
+
+      const data = await resp.json();
+      const results: { title?: string; url?: string; content?: string }[] = data.results || [];
+      if (results.length === 0) return "";
+
+      return results
+        .map((r, i) => {
+          const title = r.title ? r.title : "(untitled)";
+          const url = r.url ? `\nURL: ${r.url}` : "";
+          const content = r.content ? `\n${r.content}` : "";
+          return `[${i + 1}] ${title}${url}${content}`;
+        })
+        .join("\n\n");
+    } catch {
+      return "";
+    }
+  }, []);
+
+  // ── Web fetch via Ollama web fetch API ──
+
+  const webFetch = useCallback(async (url: string): Promise<string> => {
+    const key = settingsRef.current.apiKey.trim();
+    if (!key) return "";
+    try {
+      const resp = await fetch("https://ollama.com/api/web_fetch", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${key}`,
+        },
+        body: JSON.stringify({ url }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!resp.ok) return "";
+
+      const data = await resp.json();
+      const parts: string[] = [];
+      if (data.title) parts.push(`Title: ${data.title}`);
+      if (data.content) parts.push(data.content);
+      return parts.join("\n\n").trim();
+    } catch {
+      return "";
+    }
+  }, []);
+
+  // ── Web search via DuckDuckGo Instant Answer API (fallback) ──
+
+  const duckDuckGoSearch = useCallback(async (query: string): Promise<string> => {
     try {
       const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
       const resp = await fetch(url, {
@@ -185,6 +266,22 @@ export function useOllama() {
       return "";
     }
   }, []);
+
+  // ── Web search: route to the configured provider ──
+
+  const searchWeb = useCallback(
+    async (query: string): Promise<string> => {
+      const provider = settingsRef.current.webSearchProvider;
+      if (provider === "ollama") {
+        const result = await ollamaSearchWeb(query);
+        if (result) return result;
+        // Fall back to DuckDuckGo if Ollama search returned nothing
+        return duckDuckGoSearch(query);
+      }
+      return duckDuckGoSearch(query);
+    },
+    [ollamaSearchWeb, duckDuckGoSearch],
+  );
 
   // ── Cancel: abort the ongoing generate request ──
 
@@ -297,9 +394,12 @@ export function useOllama() {
     updateUrl,
     selectModel,
     toggleWebSearch,
+    updateApiKey,
+    setWebSearchProvider,
     connect,
     generate,
     searchWeb,
+    webFetch,
     cancel,
   };
 }

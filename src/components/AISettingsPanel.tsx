@@ -39,6 +39,11 @@ interface AISettingsPanelProps {
   onUpdateUrl: (url: string) => void;
   onSelectModel: (model: string) => void;
   onConnect: (url?: string) => void;
+  // Ollama web search props
+  apiKey: string;
+  webSearchProvider: "duckduckgo" | "ollama";
+  onUpdateApiKey: (key: string) => void;
+  onSetWebSearchProvider: (provider: "duckduckgo" | "ollama") => void;
   // Hermes-specific props
   hermesUrl: string;
   hermesModels: string[];
@@ -180,6 +185,10 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   onUpdateUrl,
   onSelectModel,
   onConnect,
+  apiKey,
+  webSearchProvider,
+  onUpdateApiKey,
+  onSetWebSearchProvider,
   hermesUrl,
   hermesModels,
   hermesSelectedModel,
@@ -212,6 +221,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   const [localHermesPath, setLocalHermesPath] = useState(hermesCliPath);
   const [localHermesApiKey, setLocalHermesApiKey] = useState(hermesApiKey);
   const [localHermesMode, setLocalHermesMode] = useState(hermesMode);
+  const [localApiKey, setLocalApiKey] = useState(apiKey);
   const [detecting, setDetecting] = useState(false);
   const [category, setCategory] = useState<CategoryId>(initialCategory);
   const [query, setQuery] = useState("");
@@ -226,6 +236,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
       setLocalHermesPath(hermesCliPath);
       setLocalHermesApiKey(hermesApiKey);
       setLocalHermesMode(hermesMode);
+      setLocalApiKey(apiKey);
       setCategory(initialCategory);
       setQuery("");
       // Auto-connect if not yet connected
@@ -496,6 +507,64 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                       <AlertCircle size={16} className="shrink-0 mt-0.5 text-red-500" />
                       <p className="text-xs text-red-500 whitespace-pre-wrap break-words">{connectionError}</p>
                     </div>
+                  )}
+
+                  <div className="pt-4 border-t border-border" />
+
+                  {/* Web search provider */}
+                  <SettingRow label="Web search provider">
+                    <div className="flex gap-1.5 bg-black/5 rounded-lg p-1">
+                      <button
+                        onClick={() => onSetWebSearchProvider("duckduckgo")}
+                        className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                          webSearchProvider === "duckduckgo"
+                            ? "bg-surface text-accent shadow-sm border border-accent/20"
+                            : "text-text-muted hover:text-text-primary"
+                        }`}
+                      >
+                        <Search size={13} />
+                        <span>DuckDuckGo</span>
+                      </button>
+                      <button
+                        onClick={() => onSetWebSearchProvider("ollama")}
+                        className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                          webSearchProvider === "ollama"
+                            ? "bg-surface text-accent shadow-sm border border-accent/20"
+                            : "text-text-muted hover:text-text-primary"
+                        }`}
+                      >
+                        <Globe size={13} />
+                        <span>Ollama</span>
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-text-muted">
+                      Ollama web search returns richer snippets and supports fetching full pages. Requires an API key below.
+                    </p>
+                  </SettingRow>
+
+                  {webSearchProvider === "ollama" && (
+                    <SettingRow label="Ollama API key">
+                      <input
+                        type="password"
+                        value={localApiKey}
+                        onChange={(e) => setLocalApiKey(e.target.value)}
+                        onBlur={() => onUpdateApiKey(localApiKey.trim())}
+                        placeholder="ollama_..."
+                        className={inputClass}
+                      />
+                      <p className="text-[10px] text-text-muted">
+                        Create a free key at{" "}
+                        <a
+                          href="https://ollama.com/settings/keys"
+                          target="_blank"
+                          rel="noopener"
+                          className="text-accent underline"
+                        >
+                          ollama.com/settings/keys
+                        </a>
+                        . Stored locally on this device.
+                      </p>
+                    </SettingRow>
                   )}
                 </div>
               </div>

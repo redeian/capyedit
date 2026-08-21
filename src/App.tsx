@@ -690,6 +690,10 @@ function App() {
         onUpdateUrl={ollama.updateUrl}
         onSelectModel={ollama.selectModel}
         onConnect={ollama.connect}
+        apiKey={ollama.settings.apiKey}
+        webSearchProvider={ollama.settings.webSearchProvider}
+        onUpdateApiKey={ollama.updateApiKey}
+        onSetWebSearchProvider={ollama.setWebSearchProvider}
         hermesUrl={hermes.settings.apiUrl}
         hermesModels={hermes.models}
         hermesSelectedModel={hermes.settings.model}
