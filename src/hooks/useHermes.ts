@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
+
 import { Command } from "@tauri-apps/plugin-shell";
 
 // ── Types ──
@@ -218,7 +218,7 @@ export function useHermes() {
     // 1) Health probe (public, no auth) — separates "gateway not running"
     //    from an authentication problem.
     try {
-      const healthResp = await tauriFetch(`${apiUrl}/v1/health`, {
+      const healthResp = await fetch(`${apiUrl}/v1/health`, {
         method: "GET",
         signal: AbortSignal.timeout(5000),
       });
@@ -243,7 +243,7 @@ export function useHermes() {
         headers["Authorization"] = `Bearer ${settings.apiKey}`;
       }
 
-      const resp = await tauriFetch(`${apiUrl}/v1/models`, {
+      const resp = await fetch(`${apiUrl}/v1/models`, {
         method: "GET",
         headers,
         signal: AbortSignal.timeout(5000),
@@ -393,7 +393,7 @@ export function useHermes() {
           headers["Authorization"] = `Bearer ${settings.apiKey}`;
         }
 
-        const resp = await tauriFetch(`${apiUrl}/v1/chat/completions`, {
+        const resp = await fetch(`${apiUrl}/v1/chat/completions`, {
           method: "POST",
           headers,
           body: JSON.stringify({
@@ -486,7 +486,7 @@ export function useHermes() {
           headers["Authorization"] = `Bearer ${settings.apiKey}`;
         }
 
-        const resp = await tauriFetch(`${apiUrl}/v1/chat/completions`, {
+        const resp = await fetch(`${apiUrl}/v1/chat/completions`, {
           method: "POST",
           headers,
           body: JSON.stringify({

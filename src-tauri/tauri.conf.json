@@ -12,7 +12,7 @@
   "app": {
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' blob: data: asset: http://localhost:11434 https://api.duckduckgo.com; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://localhost:11434 http://localhost:8642 https://api.duckduckgo.com"
+      "csp": "default-src 'self'; img-src 'self' blob: data: asset: http://localhost:11434 https://api.duckduckgo.com; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://localhost:11434 http://127.0.0.1:11434 http://localhost:8642 http://127.0.0.1:8642 https://api.duckduckgo.com"
     }
   },
   "bundle": {
