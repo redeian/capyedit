@@ -1030,3 +1030,61 @@ a:active {
 .find-highlight-layer mark.find-current {
   background: color-mix(in srgb, var(--accent) 55%, transparent);
 }
+
+/* ── Code block language selector (dark header) ── */
+.ProseMirror .code-block-language-select {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-family: "SF Mono", "Fira Code", "Fira Mono", monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.15rem 0.4rem;
+  cursor: pointer;
+  outline: none;
+}
+.ProseMirror .code-block-language-select:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.ProseMirror .code-block-language-select option {
+  background: #fff;
+  color: #1a1a1a;
+  text-transform: none;
+}
+
+/* ── Dark-theme syntax colors inside code blocks (lowlight/highlight.js) ── */
+.ProseMirror .code-block-wrapper code .hljs-comment,
+.ProseMirror .code-block-wrapper code .hljs-quote { color: #7f848e; font-style: italic; }
+.ProseMirror .code-block-wrapper code .hljs-keyword,
+.ProseMirror .code-block-wrapper code .hljs-selector-tag,
+.ProseMirror .code-block-wrapper code .hljs-literal,
+.ProseMirror .code-block-wrapper code .hljs-doctag,
+.ProseMirror .code-block-wrapper code .hljs-tag,
+.ProseMirror .code-block-wrapper code .hljs-name,
+.ProseMirror .code-block-wrapper code .hljs-attribute,
+.ProseMirror .code-block-wrapper code .hljs-meta .hljs-keyword { color: #c792ea; }
+.ProseMirror .code-block-wrapper code .hljs-string,
+.ProseMirror .code-block-wrapper code .hljs-regexp,
+.ProseMirror .code-block-wrapper code .hljs-addition,
+.ProseMirror .code-block-wrapper code .hljs-meta .hljs-string { color: #98c379; }
+.ProseMirror .code-block-wrapper code .hljs-number,
+.ProseMirror .code-block-wrapper code .hljs-symbol,
+.ProseMirror .code-block-wrapper code .hljs-bullet,
+.ProseMirror .code-block-wrapper code .hljs-link { color: #d19a66; }
+.ProseMirror .code-block-wrapper code .hljs-title,
+.ProseMirror .code-block-wrapper code .hljs-section,
+.ProseMirror .code-block-wrapper code .hljs-function .hljs-title,
+.ProseMirror .code-block-wrapper code .hljs-title.class_,
+.ProseMirror .code-block-wrapper code .hljs-type { color: #61afef; }
+.ProseMirror .code-block-wrapper code .hljs-variable,
+.ProseMirror .code-block-wrapper code .hljs-template-variable,
+.ProseMirror .code-block-wrapper code .hljs-property,
+.ProseMirror .code-block-wrapper code .hljs-attr,
+.ProseMirror .code-block-wrapper code .hljs-built_in { color: #e06c75; }
+.ProseMirror .code-block-wrapper code .hljs-selector-id,
+.ProseMirror .code-block-wrapper code .hljs-selector-class,
+.ProseMirror .code-block-wrapper code .hljs-selector-pseudo { color: #e5c07b; }
+.ProseMirror .code-block-wrapper code .hljs-emphasis { font-style: italic; }
+.ProseMirror .code-block-wrapper code .hljs-strong { font-weight: 700; }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { CodeBlockView } from "../components/CodeBlockView";
 
@@ -32,9 +32,18 @@ describe("CodeBlockView", () => {
     expect(button.querySelector("svg")).not.toBeNull();
   });
 
-  it("shows the language label when a language is provided", () => {
+  it("shows the language selector with the current language selected", () => {
     render(<CodeBlockView {...createMockProps("print('hi')", "python")} />);
-    expect(screen.getByText("python")).toBeInTheDocument();
+    const select = screen.getByRole("combobox") as HTMLSelectElement;
+    expect(select.value).toBe("python");
+  });
+
+  it("changes the language via the selector", () => {
+    const props = createMockProps("print('hi')", "python");
+    render(<CodeBlockView {...props} />);
+    const select = screen.getByRole("combobox") as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "json" } });
+    expect(props.updateAttributes).toHaveBeenCalledWith({ language: "json" });
   });
 
   it("copies code text and shows a check icon when clicked", async () => {
