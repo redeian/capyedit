@@ -1,7 +1,7 @@
 # CapyEdit — Product Requirements Document
 
-**Version:** 1.3
-**Date:** 2026-07-17
+**Version:** 1.4
+**Date:** 2026-08-22
 **Status:** Draft
 
 ---
@@ -36,6 +36,7 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Frontend | React 19, TypeScript |
 | Editor Engine | TipTap (ProseMirror) |
 | Markdown | @tiptap/markdown |
+| Syntax Highlighting | highlight.js (source/code view) + lowlight (code blocks) |
 | Styling | Tailwind CSS v4 |
 | Icons | lucide-react |
 | PDF Export | pdfmake + html-to-pdfmake (Sarabun Thai font) |
@@ -59,6 +60,8 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | WYSIWYG markdown editing | ✅ |
 | Syntax-highlighted code blocks (with language switcher) | ✅ |
 | Highlighted source view for code/data files (.yml, .json, .toml, ...) | ✅ |
+| Shared undo/redo across Visual/Source modes | ✅ |
+| Cursor + view preserved across mode switch (Cmd+Shift+M) | ✅ |
 | Headings (H1–H6) | ✅ |
 | Bold, italic, strikethrough | ✅ |
 | Inline code, code blocks | ✅ |
@@ -71,7 +74,7 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Resizable images (S / M / L / Full) | ✅ |
 | Tables | ✅ |
 | Table editing (right-click context menu) | ✅ |
-| Find & Replace (Cmd+F) | ✅ |
+| Find & Replace (Cmd+F) — works in markdown and code/data editors | ✅ |
 | Raw markdown source mode (Cmd+Shift+M) | ✅ |
 | Slash command menu (`/` at paragraph start) | ✅ |
 | Mermaid diagrams | ✅ |
@@ -89,9 +92,10 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Drag-drop file to open | ✅ |
 | Double-click supported file to open (file association) | ✅ |
 | Cold-start file open (CLI args / Apple Events) | ✅ |
-| Supported extensions: .md, .markdown, .txt, .typ, .csv, .tsv, .yml, .yaml | ✅ |
+| Supported extensions: .md, .markdown, .txt, .typ, .csv, .tsv, .yml, .yaml, .json, .jsonc, .toml, .ini, .cfg, .conf, .env, .properties, .xml, .html, .css, .scss, .less, .sh, .bash, .zsh, .js, .mjs, .cjs, .jsx, .ts, .tsx, .rb, .php, .py, .go, .rs, .java, .c, .h, .cpp, .cc, .cxx, .hpp, .cs, .swift, .kt, .dart, .sql | ✅ |
 | Close window (Cmd+W) | ✅ |
 | Quit (Cmd+Q) | ✅ |
+| New / extension-less documents default to the rich Markdown editor | ✅ |
 
 ### 3.3 Document Management (P1)
 
@@ -199,10 +203,11 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 - Toggle with Cmd+\ or toolbar button
 
 ### 4.4 Editor
-- **WYSIWYG mode**: TipTap rendered view with custom extensions (resizable image, mermaid)
-- **Source mode**: monospace ProseMirror-based raw markdown editor
+- **WYSIWYG mode**: TipTap rendered view with custom extensions (resizable image, mermaid, lowlight syntax-highlighted code blocks)
+- **Source mode (markdown)**: monospace ProseMirror-based raw markdown editor
+- **Code/data files**: non-markdown files (`.yml`, `.json`, `.toml`, ...) open in a single syntax-highlighted source editor (highlight.js) instead of being run through the Markdown parser
 - Toggle with toolbar buttons or Cmd+Shift+M
-- Scroll position is preserved when switching modes
+- **Cursor and scroll position are preserved when switching modes** (the caret returns to the same line/column and is scrolled into view)
 
 ### 4.5 Slash Command Menu
 - Triggered by typing `/` at the start of a paragraph
@@ -263,9 +268,11 @@ All pop-up surfaces use a shared presence animation so they feel snappy, reliabl
 | Cmd+Shift+S | Save As |
 | Cmd+W | Close window |
 | Cmd+Q | Quit (close all windows) |
+| Cmd+Z | Undo (shared across modes) |
+| Cmd+Shift+Z / Cmd+Y | Redo (shared across modes) |
 | Cmd+\ | Toggle sidebar |
-| Cmd+F | Find & Replace |
-| Cmd+Shift+M | Toggle raw mode |
+| Cmd+F | Find & Replace (markdown + code/data) |
+| Cmd+Shift+M | Toggle Visual/Source (cursor preserved) |
 | Cmd+J | AI Settings |
 | Cmd+/ | AI edit / generate |
 | Cmd+? | Show keyboard shortcuts help |
@@ -388,7 +395,8 @@ capyedit/
 ├── src/
 │   ├── components/
 │   │   ├── Editor.tsx                 # TipTap WYSIWYG editor (uses imageManager for images)
-│   │   ├── RawProseMirrorEditor.tsx   # Raw markdown textarea
+│   │   ├── RawProseMirrorEditor.tsx   # Raw markdown source editor
+│   │   ├── SourceCodeEditor.tsx       # Highlighted source editor for code/data files (highlight.js)
 │   │   ├── Sidebar.tsx                # Outline + recent files
 │   │   ├── TitleBar.tsx               # Toolbar + file info
 │   │   ├── ThemeToggle.tsx            # Light/green toggle
@@ -406,9 +414,11 @@ capyedit/
 │   │   └── MermaidNodeView.tsx        # Mermaid diagram NodeView
 │   ├── extensions/
 │   │   ├── ResizableImage.ts          # Custom image extension with data-size
+│   │   ├── CodeBlock.ts               # Code block: lowlight syntax highlighting + language switcher
 │   │   └── MermaidBlock.ts            # Mermaid code-block extension
 │   ├── hooks/
-│   │   ├── useFileOps.ts              # Open/save/save-as/new/load + GC on save
+│   │   ├── useFileOps.ts              # Open/save/save-as/new/load + shared undo/redo history
+│   │   ├── useHistory.ts              # Shared document-level undo/redo (across modes)
 │   │   ├── useTheme.ts                # Theme state + persistence
 │   │   ├── useImagePaste.ts           # Clipboard image handling (content-addressable)
 │   │   ├── useFileDrop.ts             # Drag-drop + file open events (content-addressable)
@@ -417,6 +427,8 @@ capyedit/
 │   │   ├── useOllama.ts               # Ollama connection + generation
 │   │   └── useHermes.ts               # Hermes API/CLI connection + generation
 │   ├── lib/
+│   │   ├── fileFormat.ts              # Format detection + supported text/code extensions
+│   │   ├── cursor.ts                  # Cursor anchor capture/restore across mode switch
 │   │   ├── markdown.ts                # Markdown → HTML converter
 │   │   ├── pdf.ts                     # PDF export logic
 │   │   ├── word.ts                    # Word (.docx) export logic
@@ -482,6 +494,14 @@ capyedit/
 | .tsv | Editor |
 | .yml | Editor |
 | .yaml | Editor |
+| .json / .jsonc | Editor |
+| .toml / .ini / .cfg / .conf / .env / .properties | Editor |
+| .xml / .html / .htm / .css / .scss / .less | Editor |
+| .sh / .bash / .zsh | Editor |
+| .js / .mjs / .cjs / .jsx / .ts / .tsx | Editor |
+| .rb / .php / .py | Editor |
+| .go / .rs / .java / .c / .h / .cpp / .cc / .hpp / .cs / .swift | Editor |
+| .sql | Editor |
 
 ### 7.3 Content Security Policy
 
