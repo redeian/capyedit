@@ -270,6 +270,27 @@ describe("garbageCollectImages", () => {
     expect(result.skipped).toBe(true);
     expect(mocks.remove).not.toHaveBeenCalled();
   });
+
+  it("scans .yml and .yaml documents when cleaning up images", async () => {
+    mocks.readDir.mockResolvedValueOnce([
+      { name: "used.png", isFile: true, isDirectory: false, isSymlink: false },
+      { name: "orphan.png", isFile: true, isDirectory: false, isSymlink: false },
+    ] as any);
+    mocks.readDir.mockResolvedValueOnce([
+      { name: "config.yml", isFile: true, isDirectory: false, isSymlink: false },
+      { name: "schema.yaml", isFile: true, isDirectory: false, isSymlink: false },
+    ] as any);
+    mocks.readTextFile.mockResolvedValue(
+      'description: "![Screenshot](assets/used.png)"\n' +
+      "logo: assets/logo.png\n",
+    );
+
+    const result = await garbageCollectImages("/docs/mydoc");
+
+    expect(result.deleted).toEqual(["orphan.png"]);
+    expect(result.kept).toEqual(["used.png"]);
+    expect(mocks.remove).toHaveBeenCalledWith("/docs/mydoc/assets/orphan.png");
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -52,7 +52,7 @@ export function useFileDrop({ editor, filePath, onOpenFile, onError, onNeedSave 
         const firstPath = paths[0];
         const ext = firstPath.split(".").pop()?.toLowerCase();
 
-        const textExts = ["md", "markdown", "txt", "typ", "csv", "tsv"];
+        const textExts = ["md", "markdown", "txt", "typ", "csv", "tsv", "yml", "yaml"];
         if (textExts.includes(ext || "")) {
           await onOpenFile(firstPath);
           return;

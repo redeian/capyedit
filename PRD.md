@@ -87,7 +87,7 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Drag-drop file to open | ✅ |
 | Double-click supported file to open (file association) | ✅ |
 | Cold-start file open (CLI args / Apple Events) | ✅ |
-| Supported extensions: .md, .markdown, .txt, .typ, .csv, .tsv | ✅ |
+| Supported extensions: .md, .markdown, .txt, .typ, .csv, .tsv, .yml, .yaml | ✅ |
 | Close window (Cmd+W) | ✅ |
 | Quit (Cmd+Q) | ✅ |
 
@@ -478,6 +478,8 @@ capyedit/
 | .typ | Editor |
 | .csv | Editor |
 | .tsv | Editor |
+| .yml | Editor |
+| .yaml | Editor |
 
 ### 7.3 Content Security Policy
 

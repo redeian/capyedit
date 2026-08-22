@@ -49,7 +49,7 @@ export const Sidebar = memo(function Sidebar({
       </div>
       <div className="flex-1 min-w-0">
         <div className="text-[13px] font-medium text-text-primary leading-tight truncate">
-          {file.name.replace(/\.(md|txt|typ|markdown)$/, "")}
+          {file.name.replace(/\.(md|txt|typ|markdown|yml|yaml)$/, "")}
         </div>
         <div className="text-[11px] text-text-muted/50 mt-0.5">
           {formatDate(file.openedAt)}

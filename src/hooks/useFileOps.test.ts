@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
+import { open } from "@tauri-apps/plugin-dialog";
 import { useFileOps } from "./useFileOps";
 
 const mocks = vi.hoisted(() => ({
@@ -96,6 +97,19 @@ describe("useFileOps", () => {
     expect(result.current.fileState.path).toBe("/mock/path/test.md");
     expect(result.current.fileState.name).toBe("test.md");
     expect(result.current.fileState.isDirty).toBe(false);
+  });
+
+  it("openFile dialog includes yml and yaml extensions", async () => {
+    const { result } = renderHook(() => useFileOps());
+
+    await act(async () => {
+      await result.current.openFile();
+    });
+
+    const filters = (open as ReturnType<typeof vi.fn>).mock.calls[0][0].filters;
+    const textExts = filters[0].extensions;
+    expect(textExts).toContain("yml");
+    expect(textExts).toContain("yaml");
   });
 
   it("saveFile writes to existing path and marks clean", async () => {

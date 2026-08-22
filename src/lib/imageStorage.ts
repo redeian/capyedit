@@ -371,7 +371,7 @@ export interface GarbageCollectResult {
  * Delete image files in `<docDir>/assets/` that are not referenced by any
  * markdown file in the document directory.
  *
- * Scans ALL `.md`, `.markdown`, `.txt`, `.typ`, `.csv`, `.tsv` files in the directory
+ * Scans ALL `.md`, `.markdown`, `.txt`, `.typ`, `.csv`, `.tsv`, `.yml`, `.yaml` files in the directory
  * (not just the current document) so that images shared between documents
  * are not accidentally deleted.
  *
@@ -408,7 +408,7 @@ export async function garbageCollectImages(
     return { deleted: [], kept: filesOnDisk, skipped: true };
   }
 
-  const textExts = ["md", "markdown", "txt", "typ", "csv", "tsv"];
+  const textExts = ["md", "markdown", "txt", "typ", "csv", "tsv", "yml", "yaml"];
   const textFiles = dirEntries.filter(
     (e) => {
       if (!e.isFile) return false;

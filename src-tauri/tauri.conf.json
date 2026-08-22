@@ -27,7 +27,7 @@
     ],
     "fileAssociations": [
       {
-        "ext": ["md", "markdown", "txt", "typ", "csv", "tsv"],
+        "ext": ["md", "markdown", "txt", "typ", "csv", "tsv", "yml", "yaml"],
         "name": "text",
         "description": "Text File",
         "role": "Editor"
