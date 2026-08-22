@@ -938,3 +938,95 @@ a:active {
 .present-scroll-fade-visible {
   opacity: 1;
 }
+
+/* ── Syntax highlighting (SourceCodeEditor, non-markdown files) ─────────────
+   Light-background token colors tuned for the app's light themes. */
+.source-code-highlight {
+  color: var(--text-primary);
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--text-muted);
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-doctag,
+.hljs-tag,
+.hljs-name,
+.hljs-attribute,
+.hljs-meta .hljs-keyword {
+  color: #8b5cf6; /* purple: keywords, tags */
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-meta .hljs-string {
+  color: #16a34a; /* green: strings */
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-link {
+  color: #d97706; /* amber: numbers, links */
+}
+.hljs-title,
+.hljs-section,
+.hljs-function .hljs-title,
+.hljs-title.class_,
+.hljs-type {
+  color: #2563eb; /* blue: titles/functions */
+}
+.hljs-variable,
+.hljs-template-variable,
+.hljs-property,
+.hljs-attr,
+.hljs-built_in {
+  color: #db2777; /* pink: variables, builtins */
+}
+.hljs-attr,
+.hljs-variable,
+.hljs-template-variable {
+  color: #b45309;
+}
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-selector-pseudo {
+  color: #0284c7;
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 700;
+}
+
+/* Source code editor selection: keep it translucent so the highlighted text
+   (rendered in the <pre> behind the transparent textarea) stays readable. */
+.source-code-textarea::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: transparent;
+}
+.source-code-textarea::-moz-selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: transparent;
+}
+
+/* Find/replace highlight layer in the source code editor. Text is transparent;
+   only the <mark> backgrounds draw, so found text is highlighted over the
+   syntax-colored layer below it. */
+.find-highlight-layer {
+  color: transparent;
+}
+.find-highlight-layer mark {
+  color: transparent;
+  border-radius: 2px;
+  padding: 0;
+}
+.find-highlight-layer mark.find-match {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.find-highlight-layer mark.find-current {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}

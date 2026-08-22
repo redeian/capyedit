@@ -15,6 +15,8 @@ interface TitleBarProps {
   sidebarVisible: boolean;
   rawMode: boolean;
   onToggleRawMode: () => void;
+  /** Show the Visual/Source toggle. Hidden for non-markdown (code/data) files. */
+  canToggleSource?: boolean;
   exporting?: "pdf" | "word" | "pptx" | null;
   onOpenSettings: () => void;
   onOpenShortcutsHelp: () => void;
@@ -36,6 +38,7 @@ export const TitleBar = memo(function TitleBar({
   sidebarVisible,
   rawMode,
   onToggleRawMode,
+  canToggleSource = true,
   exporting = null,
   onOpenSettings,
   onOpenShortcutsHelp,
@@ -165,6 +168,7 @@ export const TitleBar = memo(function TitleBar({
 
       {/* Right: Visual/Source toggle + Hermes + settings menu */}
       <div className="flex items-center gap-1">
+        {canToggleSource && (
         <div className="flex items-center bg-black/5 rounded-md p-0.5">
           <button
             onClick={onToggleRawMode}
@@ -189,6 +193,7 @@ export const TitleBar = memo(function TitleBar({
             Source
           </button>
         </div>
+        )}
 
         <button
           onClick={onOpenHermes}

@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { garbageCollectImages } from "../lib/imageStorage";
+import { SUPPORTED_TEXT_EXTENSIONS } from "../lib/fileFormat";
 import { useHistory } from "./useHistory";
 
 export interface FileState {
@@ -64,7 +65,7 @@ export function useFileOps() {
       const selected = await open({
         multiple: false,
         filters: [
-          { name: "Text Files", extensions: ["md", "markdown", "txt", "typ", "csv", "tsv", "yml", "yaml"] },
+          { name: "Text Files", extensions: SUPPORTED_TEXT_EXTENSIONS },
           { name: "All Files", extensions: ["*"] },
         ],
       });
@@ -123,9 +124,11 @@ export function useFileOps() {
     try {
       const path = await save({
         filters: [
-          { name: "Text Files", extensions: ["md", "txt", "typ", "csv", "tsv", "yml", "yaml"] },
+          { name: "Text Files", extensions: SUPPORTED_TEXT_EXTENSIONS },
         ],
-        defaultPath: fileState.name.endsWith(".md") || fileState.name.endsWith(".txt") || fileState.name.endsWith(".typ") || fileState.name.endsWith(".csv") || fileState.name.endsWith(".tsv") || fileState.name.endsWith(".yml") || fileState.name.endsWith(".yaml")
+        defaultPath: SUPPORTED_TEXT_EXTENSIONS.some((ext) =>
+          fileState.name.toLowerCase().endsWith("." + ext)
+        )
           ? fileState.name
           : `${fileState.name}.md`,
       });

@@ -20,6 +20,8 @@ import {
   readTextFile,
 } from "@tauri-apps/plugin-fs";
 
+import { SUPPORTED_TEXT_EXTENSIONS } from "./fileFormat";
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
 // ─────────────────────────────────────────────────────────────────────────────
@@ -371,7 +373,8 @@ export interface GarbageCollectResult {
  * Delete image files in `<docDir>/assets/` that are not referenced by any
  * markdown file in the document directory.
  *
- * Scans ALL `.md`, `.markdown`, `.txt`, `.typ`, `.csv`, `.tsv`, `.yml`, `.yaml` files in the directory
+ * Scans ALL supported text files (markdown, code, and data extensions) in the
+ * directory
  * (not just the current document) so that images shared between documents
  * are not accidentally deleted.
  *
@@ -408,7 +411,7 @@ export async function garbageCollectImages(
     return { deleted: [], kept: filesOnDisk, skipped: true };
   }
 
-  const textExts = ["md", "markdown", "txt", "typ", "csv", "tsv", "yml", "yaml"];
+  const textExts = SUPPORTED_TEXT_EXTENSIONS;
   const textFiles = dirEntries.filter(
     (e) => {
       if (!e.isFile) return false;

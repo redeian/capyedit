@@ -57,6 +57,7 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 | Feature | Status |
 |---------|--------|
 | WYSIWYG markdown editing | ✅ |
+| Highlighted source view for code/data files (.yml, .json, .toml, ...) | ✅ |
 | Headings (H1–H6) | ✅ |
 | Bold, italic, strikethrough | ✅ |
 | Inline code, code blocks | ✅ |

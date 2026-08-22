@@ -99,7 +99,7 @@ describe("useFileOps", () => {
     expect(result.current.fileState.isDirty).toBe(false);
   });
 
-  it("openFile dialog includes yml and yaml extensions", async () => {
+  it("openFile dialog includes code/data extensions", async () => {
     const { result } = renderHook(() => useFileOps());
 
     await act(async () => {
@@ -108,8 +108,9 @@ describe("useFileOps", () => {
 
     const filters = (open as ReturnType<typeof vi.fn>).mock.calls[0][0].filters;
     const textExts = filters[0].extensions;
-    expect(textExts).toContain("yml");
-    expect(textExts).toContain("yaml");
+    for (const ext of ["yml", "yaml", "json", "toml", "py", "go", "rs"]) {
+      expect(textExts).toContain(ext);
+    }
   });
 
   it("saveFile writes to existing path and marks clean", async () => {

@@ -16,6 +16,9 @@ import { usePdfTheme } from "./hooks/usePdfTheme";
 import { useGeneralSettings } from "./hooks/useGeneralSettings";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
+import { SourceCodeEditor } from "./components/SourceCodeEditor";
+import type { SourceCodeHandle, FindMatch } from "./components/SourceCodeEditor";
+import { isMarkdownFile, highlightLanguage, stripExtension } from "./lib/fileFormat";
 import { TitleBar } from "./components/TitleBar";
 import { Sidebar } from "./components/Sidebar";
 import { FindReplaceBar } from "./components/FindReplaceBar";
@@ -37,8 +40,11 @@ function App() {
   const [notification, setNotification] = useState<{ message: string; kind: "error" | "info" } | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [findReplaceVisible, setFindReplaceVisible] = useState(false);
+  const [findMatches, setFindMatches] = useState<FindMatch[]>([]);
+  const [findCurrentIndex, setFindCurrentIndex] = useState(0);
   const [rawMode, setRawMode] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const sourceCodeRef = useRef<SourceCodeHandle>(null);
   const [savedScrollTop, setSavedScrollTop] = useState(0);
   const [exporting, setExporting] = useState<"pdf" | "word" | "pptx" | null>(null);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
@@ -50,6 +56,16 @@ function App() {
   const [hermesDialogOpen, setHermesDialogOpen] = useState(false);
   const [slashMenuTrigger, setSlashMenuTrigger] = useState(0);
   const [presentMode, setPresentMode] = useState(false);
+
+  // Document format: markdown-family files use the rich WYSIWYG editor (with
+  // the Visual/Source toggle); code/data files (YAML, JSON, ...) use a single
+  // syntax-highlighted source view and are never run through the Markdown
+  // parser (which would mangle them).
+  const isMarkdown = useMemo(() => isMarkdownFile(fileState.name || "Untitled"), [fileState.name]);
+  const sourceLanguage = useMemo(
+    () => highlightLanguage(fileState.name || "Untitled") ?? "plaintext",
+    [fileState.name],
+  );
 
   const ollama = useOllama();
   const hermes = useHermes();
@@ -65,7 +81,7 @@ function App() {
   // Update window title to show the file name
   useEffect(() => {
     const appWindow = getCurrentWebviewWindow();
-    const displayName = fileState.name.replace(/\.(md|txt|typ|markdown|csv|tsv|yml|yaml)$/, "");
+    const displayName = stripExtension(fileState.name);
     appWindow.setTitle(`${displayName} \u2014 CapyEdit`);
   }, [fileState.name]);
 
@@ -95,6 +111,15 @@ function App() {
       return () => clearTimeout(timer);
     }
   }, [notification]);
+
+  // When viewing a code/data file there is no ProseMirror editor, so clear any
+  // stale editor reference (e.g. after switching from a markdown file).
+  useEffect(() => {
+    if (!isMarkdown) {
+      editorRef.current = null;
+      setEditor(null);
+    }
+  }, [isMarkdown]);
 
   // Capture scroll position before toggling raw/source mode
   const handleToggleRawMode = useCallback(() => {
@@ -267,7 +292,7 @@ function App() {
           format === "pptx"
             ? (editorRef.current as any).getMarkdown?.() || ""
             : "";
-        const baseName = fileState.name.replace(/\.(md|txt|typ|markdown|csv|tsv|yml|yaml)$/, "");
+        const baseName = stripExtension(fileState.name);
         const options = {
           title: baseName,
           pageNumbers: true,
@@ -601,6 +626,7 @@ function App() {
         sidebarVisible={sidebarVisible}
         rawMode={rawMode}
         onToggleRawMode={handleToggleRawMode}
+        canToggleSource={isMarkdown}
         exporting={exporting}
         onOpenSettings={() => {
           setSettingsCategory("general");
@@ -614,6 +640,13 @@ function App() {
       <FindReplaceBar
         open={findReplaceVisible}
         editor={editor}
+        textContent={fileState.content}
+        onTextChange={updateContent}
+        textSource={sourceCodeRef.current}
+        onMatchesChange={(matches, currentIndex) => {
+          setFindMatches(matches);
+          setFindCurrentIndex(currentIndex);
+        }}
         onClose={() => setFindReplaceVisible(false)}
       />
       <div className="flex flex-1 overflow-hidden">
@@ -629,27 +662,40 @@ function App() {
             />
           </aside>
         )}
-        {rawMode ? (
-          <RawProseMirrorEditor
-            ref={editorRef}
-            content={fileState.content}
-            onUpdate={updateContent}
-            onEditorReady={setEditor}
-            scrollRef={scrollContainerRef}
-            initialScrollTop={savedScrollTop}
-          />
+        {isMarkdown ? (
+          rawMode ? (
+            <RawProseMirrorEditor
+              ref={editorRef}
+              content={fileState.content}
+              onUpdate={updateContent}
+              onEditorReady={setEditor}
+              scrollRef={scrollContainerRef}
+              initialScrollTop={savedScrollTop}
+            />
+          ) : (
+            <TipTapEditor
+              content={fileState.content}
+              onUpdate={updateContent}
+              editorRef={editorRef}
+              fileDir={fileDir}
+              onEditorReady={setEditor}
+              scrollRef={scrollContainerRef}
+              initialScrollTop={savedScrollTop}
+              slashMenuTrigger={slashMenuTrigger}
+              onOpenAI={() => setAiExpanded(true)}
+              onOpenHermes={() => setHermesDialogOpen(true)}
+            />
+          )
         ) : (
-          <TipTapEditor
+          <SourceCodeEditor
+            ref={sourceCodeRef}
             content={fileState.content}
             onUpdate={updateContent}
-            editorRef={editorRef}
-            fileDir={fileDir}
-            onEditorReady={setEditor}
-            scrollRef={scrollContainerRef}
-            initialScrollTop={savedScrollTop}
-            slashMenuTrigger={slashMenuTrigger}
-            onOpenAI={() => setAiExpanded(true)}
-            onOpenHermes={() => setHermesDialogOpen(true)}
+            onUndo={undo}
+            onRedo={redo}
+            language={sourceLanguage}
+            findMatches={findMatches}
+            findCurrentIndex={findCurrentIndex}
           />
         )}
       </div>
@@ -658,7 +704,7 @@ function App() {
           <div className="absolute inset-0 bg-accent/10 backdrop-blur-[2px]" />
           <div className="bg-surface border-2 border-dashed border-accent rounded-2xl px-8 py-6 shadow-lg">
             <p className="text-text-primary text-lg font-medium">Drop file to open</p>
-            <p className="text-text-muted text-sm mt-1">.md / .txt / .typ / .yml / .yaml files &middot; images</p>
+            <p className="text-text-muted text-sm mt-1">.md / .txt / code &amp; data files &middot; images</p>
           </div>
         </div>
       )}
@@ -671,8 +717,8 @@ function App() {
           <span>Exporting {exporting === "pdf" ? "PDF" : exporting === "word" ? "Word" : "PowerPoint"}…</span>
         </div>
       )}
-      {/* AI Edit Toolbar — floating on selection */}
-      {!rawMode && (
+      {/* AI Edit Toolbar — floating on selection (markdown files only) */}
+      {isMarkdown && !rawMode && (
         <AIEditToolbar
           editor={editor}
           isVisible={aiToolbarVisible}

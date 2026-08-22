@@ -4,6 +4,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { readFile } from "@tauri-apps/plugin-fs";
 import { saveImage } from "../lib/imageStorage";
 import { resolveImageToBlobUrl } from "../lib/imageManager";
+import { SUPPORTED_TEXT_EXTENSIONS } from "../lib/fileFormat";
 
 interface UseFileDropOptions {
   editor: Editor | null;
@@ -52,7 +53,7 @@ export function useFileDrop({ editor, filePath, onOpenFile, onError, onNeedSave 
         const firstPath = paths[0];
         const ext = firstPath.split(".").pop()?.toLowerCase();
 
-        const textExts = ["md", "markdown", "txt", "typ", "csv", "tsv", "yml", "yaml"];
+        const textExts = SUPPORTED_TEXT_EXTENSIONS;
         if (textExts.includes(ext || "")) {
           await onOpenFile(firstPath);
           return;

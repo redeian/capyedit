@@ -27,7 +27,7 @@
     ],
     "fileAssociations": [
       {
-        "ext": ["md", "markdown", "txt", "typ", "csv", "tsv", "yml", "yaml"],
+        "ext": ["md", "markdown", "txt", "typ", "csv", "tsv", "yml", "yaml", "json", "jsonc", "toml", "ini", "cfg", "conf", "env", "properties", "xml", "html", "htm", "css", "scss", "less", "sh", "bash", "zsh", "js", "mjs", "cjs", "jsx", "ts", "tsx", "rb", "php", "py", "go", "rs", "java", "c", "h", "cpp", "cc", "hpp", "cs", "swift", "sql"],
         "name": "text",
         "description": "Text File",
         "role": "Editor"
