@@ -19,6 +19,7 @@ import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
 import { SourceCodeEditor } from "./components/SourceCodeEditor";
 import type { SourceCodeHandle, FindMatch } from "./components/SourceCodeEditor";
 import { isMarkdownFile, highlightLanguage, stripExtension } from "./lib/fileFormat";
+import { captureCursorAnchor, type CursorAnchor } from "./lib/cursor";
 import { TitleBar } from "./components/TitleBar";
 import { Sidebar } from "./components/Sidebar";
 import { FindReplaceBar } from "./components/FindReplaceBar";
@@ -46,6 +47,8 @@ function App() {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const sourceCodeRef = useRef<SourceCodeHandle>(null);
   const [savedScrollTop, setSavedScrollTop] = useState(0);
+  // Cursor anchor to restore when toggling between WYSIWYG and source mode.
+  const [modeAnchor, setModeAnchor] = useState<CursorAnchor | null>(null);
   const [exporting, setExporting] = useState<"pdf" | "word" | "pptx" | null>(null);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [settingsCategory, setSettingsCategory] = useState<"general" | "ollama" | "hermes" | "pdf">("general");
@@ -121,13 +124,16 @@ function App() {
     }
   }, [isMarkdown]);
 
-  // Capture scroll position before toggling raw/source mode
+  // Capture the cursor before toggling raw/source mode so it can be restored
+  // in the other editor (strip Markdown block markers when leaving source).
   const handleToggleRawMode = useCallback(() => {
     if (scrollContainerRef.current) {
       setSavedScrollTop(scrollContainerRef.current.scrollTop);
     }
+    const ed = editorRef.current;
+    setModeAnchor(ed ? captureCursorAnchor(ed, rawMode) : null);
     setRawMode((v) => !v);
-  }, []);
+  }, [rawMode]);
 
   // ── File open/load wrappers (defined before use) ──
 
@@ -671,6 +677,8 @@ function App() {
               onEditorReady={setEditor}
               scrollRef={scrollContainerRef}
               initialScrollTop={savedScrollTop}
+              initialAnchor={modeAnchor}
+              onAnchorApplied={() => setModeAnchor(null)}
             />
           ) : (
             <TipTapEditor
@@ -684,6 +692,8 @@ function App() {
               slashMenuTrigger={slashMenuTrigger}
               onOpenAI={() => setAiExpanded(true)}
               onOpenHermes={() => setHermesDialogOpen(true)}
+              initialAnchor={modeAnchor}
+              onAnchorApplied={() => setModeAnchor(null)}
             />
           )
         ) : (

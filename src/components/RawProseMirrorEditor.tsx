@@ -3,6 +3,7 @@ import Document from "@tiptap/extension-document";
 import Text from "@tiptap/extension-text";
 import Paragraph from "@tiptap/extension-paragraph";
 import { forwardRef, useEffect, useRef } from "react";
+import { applyCursorAnchor, type CursorAnchor } from "../lib/cursor";
 
 interface RawProseMirrorEditorProps {
   content: string;
@@ -10,6 +11,9 @@ interface RawProseMirrorEditorProps {
   onEditorReady?: (editor: Editor | null) => void;
   scrollRef?: React.RefObject<HTMLDivElement | null>;
   initialScrollTop?: number;
+  /** Cursor anchor to restore after a mode switch. */
+  initialAnchor?: CursorAnchor | null;
+  onAnchorApplied?: () => void;
 }
 
 function textToDoc(text: string): object {
@@ -28,7 +32,7 @@ function docToText(editor: Editor): string {
 }
 
 export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEditorProps>(
-  function RawProseMirrorEditor({ content, onUpdate, onEditorReady, scrollRef, initialScrollTop }, editorRef) {
+  function RawProseMirrorEditor({ content, onUpdate, onEditorReady, scrollRef, initialScrollTop, initialAnchor, onAnchorApplied }, editorRef) {
     const isExternalChange = useRef(false);
 
     const editor = useEditor({
@@ -104,6 +108,12 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
         editor.view.dispatch(tr);
       }
     }, [content, editor]);
+
+    // Restore the cursor after a mode switch.
+    useEffect(() => {
+      if (!editor || !initialAnchor) return;
+      if (applyCursorAnchor(editor, initialAnchor)) onAnchorApplied?.();
+    }, [editor, initialAnchor, content, onAnchorApplied]);
 
     if (!editor) {
       return null;

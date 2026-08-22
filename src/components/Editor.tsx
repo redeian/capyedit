@@ -19,6 +19,7 @@ import {
   relativizeMarkdownImages,
 } from "../lib/imageManager";
 import { slugify } from "../lib/slug";
+import { applyCursorAnchor, type CursorAnchor } from "../lib/cursor";
 
 interface EditorProps {
   content: string;
@@ -31,6 +32,9 @@ interface EditorProps {
   slashMenuTrigger?: number;
   onOpenAI?: () => void;
   onOpenHermes?: () => void;
+  /** Cursor anchor to restore after a mode switch. */
+  initialAnchor?: CursorAnchor | null;
+  onAnchorApplied?: () => void;
 }
 
 // Load content into the editor WITHOUT adding to the undo history.
@@ -94,6 +98,8 @@ export function TipTapEditor({
   slashMenuTrigger,
   onOpenAI,
   onOpenHermes,
+  initialAnchor,
+  onAnchorApplied,
 }: EditorProps) {
   const lastResolvedFileDirRef = useRef<string | null>(null);
   // Track whether the latest content prop change originated from the
@@ -370,10 +376,14 @@ export function TipTapEditor({
       if (resolvedContent !== currentMd) {
         loadContentWithoutHistory(editor, resolvedContent);
       }
+      // Restore the cursor after content is loaded (mode switch).
+      if (initialAnchor) {
+        if (applyCursorAnchor(editor, initialAnchor)) onAnchorApplied?.();
+      }
     };
 
     loadContent();
-  }, [content, editor, fileDir]);
+  }, [content, editor, fileDir, initialAnchor, onAnchorApplied]);
 
   // Restore scroll position after editor and content are ready
   useEffect(() => {
