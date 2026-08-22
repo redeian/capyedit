@@ -73,7 +73,13 @@ function App() {
   // the Visual/Source toggle); code/data files (YAML, JSON, ...) use a single
   // syntax-highlighted source view and are never run through the Markdown
   // parser (which would mangle them).
-  const isMarkdown = useMemo(() => isMarkdownFile(fileState.name || "Untitled"), [fileState.name]);
+  const isMarkdown = useMemo(() => {
+    const name = fileState.name || "Untitled";
+    const base = name.slice(name.lastIndexOf("/") + 1);
+    // New / extension-less documents default to the rich Markdown editor.
+    const noExtension = !base.includes(".");
+    return noExtension || isMarkdownFile(name);
+  }, [fileState.name]);
   const sourceLanguage = useMemo(
     () => highlightLanguage(fileState.name || "Untitled") ?? "plaintext",
     [fileState.name],
@@ -135,14 +141,16 @@ function App() {
 
   // Capture the cursor before toggling raw/source mode so it can be restored
   // in the other editor (strip Markdown block markers when leaving source).
+  const rawModeRef = useRef(rawMode);
+  rawModeRef.current = rawMode;
   const handleToggleRawMode = useCallback(() => {
     if (scrollContainerRef.current) {
       setSavedScrollTop(scrollContainerRef.current.scrollTop);
     }
     const ed = editorRef.current;
-    setModeAnchor(ed ? captureCursorAnchor(ed, rawMode) : null);
+    setModeAnchor(ed ? captureCursorAnchor(ed, rawModeRef.current) : null);
     setRawMode((v) => !v);
-  }, [rawMode]);
+  }, []);
 
   // ── File open/load wrappers (defined before use) ──
 
