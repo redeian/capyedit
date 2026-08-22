@@ -27,6 +27,7 @@ import { AISettingsPanel } from "./components/AISettingsPanel";
 import { AIEditToolbar } from "./components/AIEditToolbar";
 import { HermesTaskDialog } from "./components/HermesTaskDialog";
 import { ShortcutsHelp } from "./components/ShortcutsHelp";
+import { AboutDialog } from "./components/AboutDialog";
 import { PresentMode } from "./components/PresentMode";
 import { AnimatedPresence } from "./components/AnimatedPresence";
 // PDF export is lazy-loaded on demand to keep initial bundle small
@@ -82,6 +83,7 @@ function App() {
   const [selectedText, setSelectedText] = useState("");
   const [aiExpanded, setAiExpanded] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [hermesDialogOpen, setHermesDialogOpen] = useState(false);
   const [slashMenuTrigger, setSlashMenuTrigger] = useState(0);
   const [presentMode, setPresentMode] = useState(false);
@@ -590,6 +592,7 @@ function App() {
     let unlistenHermes: UnlistenFn | undefined;
     let unlistenAISettings: UnlistenFn | undefined;
     let unlistenShortcuts: UnlistenFn | undefined;
+    let unlistenAbout: UnlistenFn | undefined;
     let unlistenPresent: UnlistenFn | undefined;
     let unlistenCleanupImages: UnlistenFn | undefined;
     let unlistenUndo: UnlistenFn | undefined;
@@ -618,6 +621,7 @@ function App() {
       unlistenHermes = await win.listen("menu-hermes", () => setHermesDialogOpen(true));
       unlistenAISettings = await win.listen("menu-ai-settings", () => setAiSettingsOpen(true));
       unlistenShortcuts = await win.listen("menu-shortcuts", () => setShortcutsHelpOpen(true));
+      unlistenAbout = await win.listen("menu-about", () => setAboutOpen(true));
       unlistenPresent = await win.listen("menu-present", () => setPresentMode(true));
       unlistenCleanupImages = await win.listen("menu-cleanup-images", () => h.handleCleanupImages());
       unlistenUndo = await win.listen("menu-undo", () => h.handleUndo());
@@ -643,6 +647,7 @@ function App() {
       unlistenHermes?.();
       unlistenAISettings?.();
       unlistenShortcuts?.();
+      unlistenAbout?.();
       unlistenPresent?.();
       unlistenCleanupImages?.();
       unlistenUndo?.();
@@ -830,6 +835,12 @@ function App() {
       <ShortcutsHelp
         open={shortcutsHelpOpen}
         onClose={() => setShortcutsHelpOpen(false)}
+      />
+
+      {/* About dialog */}
+      <AboutDialog
+        open={aboutOpen}
+        onClose={() => setAboutOpen(false)}
       />
 
       {/* Hermes Task Dialog */}

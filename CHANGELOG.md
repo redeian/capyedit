@@ -9,6 +9,7 @@
 - **Universal find & replace**: works in both the Markdown and code/data editors, with in-editor match highlighting. The bar is a floating overlay (no longer pushes content down), focuses the search box on open, and keeps focus there while typing.
 - **Syntax-highlighted code blocks (WYSIWYG)**: code blocks render with lowlight/highlight.js highlighting, and a language `<select>` in the block header re-highlights on change.
 - **Cursor preserved and view scrolls on mode switch**: toggling Visual/Source (Cmd/Ctrl+Shift+M) restores the caret to the same line/column and scrolls it into view.
+- **About dialog (Help → About CapyEdit)**: shows the app name, version, author (Chatchai Wangwiwattana / หมาก ดิจิทัล), description, tech stack, and GitHub link. App metadata (author, description, license, repository) set in Cargo.toml.
 
 ### Fixed
 - **Undo/redo no longer jumps the cursor to the end**: because undo replaces the whole document content (which reset the selection), the caret is now captured before an undo/redo and restored (and scrolled into view) after the new content loads — in both the Markdown editors and the code/data source editor.

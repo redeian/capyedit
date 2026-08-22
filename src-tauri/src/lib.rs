@@ -138,9 +138,12 @@ pub fn run() {
         .build()?;
 
       let shortcuts_item = MenuItemBuilder::with_id("shortcuts", "Keyboard Shortcuts").accelerator("CmdOrCtrl+?").build(app)?;
+      let about_item = MenuItemBuilder::with_id("about", "About CapyEdit").build(app)?;
 
       let help_menu = SubmenuBuilder::new(app, "Help")
         .item(&shortcuts_item)
+        .separator()
+        .item(&about_item)
         .build()?;
 
       let menu = MenuBuilder::new(app)
@@ -256,6 +259,11 @@ pub fn run() {
           "shortcuts" => {
             if let Some(ref label) = focused_label {
               let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-shortcuts", ());
+            }
+          },
+          "about" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-about", ());
             }
           },
           "present" => {

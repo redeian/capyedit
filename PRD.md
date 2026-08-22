@@ -222,6 +222,7 @@ A lightweight, fast, native markdown editor that feels like writing in a rich te
 - **Settings menu** (gear icon): Apple-style dropdown with icons, labels, keyboard shortcuts, and a toggle row
 - **Hermes Task Dialog** (Cmd+Shift+H): autonomous task runner with optional document/selection context
 - **Shortcuts Help** (Cmd+?): keyboard shortcut reference
+- **About** (Help menu → About CapyEdit): app name, version, author, tech stack, and repository link
 - **Present Mode** (Cmd+Shift+P): fullscreen slide overlay
 
 ### 4.8 Glassmorphic UI Standard
