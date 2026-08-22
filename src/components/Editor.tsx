@@ -19,7 +19,7 @@ import {
   relativizeMarkdownImages,
 } from "../lib/imageManager";
 import { slugify } from "../lib/slug";
-import { applyCursorAnchor, type CursorAnchor } from "../lib/cursor";
+import { applyCursorAnchor, scrollToCursor, type CursorAnchor } from "../lib/cursor";
 
 interface EditorProps {
   content: string;
@@ -378,23 +378,28 @@ export function TipTapEditor({
       }
       // Restore the cursor after content is loaded (mode switch).
       if (initialAnchor) {
-        if (applyCursorAnchor(editor, initialAnchor)) onAnchorApplied?.();
+        if (applyCursorAnchor(editor, initialAnchor)) {
+          scrollToCursor(editor, scrollRef);
+          onAnchorApplied?.();
+        }
       }
     };
 
     loadContent();
-  }, [content, editor, fileDir, initialAnchor, onAnchorApplied]);
+  }, [content, editor, fileDir, initialAnchor, onAnchorApplied, scrollRef]);
 
-  // Restore scroll position after editor and content are ready
+  // Restore scroll position after editor and content are ready (skip when
+  // restoring a cursor anchor — scrolling to the cursor takes precedence).
   useEffect(() => {
     if (!editor || !scrollRef?.current || !initialScrollTop) return;
+    if (initialAnchor) return;
     const raf = requestAnimationFrame(() => {
       if (scrollRef.current && initialScrollTop > 0) {
         scrollRef.current.scrollTop = initialScrollTop;
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [editor, initialScrollTop, scrollRef]);
+  }, [editor, initialScrollTop, scrollRef, initialAnchor]);
 
   if (!editor) {
     return null;

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
-import { captureCursorAnchor, applyCursorAnchor, findTextPosition, type CursorAnchor } from "./cursor";
+import { captureCursorAnchor, applyCursorAnchor, scrollToCursor, findTextPosition, type CursorAnchor } from "./cursor";
 
 function makeEditor(content: string) {
   return new Editor({
@@ -63,5 +63,37 @@ describe("cursor anchor across mode switch", () => {
     const target = makeEditor("# A\n\nB\n\nC");
     const applied = applyCursorAnchor(target, { text: "does-not-exist-xyz", column: 0 });
     expect(applied).toBe(false);
+  });
+
+  describe("scrollToCursor", () => {
+    function mockContainer(height = 300) {
+      const container = document.createElement("div");
+      Object.defineProperty(container, "getBoundingClientRect", {
+        configurable: true,
+        value: () => ({ top: 0, bottom: height, left: 0, right: 0, width: 400, height }),
+      });
+      return { current: container };
+    }
+
+    it("scrolls down when the caret is below the viewport", () => {
+      const editor = makeEditor(DOC);
+      const ref = mockContainer();
+      (editor.view as any).coordsAtPos = () => ({ top: 1000, bottom: 1016, left: 0, right: 0 });
+
+      scrollToCursor(editor, ref);
+
+      // caret at top 1000, container top 0, margin 24 → scrollTop = 976
+      expect(ref.current.scrollTop).toBe(1000 - 24);
+    });
+
+    it("does not scroll when the caret is already visible", () => {
+      const editor = makeEditor(DOC);
+      const ref = mockContainer();
+      (editor.view as any).coordsAtPos = () => ({ top: 100, bottom: 116, left: 0, right: 0 });
+
+      scrollToCursor(editor, ref);
+
+      expect(ref.current.scrollTop).toBe(0);
+    });
   });
 });

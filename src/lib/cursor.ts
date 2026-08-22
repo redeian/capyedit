@@ -102,3 +102,22 @@ export function applyCursorAnchor(
   }
   return false;
 }
+
+/**
+ * Scroll the editor's outer scroll container so the caret is in view. No-op
+ * when the caret is already visible.
+ */
+export function scrollToCursor(
+  editor: Editor,
+  scrollRef?: { current: HTMLDivElement | null },
+): void {
+  if (!editor || editor.isDestroyed) return;
+  const container = scrollRef?.current;
+  if (!container) return;
+  const pos = editor.state.selection.from;
+  const coords = editor.view.coordsAtPos(pos);
+  if (!coords) return;
+  const rect = container.getBoundingClientRect();
+  if (coords.top >= rect.top && coords.bottom <= rect.bottom) return;
+  container.scrollTop += coords.top - rect.top - 24;
+}

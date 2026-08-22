@@ -3,7 +3,7 @@ import Document from "@tiptap/extension-document";
 import Text from "@tiptap/extension-text";
 import Paragraph from "@tiptap/extension-paragraph";
 import { forwardRef, useEffect, useRef } from "react";
-import { applyCursorAnchor, type CursorAnchor } from "../lib/cursor";
+import { applyCursorAnchor, scrollToCursor, type CursorAnchor } from "../lib/cursor";
 
 interface RawProseMirrorEditorProps {
   content: string;
@@ -112,23 +112,28 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
     // Restore the cursor after a mode switch.
     useEffect(() => {
       if (!editor || !initialAnchor) return;
-      if (applyCursorAnchor(editor, initialAnchor)) onAnchorApplied?.();
-    }, [editor, initialAnchor, content, onAnchorApplied]);
+      if (applyCursorAnchor(editor, initialAnchor)) {
+        scrollToCursor(editor, scrollRef);
+        onAnchorApplied?.();
+      }
+    }, [editor, initialAnchor, content, onAnchorApplied, scrollRef]);
 
     if (!editor) {
       return null;
     }
 
-    // Restore scroll position after editor is ready
+    // Restore scroll position after editor is ready (skip when restoring a
+    // cursor anchor — scrolling to the cursor takes precedence).
     useEffect(() => {
       if (!editor || !scrollRef?.current || !initialScrollTop) return;
+      if (initialAnchor) return;
       const raf = requestAnimationFrame(() => {
         if (scrollRef.current && initialScrollTop > 0) {
           scrollRef.current.scrollTop = initialScrollTop;
         }
       });
       return () => cancelAnimationFrame(raf);
-    }, [editor, initialScrollTop, scrollRef]);
+    }, [editor, initialScrollTop, scrollRef, initialAnchor]);
 
     return (
       <div ref={scrollRef} className="flex-1 overflow-auto bg-bg-editor relative">

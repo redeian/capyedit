@@ -3,6 +3,7 @@
 ## 0.3.0
 
 ### Added
+- **Scroll follows the cursor on mode switch**: toggling between WYSIWYG and source now not only restores the cursor to the same line/column, but scrolls the view so that caret is in view.
 - **Cursor preserved across Visual/Source toggle**: toggling between WYSIWYG and source mode (Cmd/Ctrl+Shift+M) now restores the cursor to the same line and column in the other view, so you can keep editing where you left off. Works in both directions (Markdown block markers are stripped when leaving source).
 - **Syntax-highlighted code blocks in WYSIWYG mode**: code blocks now render with lowlight/highlight.js syntax highlighting (dark theme), and a language `<select>` in the block header lets you change the language — which re-highlights live. Unknown language strings fall back to auto-detection.
 - **Highlighted source view for code/data files**: opening a YAML, JSON, TOML, shell, or other non-markdown file now renders a syntax-highlighted source editor (via highlight.js) instead of being run through the Markdown parser — which previously mangled code (e.g. `# comment` became a heading, `- item` a list). Code files get one source view (the Visual/Source toggle is hidden); Markdown files keep the rich WYSIWYG editor. Undo/redo still uses the shared document history. Supported: yaml, json, toml, ini, xml, bash, python, javascript, typescript, go, rust, c/c++, ruby, php, sql, dockerfile, and more.
