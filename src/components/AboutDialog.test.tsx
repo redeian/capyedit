@@ -3,11 +3,12 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { AboutDialog } from "./AboutDialog";
 
 describe("AboutDialog", () => {
-  it("shows the app name, version, and author", () => {
+  it("shows the app name, version, author, and logo", () => {
     render(<AboutDialog open onClose={() => {}} />);
     expect(screen.getByText("CapyEdit")).toBeInTheDocument();
     expect(screen.getByText(/Version 0\.4\.0/)).toBeInTheDocument();
     expect(screen.getByText(/Chatchai Wangwiwattana \(หมาก ดิจิทัล\)/)).toBeInTheDocument();
+    expect(screen.getByAltText("CapyEdit logo")).toBeInTheDocument();
   });
 
   it("closes on Escape", () => {

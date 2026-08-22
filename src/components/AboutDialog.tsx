@@ -1,4 +1,3 @@
-import { FileText } from "lucide-react";
 import { memo, useEffect } from "react";
 import { AnimatedPresence } from "./AnimatedPresence";
 
@@ -34,13 +33,13 @@ export const AboutDialog = memo(function AboutDialog({ open, onClose }: AboutDia
           className="relative w-[340px] rounded-[22px] bg-[color:var(--surface)] shadow-2xl shadow-black/30 border border-black/10 overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Top: icon + name + version */}
-          <div className="flex flex-col items-center pt-10 pb-4 px-6">
-            <div className="w-[76px] h-[76px] rounded-[17px] shadow-lg shadow-accent/20 overflow-hidden">
-              <div className="w-full h-full bg-gradient-to-br from-accent to-accent/60 flex items-center justify-center">
-                <FileText size={38} className="text-white" strokeWidth={1.6} />
-              </div>
-            </div>
+          {/* Top: app logo + name + version */}
+          <div className="flex flex-col items-center pt-9 pb-4 px-6">
+            <img
+              src="/app-icon.png"
+              alt={`${APP_NAME} logo`}
+              className="w-[80px] h-[80px] rounded-[18px] shadow-lg shadow-black/20"
+            />
             <h3 className="text-[21px] font-semibold text-[var(--text-primary)] mt-4 tracking-tight">
               {APP_NAME}
             </h3>
