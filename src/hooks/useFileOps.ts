@@ -39,25 +39,28 @@ export function useFileOps() {
 
   // Undo / redo replace the whole document content. The editor's external-sync
   // path loads it without adding to its own history, so there is no feedback
-  // loop and no duplicate history entry.
-  const undo = useCallback(() => {
+  // loop and no duplicate history entry. Returns true when the document
+  // actually changed (so the caller knows whether to restore the cursor).
+  const undo = useCallback((): boolean => {
     const content = historyUndo();
-    if (content === null) return;
+    if (content === null) return false;
     setFileState((prev) => ({
       ...prev,
       content,
       isDirty: content !== prev.savedContent,
     }));
+    return true;
   }, [historyUndo]);
 
-  const redo = useCallback(() => {
+  const redo = useCallback((): boolean => {
     const content = historyRedo();
-    if (content === null) return;
+    if (content === null) return false;
     setFileState((prev) => ({
       ...prev,
       content,
       isDirty: content !== prev.savedContent,
     }));
+    return true;
   }, [historyRedo]);
 
   const openFile = useCallback(async () => {

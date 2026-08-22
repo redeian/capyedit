@@ -53,6 +53,23 @@ function App() {
     setFindCurrentIndex(currentIndex);
   }, []);
   const handleAnchorApplied = useCallback(() => setModeAnchor(null), []);
+
+  // Undo/redo replace the whole document content, which resets the cursor to
+  // the end. Capture the caret before, then restore it after the new content
+  // loads (via the pending cursor-anchor mechanism the editors apply).
+  const handleUndo = useCallback(() => {
+    const ed = editorRef.current;
+    const anchor = ed && !ed.isDestroyed ? captureCursorAnchor(ed, false) : null;
+    const changed = undo();
+    setModeAnchor(changed ? anchor : null);
+  }, [undo]);
+
+  const handleRedo = useCallback(() => {
+    const ed = editorRef.current;
+    const anchor = ed && !ed.isDestroyed ? captureCursorAnchor(ed, false) : null;
+    const changed = redo();
+    setModeAnchor(changed ? anchor : null);
+  }, [redo]);
   const [rawMode, setRawMode] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const sourceCodeRef = useRef<SourceCodeHandle>(null);
@@ -479,9 +496,9 @@ function App() {
       const inFormField = tag === "INPUT" || tag === "TEXTAREA";
       if (!inFormField && mod && (e.key === "z" || e.key === "Z")) {
         e.preventDefault();
-        if (e.shiftKey) redo(); else undo();
+        if (e.shiftKey) handleRedo(); else handleUndo();
       }
-      else if (!inFormField && mod && (e.key === "y" || e.key === "Y")) { e.preventDefault(); redo(); }
+      else if (!inFormField && mod && (e.key === "y" || e.key === "Y")) { e.preventDefault(); handleRedo(); }
       else if (mod && e.key === "n") { e.preventDefault(); handleNewFile(); }
       else if (mod && e.key === "o") { e.preventDefault(); handleOpenFile(); }
       else if (mod && e.key === "s") {
@@ -552,11 +569,11 @@ function App() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, undo, redo, handleCloseWindow, handleCloseAllWindows]);
+  }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleUndo, handleRedo, handleCloseWindow, handleCloseAllWindows]);
 
   // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
-  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo: undo, handleRedo: redo });
-  menuHandlersRef.current = { handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo: undo, handleRedo: redo };
+  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo, handleRedo });
+  menuHandlersRef.current = { handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo, handleRedo };
 
   useEffect(() => {
     let unlistenNew: UnlistenFn | undefined;

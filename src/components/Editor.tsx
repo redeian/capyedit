@@ -376,12 +376,11 @@ export function TipTapEditor({
       if (resolvedContent !== currentMd) {
         loadContentWithoutHistory(editor, resolvedContent);
       }
-      // Restore the cursor after content is loaded (mode switch).
+      // Restore the cursor after content is loaded (mode switch / undo/redo).
       if (initialAnchor) {
-        if (applyCursorAnchor(editor, initialAnchor)) {
-          scrollToCursor(editor, scrollRef);
-          onAnchorApplied?.();
-        }
+        const applied = applyCursorAnchor(editor, initialAnchor);
+        if (applied) scrollToCursor(editor, scrollRef);
+        onAnchorApplied?.();
       }
     };
 

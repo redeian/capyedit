@@ -53,6 +53,7 @@ export const SourceCodeEditor = forwardRef<SourceCodeHandle, SourceCodeEditorPro
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const highlightRef = useRef<HTMLDivElement>(null);
     const matchHighlightRef = useRef<HTMLDivElement>(null);
+    const pendingSelectionRef = useRef<[number, number] | null>(null);
 
     const html = useMemo(() => {
       try {
@@ -133,6 +134,29 @@ export const SourceCodeEditor = forwardRef<SourceCodeHandle, SourceCodeEditorPro
       [],
     );
 
+    // Undo/redo replace the whole content, which resets the caret. Capture the
+    // selection first, then restore it once the new content has rendered.
+    const captureAndUndo = useCallback(() => {
+      const ta = textareaRef.current;
+      if (ta) pendingSelectionRef.current = [ta.selectionStart, ta.selectionEnd];
+      onUndo();
+    }, [onUndo]);
+    const captureAndRedo = useCallback(() => {
+      const ta = textareaRef.current;
+      if (ta) pendingSelectionRef.current = [ta.selectionStart, ta.selectionEnd];
+      onRedo();
+    }, [onRedo]);
+
+    useEffect(() => {
+      const sel = pendingSelectionRef.current;
+      if (!sel) return;
+      pendingSelectionRef.current = null;
+      const ta = textareaRef.current;
+      if (!ta) return;
+      const len = ta.value.length;
+      ta.setSelectionRange(Math.min(sel[0], len), Math.min(sel[1], len));
+    }, [content]);
+
     const handleKeyDown = useCallback(
       (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
         const mod = e.metaKey || e.ctrlKey;
@@ -140,8 +164,8 @@ export const SourceCodeEditor = forwardRef<SourceCodeHandle, SourceCodeEditorPro
           e.preventDefault();
           const isRedo =
             (e.key.toLowerCase() === "z" && e.shiftKey) || e.key.toLowerCase() === "y";
-          if (isRedo) onRedo();
-          else onUndo();
+          if (isRedo) captureAndRedo();
+          else captureAndUndo();
           return;
         }
         // Tab inserts two spaces (matches the markdown editor's indent size).
@@ -169,7 +193,7 @@ export const SourceCodeEditor = forwardRef<SourceCodeHandle, SourceCodeEditorPro
           }
         }
       },
-      [onUndo, onRedo, onUpdate],
+      [captureAndUndo, captureAndRedo, onUpdate],
     );
 
     const sharedClasses =

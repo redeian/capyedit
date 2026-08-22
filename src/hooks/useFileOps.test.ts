@@ -260,6 +260,27 @@ describe("useFileOps", () => {
     expect(result.current.fileState.content).toBe("");
   });
 
+  it("undo/redo return whether the content actually changed", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useFileOps());
+
+    // Nothing to undo yet.
+    let r: boolean | undefined;
+    act(() => { r = result.current.undo(); });
+    expect(r).toBe(false);
+
+    act(() => result.current.updateContent("a"));
+    act(() => vi.advanceTimersByTime(1000)); // new undo step
+    act(() => result.current.updateContent("ab"));
+
+    act(() => { r = result.current.undo(); }); expect(r).toBe(true);
+    act(() => { r = result.current.undo(); }); expect(r).toBe(true);
+    act(() => { r = result.current.undo(); }); expect(r).toBe(false); // empty stack
+    act(() => { r = result.current.redo(); }); expect(r).toBe(true);
+
+    vi.useRealTimers();
+  });
+
   it("undo can return a document to a clean (saved) state", async () => {
     const { result } = renderHook(() => useFileOps());
     await act(async () => {

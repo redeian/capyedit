@@ -10,6 +10,9 @@
 - **Syntax-highlighted code blocks (WYSIWYG)**: code blocks render with lowlight/highlight.js highlighting, and a language `<select>` in the block header re-highlights on change.
 - **Cursor preserved and view scrolls on mode switch**: toggling Visual/Source (Cmd/Ctrl+Shift+M) restores the caret to the same line/column and scrolls it into view.
 
+### Fixed
+- **Undo/redo no longer jumps the cursor to the end**: because undo replaces the whole document content (which reset the selection), the caret is now captured before an undo/redo and restored (and scrolled into view) after the new content loads — in both the Markdown editors and the code/data source editor.
+
 ## 0.3.0
 
 ### Added

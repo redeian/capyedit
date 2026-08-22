@@ -109,13 +109,12 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
       }
     }, [content, editor]);
 
-    // Restore the cursor after a mode switch.
+    // Restore the cursor after a mode switch / undo/redo.
     useEffect(() => {
       if (!editor || !initialAnchor) return;
-      if (applyCursorAnchor(editor, initialAnchor)) {
-        scrollToCursor(editor, scrollRef);
-        onAnchorApplied?.();
-      }
+      const applied = applyCursorAnchor(editor, initialAnchor);
+      if (applied) scrollToCursor(editor, scrollRef);
+      onAnchorApplied?.();
     }, [editor, initialAnchor, content, onAnchorApplied, scrollRef]);
 
     if (!editor) {
