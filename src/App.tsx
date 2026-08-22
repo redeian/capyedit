@@ -43,12 +43,21 @@ function App() {
   const [findReplaceVisible, setFindReplaceVisible] = useState(false);
   const [findMatches, setFindMatches] = useState<FindMatch[]>([]);
   const [findCurrentIndex, setFindCurrentIndex] = useState(0);
+  const [modeAnchor, setModeAnchor] = useState<CursorAnchor | null>(null);
+
+  // Stable callbacks so effects depending on them don't re-fire on every
+  // render (an inline arrow gets a new identity each render, which previously
+  // caused an infinite re-render/freeze via the find bar's onMatchesChange).
+  const handleMatchesChange = useCallback((matches: FindMatch[], currentIndex: number) => {
+    setFindMatches(matches);
+    setFindCurrentIndex(currentIndex);
+  }, []);
+  const handleAnchorApplied = useCallback(() => setModeAnchor(null), []);
   const [rawMode, setRawMode] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const sourceCodeRef = useRef<SourceCodeHandle>(null);
   const [savedScrollTop, setSavedScrollTop] = useState(0);
   // Cursor anchor to restore when toggling between WYSIWYG and source mode.
-  const [modeAnchor, setModeAnchor] = useState<CursorAnchor | null>(null);
   const [exporting, setExporting] = useState<"pdf" | "word" | "pptx" | null>(null);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [settingsCategory, setSettingsCategory] = useState<"general" | "ollama" | "hermes" | "pdf">("general");
@@ -649,10 +658,7 @@ function App() {
         textContent={fileState.content}
         onTextChange={updateContent}
         textSource={sourceCodeRef.current}
-        onMatchesChange={(matches, currentIndex) => {
-          setFindMatches(matches);
-          setFindCurrentIndex(currentIndex);
-        }}
+        onMatchesChange={handleMatchesChange}
         onClose={() => setFindReplaceVisible(false)}
       />
       <div className="flex flex-1 overflow-hidden">
@@ -678,7 +684,7 @@ function App() {
               scrollRef={scrollContainerRef}
               initialScrollTop={savedScrollTop}
               initialAnchor={modeAnchor}
-              onAnchorApplied={() => setModeAnchor(null)}
+              onAnchorApplied={handleAnchorApplied}
             />
           ) : (
             <TipTapEditor
@@ -693,7 +699,7 @@ function App() {
               onOpenAI={() => setAiExpanded(true)}
               onOpenHermes={() => setHermesDialogOpen(true)}
               initialAnchor={modeAnchor}
-              onAnchorApplied={() => setModeAnchor(null)}
+              onAnchorApplied={handleAnchorApplied}
             />
           )
         ) : (
