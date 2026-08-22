@@ -1,4 +1,4 @@
-import { X, FileText, Heart } from "lucide-react";
+import { FileText } from "lucide-react";
 import { memo, useEffect } from "react";
 import { AnimatedPresence } from "./AnimatedPresence";
 
@@ -9,18 +9,9 @@ interface AboutDialogProps {
 
 const APP_NAME = "CapyEdit";
 const APP_VERSION = "0.4.0";
-const AUTHOR = "Chatchai Wangwiwattana";
-const AUTHOR_NICK = "หมาก ดิจิทัล";
+const AUTHOR = "Chatchai Wangwiwattana (หมาก ดิจิทัล)";
 const REPO_URL = "https://github.com/redeian/capyedit";
-
-const TECH: string[] = [
-  "Tauri 2",
-  "React 19",
-  "TipTap / ProseMirror",
-  "highlight.js",
-  "Tailwind CSS",
-  "Mermaid",
-];
+const TAGLINE = "A native, fast Markdown editor built with Tauri.";
 
 export const AboutDialog = memo(function AboutDialog({ open, onClose }: AboutDialogProps) {
   useEffect(() => {
@@ -36,68 +27,51 @@ export const AboutDialog = memo(function AboutDialog({ open, onClose }: AboutDia
     <AnimatedPresence open={open} origin="center">
       <div className="fixed inset-0 z-[60] flex items-center justify-center" onClick={onClose}>
         {/* Backdrop */}
-        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+        <div className="absolute inset-0 bg-black/40 backdrop-blur-md" />
 
-        {/* Modal */}
+        {/* Apple-style About panel */}
         <div
-          className="relative glass-pop rounded-2xl w-[380px] overflow-hidden"
+          className="relative w-[340px] rounded-[22px] bg-[color:var(--surface)] shadow-2xl shadow-black/30 border border-black/10 overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Header */}
-          <div className="glass-pop-header">
-            <h2 className="glass-pop-title">About {APP_NAME}</h2>
-            <button onClick={onClose} className="glass-pop-close" title="Close (Esc)">
-              <X size={16} />
-            </button>
-          </div>
-
-          <div className="p-6 flex flex-col items-center text-center">
-            {/* App icon */}
-            <div className="w-16 h-16 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center mb-4">
-              <FileText size={32} className="text-accent" />
-            </div>
-
-            <h3 className="text-xl font-semibold text-text-primary">{APP_NAME}</h3>
-            <p className="text-xs text-text-muted mt-0.5">Version {APP_VERSION}</p>
-
-            <p className="text-[13px] text-text-primary leading-relaxed mt-4">
-              A native, fast Markdown editor that feels like writing in a rich text
-              document — with highlighted code/data support, AI assistance, and
-              presentation mode.
-            </p>
-
-            {/* Author */}
-            <div className="w-full mt-5 rounded-xl bg-black/5 border border-border p-3 text-left">
-              <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Author</div>
-              <div className="text-sm font-medium text-text-primary mt-1">{AUTHOR}</div>
-              <div className="text-xs text-text-muted">{AUTHOR_NICK}</div>
-            </div>
-
-            {/* Built with */}
-            <div className="w-full mt-3 rounded-xl bg-black/5 border border-border p-3">
-              <div className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Built with</div>
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {TECH.map((t) => (
-                  <span key={t} className="text-[11px] px-2 py-0.5 rounded-full bg-accent/10 text-accent font-medium">
-                    {t}
-                  </span>
-                ))}
+          {/* Top: icon + name + version */}
+          <div className="flex flex-col items-center pt-10 pb-4 px-6">
+            <div className="w-[76px] h-[76px] rounded-[17px] shadow-lg shadow-accent/20 overflow-hidden">
+              <div className="w-full h-full bg-gradient-to-br from-accent to-accent/60 flex items-center justify-center">
+                <FileText size={38} className="text-white" strokeWidth={1.6} />
               </div>
             </div>
+            <h3 className="text-[21px] font-semibold text-[var(--text-primary)] mt-4 tracking-tight">
+              {APP_NAME}
+            </h3>
+            <p className="text-[12px] text-[var(--text-muted)] mt-1">Version {APP_VERSION}</p>
+          </div>
 
-            {/* Repository */}
+          {/* Divider */}
+          <div className="mx-6 border-t border-[var(--border)]" />
+
+          {/* Info */}
+          <div className="flex flex-col items-center px-6 py-5">
+            <p className="text-[13px] leading-relaxed text-[var(--text-primary)] text-center">
+              {TAGLINE}
+            </p>
             <a
               href={REPO_URL}
               target="_blank"
               rel="noreferrer"
-              className="text-xs text-accent hover:underline mt-4 flex items-center gap-1"
+              className="text-[12px] text-accent hover:underline mt-3"
             >
-              <Heart size={12} /> GitHub · redeian/capyedit
+              github.com/redeian/capyedit
             </a>
           </div>
 
-          <div className="px-6 py-3 border-t border-border text-[11px] text-text-muted text-center">
-            © 2026 {AUTHOR} ({AUTHOR_NICK})
+          {/* Footer / copyright */}
+          <div className="px-6 pb-4 text-center">
+            <p className="text-[10.5px] text-[var(--text-muted)] leading-relaxed">
+              {AUTHOR}
+              <br />
+              2026
+            </p>
           </div>
         </div>
       </div>
