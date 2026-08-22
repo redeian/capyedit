@@ -10,6 +10,7 @@
 - **Syntax-highlighted code blocks (WYSIWYG)**: code blocks render with lowlight/highlight.js highlighting, and a language `<select>` in the block header re-highlights on change.
 - **Cursor preserved and view scrolls on mode switch**: toggling Visual/Source (Cmd/Ctrl+Shift+M) restores the caret to the same line/column and scrolls it into view.
 - **About dialog (Help → About CapyEdit)**: shows the app name, version, author (Chatchai Wangwiwattana / หมาก ดิจิทัล), description, tech stack, and GitHub link. App metadata (author, description, license, repository) set in Cargo.toml.
+- **Hermes gateway connection**: connect to the local Hermes Agent gateway (`hermes gateway`, OpenAI-compatible API on http://localhost:8642) for quick access. Connect now health-checks `/v1/health`, gives clear setup guidance (start `hermes gateway`, set `API_SERVER_KEY`), and auto-connects on startup. Generation and autonomous tasks stream via `/v1/chat/completions`.
 
 ### Fixed
 - **Undo/redo no longer jumps the cursor to the end**: because undo replaces the whole document content (which reset the selection), the caret is now captured before an undo/redo and restored (and scrolled into view) after the new content loads — in both the Markdown editors and the code/data source editor.

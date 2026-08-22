@@ -655,7 +655,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                                 onHermesConnect(localHermesUrl.trim());
                               }
                             }}
-                            placeholder="http://localhost:8642"
+                            placeholder="http://localhost:8642 (Hermes gateway)"
                             className={inputClass}
                           />
                           <button

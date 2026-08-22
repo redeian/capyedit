@@ -96,12 +96,13 @@ export function useHermes() {
     saveSettings(settings);
   }, [settings]);
 
-  // Auto-connect on startup if in API mode with URL and API key configured
+  // Auto-connect on startup when in API mode (Hermes gateway). The gateway
+  // listens on http://127.0.0.1:8642 by default; connect() health-checks it
+  // so it can tell the user to start it if it isn't running yet.
   useEffect(() => {
     if (
       settingsRef.current.mode === "api" &&
       settingsRef.current.apiUrl &&
-      settingsRef.current.apiKey &&
       connectionStatus === "idle"
     ) {
       connect();
@@ -193,8 +194,11 @@ export function useHermes() {
     }
   }, []);
 
-  // ── Connect: fetch model list from Hermes API server ──
-
+  // ── Connect: talk to the Hermes gateway (OpenAI-compatible API server) ──
+  // The gateway is started with `hermes gateway` and listens on
+  // http://127.0.0.1:8642 (OpenAI format). We health-check it first so we can
+  // tell the user to start it, then fetch /v1/models (which needs the
+  // API_SERVER_KEY bearer token) to list available model aliases.
   const connect = useCallback(async (url?: string) => {
     // If in CLI mode, check CLI instead
     if (settingsRef.current.mode === "cli") {
@@ -206,6 +210,26 @@ export function useHermes() {
     setConnectionStatus("connecting");
     setConnectionError(null);
 
+    // 1) Health probe (public, no auth) — separates "gateway not running"
+    //    from an authentication problem.
+    try {
+      const healthResp = await tauriFetch(`${apiUrl}/v1/health`, {
+        method: "GET",
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!healthResp.ok) throw new Error(`health HTTP ${healthResp.status}`);
+    } catch {
+      setConnectionStatus("error");
+      setConnectionError(
+        `Hermes gateway is not reachable at ${apiUrl}. Start it with:\n\n` +
+        `  hermes gateway\n\n` +
+        `(requires API_SERVER_ENABLED=true and API_SERVER_KEY in ~/.hermes/.env)`, 
+      );
+      setModels([]);
+      return;
+    }
+
+    // 2) Fetch the model catalog (needs the gateway's bearer key).
     try {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (settings.apiKey) {
@@ -219,7 +243,13 @@ export function useHermes() {
       });
 
       if (resp.status === 401 || resp.status === 403) {
-        throw new Error("Authentication failed. Check your Hermes API key.");
+        setConnectionStatus("error");
+        setConnectionError(
+          `Hermes gateway requires the API key. Enter the same API_SERVER_KEY ` +
+          `you set for the gateway (in ~/.hermes/.env).`,
+        );
+        setModels([]);
+        return;
       }
 
       if (!resp.ok) {
@@ -244,7 +274,8 @@ export function useHermes() {
     } catch (err) {
       setConnectionStatus("error");
       setConnectionError(
-        `Cannot reach Hermes API at ${apiUrl}. Make sure Hermes gateway is running.`,
+        `Failed to load models from Hermes gateway (${apiUrl}). ` +
+        (err instanceof Error ? err.message : String(err)),
       );
       setModels([]);
     }
