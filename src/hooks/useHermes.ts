@@ -27,7 +27,7 @@ interface HermesModel {
 const SETTINGS_KEY = "capyedit-hermes-settings";
 
 function loadSettings(): HermesSettings {
-  const defaults = { apiUrl: "http://localhost:8642", model: "", cliCommand: "hermes", cliPath: "", apiKey: "", mode: "api" as HermesMode };
+  const defaults = { apiUrl: "http://127.0.0.1:8642", model: "", cliCommand: "hermes", cliPath: "", apiKey: "", mode: "api" as HermesMode };
   if (typeof window === "undefined") return defaults;
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -206,7 +206,12 @@ export function useHermes() {
       return;
     }
 
-    const apiUrl = (url || settings.apiUrl).trim().replace(/\/+$/, "");
+    const apiUrl = (url || settings.apiUrl)
+      .trim()
+      .replace(/\/+$/, "")
+      // The gateway binds to 127.0.0.1 (IPv4). Normalize "localhost" so the
+      // HTTP client doesn't try IPv6 (::1) first and fail to connect.
+      .replace("localhost", "127.0.0.1");
     setConnectionStatus("connecting");
     setConnectionError(null);
 
@@ -215,15 +220,17 @@ export function useHermes() {
     try {
       const healthResp = await tauriFetch(`${apiUrl}/v1/health`, {
         method: "GET",
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(5000),
       });
       if (!healthResp.ok) throw new Error(`health HTTP ${healthResp.status}`);
-    } catch {
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
       setConnectionStatus("error");
       setConnectionError(
         `Hermes gateway is not reachable at ${apiUrl}. Start it with:\n\n` +
         `  hermes gateway\n\n` +
-        `(requires API_SERVER_ENABLED=true and API_SERVER_KEY in ~/.hermes/.env)`, 
+        `(requires API_SERVER_ENABLED=true and API_SERVER_KEY in ~/.hermes/.env)\n\n` +
+        `Detail: ${detail}`, 
       );
       setModels([]);
       return;
