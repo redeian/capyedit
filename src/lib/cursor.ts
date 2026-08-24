@@ -1,6 +1,32 @@
 import type { Editor } from "@tiptap/react";
 
 /**
+ * Map a character position in `before` to the corresponding position in
+ * `after`, treating the change as a single contiguous edit (longest common
+ * prefix + suffix). Positions before the edit stay put; positions after the
+ * edit shift by the length delta; positions inside the edit clamp to its
+ * start. Used to keep the caret anchored across undo/redo in plain-text views.
+ */
+export function mapTextPosition(before: string, after: string, pos: number): number {
+  const bl = before.length;
+  const al = after.length;
+  let p = 0;
+  while (p < bl && p < al && before[p] === after[p]) p++;
+  let s = 0;
+  while (s < bl - p && s < al - p && before[bl - 1 - s] === after[al - 1 - s]) s++;
+  const beforeEnd = bl - s;
+  const afterEnd = al - s;
+  if (pos < p) return pos;
+  // A caret at the very end of the old text, where text is being appended,
+  // follows the appended text (the user was typing at the end of the doc).
+  if (pos === p && pos === bl) return afterEnd;
+  // A caret exactly at the edit start stays put (before any inserted text).
+  if (pos === p) return p;
+  if (pos >= beforeEnd) return pos + (al - bl);
+  return p; // inside the changed region → clamp to its start
+}
+
+/**
  * Preserving the cursor across a WYSIWYG ↔ source mode switch.
  *
  * The two editors use different document models (rich vs. plain text), so a

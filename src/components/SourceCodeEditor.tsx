@@ -1,5 +1,6 @@
 import { useMemo, useCallback, useEffect, useRef, forwardRef, useImperativeHandle } from "react";
 import hljs from "highlight.js";
+import { mapTextPosition } from "../lib/cursor";
 
 export interface SourceCodeHandle {
   /** Select a character range in the textarea and focus it. */
@@ -53,7 +54,7 @@ export const SourceCodeEditor = forwardRef<SourceCodeHandle, SourceCodeEditorPro
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const highlightRef = useRef<HTMLDivElement>(null);
     const matchHighlightRef = useRef<HTMLDivElement>(null);
-    const pendingSelectionRef = useRef<[number, number] | null>(null);
+    const pendingSelectionRef = useRef<{ from: number; to: number; before: string } | null>(null);
 
     const html = useMemo(() => {
       try {
@@ -135,15 +136,17 @@ export const SourceCodeEditor = forwardRef<SourceCodeHandle, SourceCodeEditorPro
     );
 
     // Undo/redo replace the whole content, which resets the caret. Capture the
-    // selection first, then restore it once the new content has rendered.
+    // selection (and the pre-undo text) first, then restore the caret once the
+    // new content has rendered — mapping it through the change so it stays
+    // anchored to the same logical spot rather than jumping to the end.
     const captureAndUndo = useCallback(() => {
       const ta = textareaRef.current;
-      if (ta) pendingSelectionRef.current = [ta.selectionStart, ta.selectionEnd];
+      if (ta) pendingSelectionRef.current = { from: ta.selectionStart, to: ta.selectionEnd, before: ta.value };
       onUndo();
     }, [onUndo]);
     const captureAndRedo = useCallback(() => {
       const ta = textareaRef.current;
-      if (ta) pendingSelectionRef.current = [ta.selectionStart, ta.selectionEnd];
+      if (ta) pendingSelectionRef.current = { from: ta.selectionStart, to: ta.selectionEnd, before: ta.value };
       onRedo();
     }, [onRedo]);
 
@@ -153,9 +156,23 @@ export const SourceCodeEditor = forwardRef<SourceCodeHandle, SourceCodeEditorPro
       pendingSelectionRef.current = null;
       const ta = textareaRef.current;
       if (!ta) return;
-      const len = ta.value.length;
-      ta.setSelectionRange(Math.min(sel[0], len), Math.min(sel[1], len));
+      // If the content didn't actually change, the caret is already correct.
+      if (sel.before === content) return;
+      const from = mapTextPosition(sel.before, content, sel.from);
+      const to = mapTextPosition(sel.before, content, sel.to);
+      const len = content.length;
+      ta.setSelectionRange(Math.min(from, len), Math.min(to, len));
     }, [content]);
+
+    // If an undo/redo didn't actually change the content (nothing to undo),
+    // drop the stale pending selection so it can't override the caret on a
+    // later, unrelated edit.
+    useEffect(() => {
+      const sel = pendingSelectionRef.current;
+      if (sel && sel.before === content) {
+        pendingSelectionRef.current = null;
+      }
+    });
 
     const handleKeyDown = useCallback(
       (e: React.KeyboardEvent<HTMLTextAreaElement>) => {

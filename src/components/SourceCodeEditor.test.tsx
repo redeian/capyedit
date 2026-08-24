@@ -45,6 +45,41 @@ describe("SourceCodeEditor", () => {
     expect(onRedo).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the caret anchored when undo changes text before it", () => {
+    const { rerender } = render(
+      <SourceCodeEditor content="abcXYZdef" onUpdate={vi.fn()} onUndo={vi.fn()} onRedo={vi.fn()} language="json" />,
+    );
+    const ta = screen.getByRole("textbox") as HTMLTextAreaElement;
+    // Caret after "abcXYZ" (position 6).
+    ta.setSelectionRange(6, 6);
+
+    // Undo removes "XYZ" → content becomes "abcdef".
+    fireEvent.keyDown(ta, { key: "z", metaKey: true });
+    rerender(
+      <SourceCodeEditor content="abcdef" onUpdate={vi.fn()} onUndo={vi.fn()} onRedo={vi.fn()} language="json" />,
+    );
+
+    // Caret should map to position 3 (after "abc"), not jump to the end.
+    expect(ta.selectionStart).toBe(3);
+    expect(ta.selectionEnd).toBe(3);
+  });
+
+  it("keeps the caret at the end when undo appends text", () => {
+    const { rerender } = render(
+      <SourceCodeEditor content="abc" onUpdate={vi.fn()} onUndo={vi.fn()} onRedo={vi.fn()} language="json" />,
+    );
+    const ta = screen.getByRole("textbox") as HTMLTextAreaElement;
+    ta.setSelectionRange(3, 3);
+
+    // Redo appends "XYZ" → content becomes "abcXYZ".
+    fireEvent.keyDown(ta, { key: "y", metaKey: true });
+    rerender(
+      <SourceCodeEditor content="abcXYZ" onUpdate={vi.fn()} onUndo={vi.fn()} onRedo={vi.fn()} language="json" />,
+    );
+
+    expect(ta.selectionStart).toBe(6);
+  });
+
   it("renders a highlighted code layer", () => {
     render(
       <SourceCodeEditor content={"key: value"} onUpdate={vi.fn()} onUndo={vi.fn()} onRedo={vi.fn()} language="yaml" />,

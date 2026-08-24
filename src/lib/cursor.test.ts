@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
-import { captureCursorAnchor, applyCursorAnchor, scrollToCursor, findTextPosition, type CursorAnchor } from "./cursor";
+import { captureCursorAnchor, applyCursorAnchor, scrollToCursor, findTextPosition, mapTextPosition, type CursorAnchor } from "./cursor";
 
 function makeEditor(content: string) {
   return new Editor({
@@ -95,5 +95,34 @@ describe("cursor anchor across mode switch", () => {
 
       expect(ref.current.scrollTop).toBe(0);
     });
+  });
+});
+
+describe("mapTextPosition", () => {
+  it("keeps positions before the edit unchanged", () => {
+    expect(mapTextPosition("abcXYZdef", "abcdef", 2)).toBe(2);
+  });
+
+  it("shifts positions after the edit by the length delta", () => {
+    // Removing "XYZ" (3 chars) at index 3 → positions after shift left by 3.
+    expect(mapTextPosition("abcXYZdef", "abcdef", 6)).toBe(3);
+    expect(mapTextPosition("abcXYZdef", "abcdef", 9)).toBe(6);
+  });
+
+  it("clamps positions inside the changed region to its start", () => {
+    expect(mapTextPosition("abcXYZdef", "abcdef", 4)).toBe(3);
+  });
+
+  it("maps an insertion at the end to the new end", () => {
+    expect(mapTextPosition("abc", "abcXYZ", 3)).toBe(6);
+  });
+
+  it("keeps a position before a mid-document insertion unchanged", () => {
+    expect(mapTextPosition("abc", "aXbc", 1)).toBe(1);
+  });
+
+  it("handles an empty after (full deletion)", () => {
+    expect(mapTextPosition("hello", "", 0)).toBe(0);
+    expect(mapTextPosition("hello", "", 5)).toBe(0);
   });
 });

@@ -19,6 +19,7 @@ import {
   relativizeMarkdownImages,
 } from "../lib/imageManager";
 import { slugify } from "../lib/slug";
+import { applySurgicalContent } from "../lib/surgicalDiff";
 import { applyCursorAnchor, scrollToCursor, type CursorAnchor } from "../lib/cursor";
 
 interface EditorProps {
@@ -37,26 +38,13 @@ interface EditorProps {
   onAnchorApplied?: () => void;
 }
 
-// Load content into the editor WITHOUT adding to the undo history.
-// TipTap's setContent() always adds to history, so after a fresh editor
-// is created (e.g. switching raw→render), the history would contain
-// [empty] → [loaded content], making undo wipe the entire document.
+// Load content into the editor WITHOUT adding to the undo history, and apply
+// it surgically (only the divergent region is rewritten) so undo/redo, mode
+// switches, and external syncs never rebuild the whole document or reset the
+// caret to the end. TipTap's setContent() would always add to history and do a
+// full replace, so we route through applySurgicalContent instead.
 function loadContentWithoutHistory(editor: Editor, content: string) {
-  const mdManager = (editor as any).markdown;
-  if (mdManager?.parse) {
-    const mdContent = mdManager.parse(content || "");
-    if (mdContent) {
-      const doc = editor.schema.nodeFromJSON(mdContent);
-      const tr = editor.state.tr;
-      tr.replaceWith(0, editor.state.doc.content.size, doc);
-      tr.setMeta("addToHistory", false);
-      tr.setMeta("preventUpdate", true);
-      editor.view.dispatch(tr);
-      return;
-    }
-  }
-  // Fallback: use setContent if markdown parser is unavailable
-  editor.commands.setContent(content || "", { contentType: "markdown" as any });
+  applySurgicalContent(editor, content);
 }
 
 // ── Internal anchor links (#slug → jump to heading) ─────────────────────────

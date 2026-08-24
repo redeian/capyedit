@@ -3,6 +3,7 @@ import Document from "@tiptap/extension-document";
 import Text from "@tiptap/extension-text";
 import Paragraph from "@tiptap/extension-paragraph";
 import { forwardRef, useEffect, useRef } from "react";
+import { applySurgicalContent } from "../lib/surgicalDiff";
 import { applyCursorAnchor, scrollToCursor, type CursorAnchor } from "../lib/cursor";
 
 interface RawProseMirrorEditorProps {
@@ -95,17 +96,15 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
       };
     }, [editor, editorRef, onEditorReady]);
 
-    // Sync external content changes (without adding to undo history)
+    // Sync external content changes (without adding to undo history). Applied
+    // surgically so undo/redo and mode switches only rewrite the changed
+    // region instead of replacing the whole document.
     useEffect(() => {
       if (!editor) return;
       const currentText = docToText(editor);
       if (content !== currentText) {
         isExternalChange.current = true;
-        const doc = editor.schema.nodeFromJSON(textToDoc(content));
-        const tr = editor.state.tr;
-        tr.replaceWith(0, editor.state.doc.content.size, doc);
-        tr.setMeta("addToHistory", false);
-        editor.view.dispatch(tr);
+        applySurgicalContent(editor, content);
       }
     }, [content, editor]);
 

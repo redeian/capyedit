@@ -80,4 +80,36 @@ describe("useHistory", () => {
     act(() => result.current.undo());
     expect(result.current.getState()).toMatchObject({ canUndo: false, canRedo: true });
   });
+
+  it("does NOT coalesce rapid edits at different locations (position-aware)", () => {
+    const { result } = renderHook(() => useHistory("abcdef"));
+    // Edit the start, then (still within the time window) edit the end.
+    act(() => result.current.record("Xbcdef"));
+    act(() => result.current.record("Xbcdef"));
+    act(() => result.current.record("Xbcdef!"));
+    // The end edit starts a new step, so undo should revert just the last edit.
+    expect(result.current.undo()).toBe("Xbcdef");
+    expect(result.current.undo()).toBe("abcdef");
+  });
+
+  it("coalesces contiguous typing at a fixed caret into one step", () => {
+    const { result } = renderHook(() => useHistory(""));
+    act(() => result.current.record("h"));
+    act(() => result.current.record("he"));
+    act(() => result.current.record("hel"));
+    act(() => result.current.record("hell"));
+    act(() => result.current.record("hello"));
+    // One undo reverts the whole typing burst.
+    expect(result.current.undo()).toBe("");
+    expect(result.current.undo()).toBeNull();
+  });
+
+  it("starts a new step when a replacement (paste/AI edit) occurs", () => {
+    const { result } = renderHook(() => useHistory(""));
+    act(() => result.current.record("base text"));
+    // A replacement (delete + insert) should never coalesce.
+    act(() => result.current.record("NEW CONTENT"));
+    expect(result.current.undo()).toBe("base text");
+    expect(result.current.undo()).toBe("");
+  });
 });

@@ -55,21 +55,17 @@ function App() {
   }, []);
   const handleAnchorApplied = useCallback(() => setModeAnchor(null), []);
 
-  // Undo/redo replace the whole document content, which resets the cursor to
-  // the end. Capture the caret before, then restore it after the new content
-  // loads (via the pending cursor-anchor mechanism the editors apply).
+  // Undo/redo now apply surgically (see applySurgicalContent): only the
+  // changed region is rewritten and the caret is mapped through the change, so
+  // it stays where it was. No cursor-anchor capture/restore is needed here —
+  // that mechanism is only for WYSIWYG ↔ source mode switches, where the two
+  // editors use different document models.
   const handleUndo = useCallback(() => {
-    const ed = editorRef.current;
-    const anchor = ed && !ed.isDestroyed ? captureCursorAnchor(ed, false) : null;
-    const changed = undo();
-    setModeAnchor(changed ? anchor : null);
+    undo();
   }, [undo]);
 
   const handleRedo = useCallback(() => {
-    const ed = editorRef.current;
-    const anchor = ed && !ed.isDestroyed ? captureCursorAnchor(ed, false) : null;
-    const changed = redo();
-    setModeAnchor(changed ? anchor : null);
+    redo();
   }, [redo]);
   const [rawMode, setRawMode] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
