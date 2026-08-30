@@ -12,7 +12,7 @@ describe("ambientSound", () => {
         connect: vi.fn(),
         disconnect: vi.fn(),
         gain: {
-          value: 0.35,
+          value: 0.22,
           setValueAtTime: vi.fn(),
           linearRampToValueAtTime: vi.fn(),
           exponentialRampToValueAtTime: vi.fn(),
@@ -52,10 +52,12 @@ describe("ambientSound", () => {
     };
   });
 
-  it("starts and stops ambient engine without error", () => {
-    expect(() => ambientEngine.start({ preset: "forest", volume: 0.4 })).not.toThrow();
-    expect(() => ambientEngine.setVolume(0.5)).not.toThrow();
-    expect(() => ambientEngine.setPreset("river")).not.toThrow();
+  it("starts and stops ambient engine across all presets", () => {
+    expect(() => ambientEngine.start({ preset: "forest", volume: 0.2 })).not.toThrow();
+    expect(() => ambientEngine.setPreset("wind")).not.toThrow();
+    expect(() => ambientEngine.setPreset("rain")).not.toThrow();
+    expect(() => ambientEngine.setPreset("snow")).not.toThrow();
+    expect(() => ambientEngine.setVolume(0.3)).not.toThrow();
     expect(() => ambientEngine.stop()).not.toThrow();
   });
 });

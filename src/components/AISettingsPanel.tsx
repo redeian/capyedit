@@ -31,6 +31,7 @@ import {
 import { getThemeStylesWithCustom } from "../lib/pdfThemeStyles";
 import { ZEN_SCENES } from "../lib/zenScenes";
 import type { TypingSoundStyle } from "../lib/typingSound";
+import { AMBIENT_PRESETS, type AmbientSoundPreset } from "../lib/ambientSound";
 
 interface AISettingsPanelProps {
   open: boolean;
@@ -86,6 +87,8 @@ interface AISettingsPanelProps {
   onSelectZenScene?: (sceneId: string) => void;
   ambientSoundEnabled?: boolean;
   onToggleAmbientSound?: () => void;
+  ambientPreset?: AmbientSoundPreset;
+  onSelectAmbientPreset?: (preset: AmbientSoundPreset) => void;
   typingSoundEnabled?: boolean;
   onToggleTypingSound?: () => void;
   typingSoundStyle?: TypingSoundStyle;
@@ -233,6 +236,8 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   onSelectZenScene,
   ambientSoundEnabled = true,
   onToggleAmbientSound,
+  ambientPreset = "forest",
+  onSelectAmbientPreset,
   typingSoundEnabled = true,
   onToggleTypingSound,
   typingSoundStyle = "typewriter",
@@ -471,20 +476,34 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                     <div>
                       <div className="text-sm font-medium text-text-primary">Nature Ambience Sound</div>
                       <p className="text-xs text-text-muted mt-0.5">
-                        Peaceful background soundscape (birds, gentle wind & stream).
+                        Peaceful background soundscape (forest, wind, rain, snow).
                       </p>
                     </div>
-                    <button
-                      onClick={onToggleAmbientSound}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
-                        ambientSoundEnabled
-                          ? "border-accent/40 bg-accent/10 text-accent"
-                          : "border-border bg-bg-primary text-text-muted hover:bg-black/5"
-                      }`}
-                    >
-                      <Waves size={13} />
-                      <span>{ambientSoundEnabled ? "On" : "Off"}</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={ambientPreset}
+                        disabled={!ambientSoundEnabled}
+                        onChange={(e) => onSelectAmbientPreset?.(e.target.value as AmbientSoundPreset)}
+                        className="px-2.5 py-1.5 rounded-lg border border-border bg-bg-primary text-xs font-medium text-text-primary outline-none focus:border-accent disabled:opacity-40"
+                      >
+                        {AMBIENT_PRESETS.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        onClick={onToggleAmbientSound}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                          ambientSoundEnabled
+                            ? "border-accent/40 bg-accent/10 text-accent"
+                            : "border-border bg-bg-primary text-text-muted hover:bg-black/5"
+                        }`}
+                      >
+                        <Waves size={13} />
+                        <span>{ambientSoundEnabled ? "On" : "Off"}</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="pt-4 border-t border-border" />

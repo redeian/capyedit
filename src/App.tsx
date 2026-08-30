@@ -102,7 +102,13 @@ function App() {
     return localStorage.getItem("capyedit_zen_scene") || "canopy";
   });
 
-  const { ambientEnabled, toggleAmbient } = useAmbientSound(zenMode, zenSceneId);
+  const {
+    ambientEnabled,
+    toggleAmbient,
+    ambientPreset,
+    updateAmbientPreset,
+    cycleAmbientPreset,
+  } = useAmbientSound(zenMode);
 
   const handleSelectZenScene = useCallback((sceneId: string) => {
     setZenSceneId(sceneId);
@@ -848,6 +854,16 @@ function App() {
                 <span>Ambience: {ambientEnabled ? "On" : "Off"}</span>
               </button>
 
+              {ambientEnabled && (
+                <button
+                  onClick={cycleAmbientPreset}
+                  className="zen-ambient-btn capitalize"
+                  title="Click to cycle ambience (Forest, Wind, Rain, Snow)"
+                >
+                  <span>{ambientPreset}</span>
+                </button>
+              )}
+
               <div className="zen-ambient-divider" />
 
               <button
@@ -1022,6 +1038,8 @@ function App() {
         onSelectZenScene={handleSelectZenScene}
         ambientSoundEnabled={ambientEnabled}
         onToggleAmbientSound={toggleAmbient}
+        ambientPreset={ambientPreset}
+        onSelectAmbientPreset={updateAmbientPreset}
         typingSoundEnabled={typingSoundEnabled}
         onToggleTypingSound={toggleTypingSound}
         typingSoundStyle={typingSoundStyle}
