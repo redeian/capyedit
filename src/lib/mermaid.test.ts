@@ -21,17 +21,29 @@ describe("mermaid", () => {
   });
 
   describe("initMermaid", () => {
-    it("initializes mermaid with default theme", async () => {
+    it("initializes mermaid with light theme", async () => {
       await initMermaid("light");
       expect(mockInitialize).toHaveBeenCalledWith(
-        expect.objectContaining({ theme: "default" }),
+        expect.objectContaining({
+          theme: "base",
+          themeVariables: expect.objectContaining({
+            primaryColor: "#EAF2FF",
+            lineColor: "#94A3B8",
+          }),
+        }),
       );
     });
 
     it("initializes mermaid with green theme", async () => {
       await initMermaid("green");
       expect(mockInitialize).toHaveBeenCalledWith(
-        expect.objectContaining({ theme: "forest" }),
+        expect.objectContaining({
+          theme: "base",
+          themeVariables: expect.objectContaining({
+            primaryColor: "#E3F5E9",
+            lineColor: "#7FA98E",
+          }),
+        }),
       );
     });
 
@@ -50,7 +62,10 @@ describe("mermaid", () => {
       await reinitMermaid("green");
       expect(mockInitialize).toHaveBeenCalledTimes(2);
       expect(mockInitialize).toHaveBeenLastCalledWith(
-        expect.objectContaining({ theme: "forest" }),
+        expect.objectContaining({
+          theme: "base",
+          themeVariables: expect.objectContaining({ primaryColor: "#E3F5E9" }),
+        }),
       );
     });
   });
@@ -97,7 +112,7 @@ describe("mermaid", () => {
       const result = await renderMermaidForExport("exp-2", "bad", "green");
 
       expect(result).toEqual({ svg: null, error: "boom" });
-      expect(mockInitialize).toHaveBeenNthCalledWith(1, expect.objectContaining({ htmlLabels: false, theme: "forest" }));
+      expect(mockInitialize).toHaveBeenNthCalledWith(1, expect.objectContaining({ htmlLabels: false, theme: "base", themeVariables: expect.objectContaining({ primaryColor: "#E3F5E9" }) }));
       expect(mockInitialize).toHaveBeenNthCalledWith(2, expect.objectContaining({ htmlLabels: true }));
     });
   });

@@ -26,6 +26,26 @@ function cleanupOrphans(id: string): void {
   if (iframe) iframe.remove();
 }
 
+/**
+ * Drop the inline `width="100%"` / `height` attributes from the SVG's ROOT
+ * `<svg>` element only.
+ *
+ * Mermaid sizes the diagram to fill its container (`width="100%"`), which
+ * would otherwise overflow and cut off the diagram's edge text labels.
+ * Without them the SVG uses its intrinsic size (from the viewBox) and the CSS
+ * rule `max-width: 100%; height: auto` scales it down only when needed — so
+ * small diagrams stay natural size and wide ones fit without clipping.
+ *
+ * NOTE: this must only touch the root `<svg>` tag — stripping width/height
+ * from nested nodes (rects, foreignObjects, text) would collapse the diagram.
+ */
+function stripSvgDimensions(svg: string): string {
+  return svg.replace(/<svg\b([^>]*)>/, (_match, attrs) => {
+    const cleaned = attrs.replace(/\s+(width|height)="[^"]*"/g, "");
+    return `<svg${cleaned}>`;
+  });
+}
+
 async function getMermaid() {
   if (!mermaidModule) {
     const mod = await import("mermaid");
@@ -44,11 +64,60 @@ export function __resetMermaidInit(): void {
   renderContainer = null;
 }
 
-type MermaidTheme = "default" | "forest";
+type AppTheme = "light" | "green";
 
-const themeMap: Record<string, MermaidTheme> = {
-  light: "default",
-  green: "forest",
+/**
+ * Modern, clean Apple-like palettes (light-blue nodes, neutral surfaces,
+ * slate-grey connectors). Based on a professional documentation palette found
+ * online — minimal, WCAG-friendly and readable, instead of Mermaid's default
+ * warm beige/purple look. The `green` variant is tuned to CapyEdit's green
+ * theme accent. Applied on the `base` theme via `themeVariables`.
+ */
+const THEME_VARIABLES: Record<AppTheme, Record<string, string>> = {
+  light: {
+    background: "#FFFFFF",
+    primaryColor: "#EAF2FF",
+    primaryTextColor: "#1F2933",
+    primaryBorderColor: "#A8C7F0",
+    secondaryColor: "#F5F7FA",
+    secondaryTextColor: "#1F2933",
+    secondaryBorderColor: "#CBD5E1",
+    tertiaryColor: "#FFFFFF",
+    tertiaryTextColor: "#1F2933",
+    tertiaryBorderColor: "#E2E8F0",
+    lineColor: "#94A3B8",
+    textColor: "#1F2933",
+    fontSize: "14px",
+    edgeLabelBackground: "#FFFFFF",
+    clusterBkg: "#F8FAFC",
+    clusterBorder: "#E2E8F0",
+    nodeBorder: "#A8C7F0",
+    noteBkgColor: "#FEF3C7",
+    noteTextColor: "#78350F",
+    noteBorderColor: "#FDE68A",
+  },
+  green: {
+    background: "#FFFFFF",
+    primaryColor: "#E3F5E9",
+    primaryTextColor: "#1E2B22",
+    primaryBorderColor: "#8BC9A6",
+    secondaryColor: "#F0F7F0",
+    secondaryTextColor: "#1E2B22",
+    secondaryBorderColor: "#C6E3CF",
+    tertiaryColor: "#FFFFFF",
+    tertiaryTextColor: "#1E2B22",
+    tertiaryBorderColor: "#DCEBE1",
+    lineColor: "#7FA98E",
+    textColor: "#1E2B22",
+    fontSize: "14px",
+    edgeLabelBackground: "#FFFFFF",
+    clusterBkg: "#F0F7F0",
+    clusterBorder: "#DCEBE1",
+    nodeBorder: "#8BC9A6",
+    noteBkgColor: "#FEF3C7",
+    noteTextColor: "#78350F",
+    noteBorderColor: "#FDE68A",
+  },
 };
 
 const DEFAULT_FONT =
@@ -61,7 +130,8 @@ function buildInitConfig(
 ): import("mermaid").MermaidConfig {
   return {
     startOnLoad: false,
-    theme: themeMap[theme] || "default",
+    theme: "base",
+    themeVariables: THEME_VARIABLES[theme as AppTheme] || THEME_VARIABLES.light,
     securityLevel: "strict",
     fontFamily: DEFAULT_FONT,
     suppressErrorRendering: true,
@@ -111,7 +181,7 @@ export async function renderMermaid(
   const container = getRenderContainer();
   try {
     const { svg } = await mermaid.render(id, source, container);
-    return { svg, error: null };
+    return { svg: stripSvgDimensions(svg), error: null };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return { svg: null, error: message };

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import { Copy, Download, Check } from "lucide-react";
+import { Copy, Download, Check, Workflow, MousePointer2 } from "lucide-react";
 import { writeImage } from "@tauri-apps/plugin-clipboard-manager";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
@@ -208,32 +208,35 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
 
   return (
     <NodeViewWrapper
-      className={`mermaid-block my-4 rounded-lg border-2 transition-colors ${
-        selected
-          ? "border-accent bg-accent/5"
-          : "border-border bg-bg-sidebar/50"
+      className={`mermaid-block my-4 rounded-2xl overflow-hidden border bg-surface shadow-sm transition-all duration-150 ${
+        selected ? "border-accent ring-2 ring-accent/15" : "border-border"
       }`}
       onDoubleClick={handleDoubleClick}
     >
       {/* Header bar */}
       <div
-        className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-border bg-bg-sidebar rounded-t-lg"
+        className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-border bg-bg-sidebar/80 select-none"
         contentEditable={false}
       >
-        <div className="flex items-center gap-2">
-          <svg viewBox="0 0 24 24" width="14" height="14" className="text-accent" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
-          </svg>
-          <span className="text-xs font-medium text-text-muted">mermaid</span>
-          {error && <span className="text-[10px] text-red-500">— render error</span>}
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-6 h-6 rounded-md bg-accent/10 flex items-center justify-center shrink-0">
+            <Workflow size={13} className="text-accent" />
+          </div>
+          <span className="text-xs font-semibold text-text-primary">Mermaid</span>
+          {error && (
+            <span className="text-[10px] text-red-500 font-medium">— render error</span>
+          )}
           {exportError && (
-            <span className="text-[10px] text-red-500 truncate max-w-[220px]" title={exportError}>
+            <span
+              className="text-[10px] text-red-500 truncate max-w-[180px]"
+              title={exportError}
+            >
               — {exportError}
             </span>
           )}
         </div>
         {!editing && (
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {svg && !showSource && (
               <div className="flex items-center gap-1">
                 <button
@@ -241,7 +244,7 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
                   onClick={handleCopyImage}
                   disabled={exporting}
                   title="Copy rendered diagram as PNG (3×)"
-                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-black/5 hover:bg-black/10 text-text-muted hover:text-text-primary transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-black/[0.05] hover:bg-black/10 text-text-muted hover:text-text-primary transition-colors disabled:opacity-50"
                 >
                   {copied ? (
                     <Check size={11} className="text-green-600" />
@@ -255,38 +258,38 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
                   onClick={handleDownloadImage}
                   disabled={exporting}
                   title="Download rendered diagram as PNG (3×)"
-                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-black/5 hover:bg-black/10 text-text-muted hover:text-text-primary transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-black/[0.05] hover:bg-black/10 text-text-muted hover:text-text-primary transition-colors disabled:opacity-50"
                 >
                   <Download size={11} className={exporting ? "animate-pulse" : ""} />
                   {exporting ? "Exporting…" : "Download"}
                 </button>
               </div>
             )}
-            <div className="flex items-center bg-black/5 rounded-md p-0.5">
-            <button
-              type="button"
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowSource(false); }}
-              className={`text-[10px] px-2 py-0.5 rounded transition-colors ${
-                !showSource
-                  ? "bg-surface text-text-primary shadow-sm font-medium"
-                  : "text-text-muted hover:text-text-primary"
-              }`}
-              title="Show rendered diagram"
-            >
-              Diagram
-            </button>
-            <button
-              type="button"
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowSource(true); }}
-              className={`text-[10px] px-2 py-0.5 rounded transition-colors ${
-                showSource
-                  ? "bg-surface text-text-primary shadow-sm font-medium"
-                  : "text-text-muted hover:text-text-primary"
-              }`}
-              title="Show source code"
-            >
-              Source
-            </button>
+            <div className="flex items-center bg-black/[0.05] rounded-lg p-0.5 border border-border/60">
+              <button
+                type="button"
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowSource(false); }}
+                className={`text-[10px] px-2.5 py-1 rounded-md transition-colors ${
+                  !showSource
+                    ? "bg-surface text-text-primary shadow-sm font-medium"
+                    : "text-text-muted hover:text-text-primary"
+                }`}
+                title="Show rendered diagram"
+              >
+                Diagram
+              </button>
+              <button
+                type="button"
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowSource(true); }}
+                className={`text-[10px] px-2.5 py-1 rounded-md transition-colors ${
+                  showSource
+                    ? "bg-surface text-text-primary shadow-sm font-medium"
+                    : "text-text-muted hover:text-text-primary"
+                }`}
+                title="Show source code"
+              >
+                Source
+              </button>
             </div>
           </div>
         )}
@@ -294,27 +297,27 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
 
       {/* Edit mode: textarea */}
       {editing ? (
-        <div className="p-3">
+        <div className="p-3.5">
           <textarea
             ref={textareaRef}
             value={editCode}
             onChange={(e) => setEditCode(e.target.value)}
             onKeyDown={handleKeyDown}
-            className="w-full min-h-[100px] font-mono text-xs bg-bg-primary border border-border rounded-lg p-2 text-text-primary outline-none focus:border-accent resize-y"
+            className="w-full min-h-[100px] font-mono text-xs bg-bg-primary border border-border rounded-lg p-2.5 text-text-primary outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 resize-y transition-shadow"
             spellCheck={false}
           />
-          <div className="flex items-center justify-between mt-2">
+          <div className="flex items-center justify-between mt-2.5">
             <span className="text-[10px] text-text-muted">Esc to cancel · ⌘Enter to save</span>
             <div className="flex gap-1.5">
               <button
                 onClick={handleCancel}
-                className="text-[11px] px-2 py-1 rounded bg-black/5 hover:bg-black/10 text-text-muted transition-colors"
+                className="text-[11px] px-3 py-1.5 rounded-md bg-black/[0.05] hover:bg-black/10 text-text-muted transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleSave}
-                className="text-[11px] px-2 py-1 rounded bg-accent text-white hover:opacity-90 transition-opacity"
+                className="text-[11px] px-3 py-1.5 rounded-md bg-accent text-white hover:opacity-90 transition-opacity font-medium"
               >
                 Save
               </button>
@@ -326,7 +329,7 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
           {/* Rendered diagram */}
           {svg && !showSource && (
             <div
-              className="mermaid-svg-container p-4 flex justify-center overflow-x-auto"
+              className="mermaid-svg-container px-4 py-5 overflow-x-auto bg-bg-primary/50"
               dangerouslySetInnerHTML={{ __html: svg }}
             />
           )}
@@ -343,7 +346,7 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
 
           {/* Source code (toggled, or shown when diagram is empty) */}
           {(showSource || (!svg && !error)) && (
-            <pre className="mermaid-source px-3 py-2 overflow-x-auto">
+            <pre className="mermaid-source px-3.5 py-3 overflow-x-auto">
               <code className="text-xs font-mono text-text-muted whitespace-pre">{source}</code>
             </pre>
           )}
@@ -352,7 +355,8 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
 
       {/* Hint text */}
       {!editing && (
-        <div className="px-3 py-1 border-t border-border text-[10px] text-text-muted/60 flex items-center gap-2">
+        <div className="px-3.5 py-1.5 border-t border-border text-[10px] text-text-muted/60 bg-bg-sidebar/40 flex items-center gap-1.5">
+          <MousePointer2 size={10} />
           <span>Double-click to edit</span>
         </div>
       )}

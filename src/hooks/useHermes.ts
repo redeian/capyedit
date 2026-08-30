@@ -22,6 +22,13 @@ interface HermesModel {
   owned_by: string;
 }
 
+// A single chat message in a conversation. Used to carry the full history so
+// follow-up questions stay in the same Hermes session.
+export interface HermesChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
 // ── Persistence ──
 
 const SETTINGS_KEY = "capyedit-hermes-settings";
@@ -304,12 +311,19 @@ export function useHermes() {
     async (params: {
       prompt: string;
       system?: string;
+      messages?: HermesChatMessage[];
       onToken?: (token: string) => void;
     }): Promise<string> => {
-      // Build the full prompt (system + user)
+      // Build the full prompt (system + user). If a conversation history is
+      // provided, serialize it so the CLI keeps the same session context.
       let fullPrompt = params.prompt;
+      if (params.messages && params.messages.length) {
+        fullPrompt = params.messages
+          .map((m) => `${m.role.toUpperCase()}: ${m.content}`)
+          .join("\n\n");
+      }
       if (params.system) {
-        fullPrompt = `${params.system}\n\n${params.prompt}`;
+        fullPrompt = `${params.system}\n\n${fullPrompt}`;
       }
 
       abortControllerRef.current?.abort();
@@ -368,6 +382,7 @@ export function useHermes() {
     async (params: {
       prompt: string;
       system?: string;
+      messages?: HermesChatMessage[];
       onToken?: (token: string) => void;
     }): Promise<string> => {
       // Route to CLI mode if active
@@ -393,15 +408,24 @@ export function useHermes() {
           headers["Authorization"] = `Bearer ${settings.apiKey}`;
         }
 
+        // Use the full conversation history when provided, otherwise fall back
+        // to a single user prompt.
+        const messages: HermesChatMessage[] = params.messages
+          ? [
+              ...(params.system ? [{ role: "system" as const, content: params.system }] : []),
+              ...params.messages,
+            ]
+          : [
+              ...(params.system ? [{ role: "system" as const, content: params.system }] : []),
+              { role: "user" as const, content: params.prompt },
+            ];
+
         const resp = await fetch(`${apiUrl}/v1/chat/completions`, {
           method: "POST",
           headers,
           body: JSON.stringify({
             model: settings.model,
-            messages: [
-              ...(params.system ? [{ role: "system", content: params.system }] : []),
-              { role: "user", content: params.prompt },
-            ],
+            messages,
             stream: true,
           }),
           signal: controller.signal,

@@ -390,6 +390,48 @@ a:active {
   pointer-events: none;
 }
 
+/* ── Right-side panel slide animations (Hermes chat) ── */
+
+@keyframes panel-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes panel-slide-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.animate-panel-in {
+  animation: panel-slide-in 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-panel-out {
+  animation: panel-slide-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.animate-fade-out {
+  animation: fade-out 200ms ease-out forwards;
+}
+
 /* Subtle fade/slide for expanding lists (e.g. "Show all" recent files) */
 @keyframes fade-in {
   from {
@@ -551,18 +593,22 @@ a:active {
   user-select: none;
 }
 
+/* Scale the whole SVG responsively but NEVER constrain internal elements —
+   applying max-width to `svg *` clips the diagram's text labels (the nodes
+   are <text>/<foreignObject> children). The renderer strips mermaid's inline
+   `width="100%"` so the SVG uses its intrinsic size, then `max-width: 100%`
+   scales it down only when it would overflow the container — so diagrams keep
+   their natural size when they fit and never cut off edge labels. `margin: 0
+   auto` centres it. */
 .mermaid-block .mermaid-svg-container svg {
+  display: block;
   max-width: 100%;
   height: auto;
-}
-
-.mermaid-block .mermaid-svg-container svg * {
-  max-width: 100%;
+  margin: 0 auto;
 }
 
 .mermaid-block .mermaid-source {
   background: rgba(0, 0, 0, 0.03);
-  border-radius: 0 0 8px 8px;
 }
 
 .theme-green .mermaid-block .mermaid-source {
