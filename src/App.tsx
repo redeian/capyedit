@@ -89,27 +89,34 @@ function App() {
   const zenExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleToggleZenMode = useCallback(() => {
-    setZenMode((prev) => {
-      const next = !prev;
-      if (next) {
-        if (document.documentElement.requestFullscreen) {
-          document.documentElement.requestFullscreen().catch(() => {});
-        }
-      } else {
-        if (document.fullscreenElement && document.exitFullscreen) {
-          document.exitFullscreen().catch(() => {});
-        }
-      }
-      return next;
-    });
+    setZenMode((prev) => !prev);
   }, []);
 
   const handleExitZenMode = useCallback(() => {
     setZenMode(false);
-    if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
-    }
   }, []);
+
+  // Sync fullscreen state with Tauri window API and HTML5 fallback
+  useEffect(() => {
+    const applyFullscreen = async () => {
+      try {
+        const appWindow = getCurrentWebviewWindow();
+        await appWindow.setFullscreen(zenMode);
+      } catch {
+        // Fallback for browser / non-Tauri test environments
+        if (zenMode) {
+          if (document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(() => {});
+          }
+        } else {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          }
+        }
+      }
+    };
+    applyFullscreen();
+  }, [zenMode]);
 
   // Listen for fullscreenchange to keep state in sync if exited via OS
   useEffect(() => {
@@ -817,14 +824,26 @@ function App() {
         </div>
       </div>
       {zenMode && (
-        <button
-          data-testid="zen-mode-exit-btn"
-          onClick={handleExitZenMode}
-          className={`fixed top-4 right-4 z-50 p-2 rounded-lg text-text-muted hover:bg-black/10 hover:text-text-primary transition-opacity duration-300 ${showZenExit ? "opacity-100" : "opacity-0"}`}
-          title="Exit Zen Mode (Esc)"
-        >
-          <X size={20} />
-        </button>
+        <>
+          <video
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="zen-video-bg"
+            src="/assets/forest.mp4"
+          />
+          <div className="zen-video-overlay" />
+          <button
+            data-testid="zen-mode-exit-btn"
+            onClick={handleExitZenMode}
+            className={`zen-exit-btn ${showZenExit ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+            title="Exit Zen Mode (Esc)"
+          >
+            <X size={15} />
+            <span>Exit (Esc)</span>
+          </button>
+        </>
       )}
       {isDragOver && (
         <div className="fixed inset-0 z-40 pointer-events-none flex items-center justify-center">
