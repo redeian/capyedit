@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeAll } from "vitest";
-import { render, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, beforeAll, vi } from "vitest";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import App from "./App";
 
 beforeAll(() => {
@@ -33,3 +33,78 @@ describe("App mode toggle (Cmd+Shift+M)", () => {
     await waitFor(() => expect(inMarkdownEditor()).toBe(true));
   });
 });
+
+describe("Zen Mode", () => {
+  it("toggles zen mode on Cmd+Shift+Z and exits on Esc", async () => {
+    const { container } = render(<App />);
+
+    // Initially not in zen mode
+    expect(screen.queryByTestId("zen-mode-exit-btn")).not.toBeInTheDocument();
+    expect(container.querySelector(".zen-mode-layout")).not.toBeInTheDocument();
+
+    // Trigger Cmd+Shift+Z
+    fireEvent.keyDown(window, { key: "Z", metaKey: true, shiftKey: true });
+    expect(screen.getByTestId("zen-mode-exit-btn")).toBeInTheDocument();
+    expect(container.querySelector(".zen-mode-layout")).toBeInTheDocument();
+
+    // Trigger Esc
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("zen-mode-exit-btn")).not.toBeInTheDocument();
+    expect(container.querySelector(".zen-mode-layout")).not.toBeInTheDocument();
+  });
+
+  it("toggles zen mode via TitleBar button and exits via floating exit button", async () => {
+    render(<App />);
+
+    const zenBtn = screen.getByTitle(/Zen mode/i);
+    fireEvent.click(zenBtn);
+    expect(screen.getByTestId("zen-mode-exit-btn")).toBeInTheDocument();
+
+    const exitBtn = screen.getByTestId("zen-mode-exit-btn");
+    fireEvent.click(exitBtn);
+    expect(screen.queryByTestId("zen-mode-exit-btn")).not.toBeInTheDocument();
+  });
+
+  it("syncs state on fullscreenchange when exiting via OS", async () => {
+    render(<App />);
+
+    // Enter Zen mode
+    fireEvent.keyDown(window, { key: "Z", metaKey: true, shiftKey: true });
+    expect(screen.getByTestId("zen-mode-exit-btn")).toBeInTheDocument();
+
+    // Simulate OS fullscreen exit (document.fullscreenElement is null)
+    Object.defineProperty(document, "fullscreenElement", {
+      configurable: true,
+      value: null,
+    });
+    fireEvent(document, new Event("fullscreenchange"));
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("zen-mode-exit-btn")).not.toBeInTheDocument();
+    });
+  });
+
+  it("shows exit button on mouse move in zen mode and fades after timeout", async () => {
+    vi.useFakeTimers();
+    render(<App />);
+
+    // Enter Zen mode
+    fireEvent.keyDown(window, { key: "Z", metaKey: true, shiftKey: true });
+    const exitBtn = screen.getByTestId("zen-mode-exit-btn");
+    expect(exitBtn).toBeInTheDocument();
+
+    // Trigger mouse move on zen layout
+    const zenLayout = screen.getByTestId("zen-mode-layout");
+    fireEvent.mouseMove(zenLayout);
+    expect(exitBtn.className).toContain("opacity-100");
+
+    // Advance timer by 2500ms
+    act(() => {
+      vi.advanceTimersByTime(2500);
+    });
+    expect(exitBtn.className).toContain("opacity-0");
+
+    vi.useRealTimers();
+  });
+});
+

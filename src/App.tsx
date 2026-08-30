@@ -1,4 +1,5 @@
 import { useRef, useEffect, useCallback, useState, useMemo } from "react";
+import { X } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
@@ -83,6 +84,61 @@ function App() {
   const [hermesDialogOpen, setHermesDialogOpen] = useState(false);
   const [slashMenuTrigger, setSlashMenuTrigger] = useState(0);
   const [presentMode, setPresentMode] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
+  const [showZenExit, setShowZenExit] = useState(false);
+  const zenExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleToggleZenMode = useCallback(() => {
+    setZenMode((prev) => {
+      const next = !prev;
+      if (next) {
+        if (document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+      } else {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  const handleExitZenMode = useCallback(() => {
+    setZenMode(false);
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }, []);
+
+  // Listen for fullscreenchange to keep state in sync if exited via OS
+  useEffect(() => {
+    const handler = () => {
+      if (!document.fullscreenElement && zenMode) {
+        setZenMode(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", handler);
+    return () => document.removeEventListener("fullscreenchange", handler);
+  }, [zenMode]);
+
+  // Auto-fade timeout for Zen mode exit button
+  const handleZenMouseMove = useCallback(() => {
+    if (!zenMode) return;
+    setShowZenExit(true);
+    if (zenExitTimerRef.current) clearTimeout(zenExitTimerRef.current);
+    zenExitTimerRef.current = setTimeout(() => setShowZenExit(false), 2500);
+  }, [zenMode]);
+
+  useEffect(() => {
+    if (!zenMode) {
+      setShowZenExit(false);
+      if (zenExitTimerRef.current) {
+        clearTimeout(zenExitTimerRef.current);
+        zenExitTimerRef.current = null;
+      }
+    }
+  }, [zenMode]);
 
   // Document format: markdown-family files use the rich WYSIWYG editor (with
   // the Visual/Source toggle); code/data files (YAML, JSON, ...) use a single
@@ -492,9 +548,19 @@ function App() {
       // inputs, etc.) so their own native undo keeps working.
       const tag = (e.target as HTMLElement | null)?.tagName;
       const inFormField = tag === "INPUT" || tag === "TEXTAREA";
-      if (!inFormField && mod && (e.key === "z" || e.key === "Z")) {
+      if (zenMode && e.key === "Escape") {
         e.preventDefault();
-        if (e.shiftKey) handleRedo(); else handleUndo();
+        handleExitZenMode();
+        return;
+      }
+      if (mod && e.shiftKey && (e.key === "z" || e.key === "Z")) {
+        e.preventDefault();
+        handleToggleZenMode();
+        return;
+      }
+      if (!inFormField && mod && !e.shiftKey && (e.key === "z" || e.key === "Z")) {
+        e.preventDefault();
+        handleUndo();
       }
       else if (!inFormField && mod && (e.key === "y" || e.key === "Y")) { e.preventDefault(); handleRedo(); }
       else if (mod && e.key === "n") { e.preventDefault(); handleNewFile(); }
@@ -567,11 +633,11 @@ function App() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleUndo, handleRedo, handleCloseWindow, handleCloseAllWindows]);
+  }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleUndo, handleRedo, handleCloseWindow, handleCloseAllWindows, zenMode, handleToggleZenMode, handleExitZenMode]);
 
   // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
-  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo, handleRedo });
-  menuHandlersRef.current = { handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo, handleRedo };
+  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo, handleRedo, handleToggleZenMode });
+  menuHandlersRef.current = { handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo, handleRedo, handleToggleZenMode };
 
   useEffect(() => {
     let unlistenNew: UnlistenFn | undefined;
@@ -654,30 +720,33 @@ function App() {
 
   return (
     <div className="h-screen flex flex-col">
-      <TitleBar
-        fileName={fileState.name}
-        isDirty={fileState.isDirty}
-        onNew={handleNewFile}
-        onOpen={handleOpenFile}
-        onSave={handleSaveFile}
-        onExportPdf={handleExportPdf}
-        onExportWord={handleExportWord}
-        onExportPptx={handleExportPptx}
-        onToggleSidebar={() => setSidebarVisible((v) => !v)}
-        sidebarVisible={sidebarVisible}
-        rawMode={rawMode}
-        onToggleRawMode={handleToggleRawMode}
-        canToggleSource={isMarkdown}
-        exporting={exporting}
-        onOpenSettings={() => {
-          setSettingsCategory("general");
-          setAiSettingsOpen(true);
-        }}
-        onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
-        hermesConnected={hermes.connectionStatus === "connected"}
-        onOpenHermes={() => setHermesDialogOpen(true)}
-        onPresent={() => setPresentMode(true)}
-      />
+      {!zenMode && (
+        <TitleBar
+          fileName={fileState.name}
+          isDirty={fileState.isDirty}
+          onNew={handleNewFile}
+          onOpen={handleOpenFile}
+          onSave={handleSaveFile}
+          onExportPdf={handleExportPdf}
+          onExportWord={handleExportWord}
+          onExportPptx={handleExportPptx}
+          onToggleSidebar={() => setSidebarVisible((v) => !v)}
+          sidebarVisible={sidebarVisible}
+          rawMode={rawMode}
+          onToggleRawMode={handleToggleRawMode}
+          canToggleSource={isMarkdown}
+          exporting={exporting}
+          onOpenSettings={() => {
+            setSettingsCategory("general");
+            setAiSettingsOpen(true);
+          }}
+          onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
+          hermesConnected={hermes.connectionStatus === "connected"}
+          onOpenHermes={() => setHermesDialogOpen(true)}
+          onPresent={() => setPresentMode(true)}
+          onToggleZenMode={handleToggleZenMode}
+        />
+      )}
       <FindReplaceBar
         open={findReplaceVisible}
         editor={editor}
@@ -687,8 +756,12 @@ function App() {
         onMatchesChange={handleMatchesChange}
         onClose={() => setFindReplaceVisible(false)}
       />
-      <div className="flex flex-1 overflow-hidden">
-        {sidebarVisible && (
+      <div
+        className={zenMode ? "zen-mode-layout flex-1" : "flex flex-1 overflow-hidden"}
+        data-testid={zenMode ? "zen-mode-layout" : undefined}
+        onMouseMove={zenMode ? handleZenMouseMove : undefined}
+      >
+        {!zenMode && sidebarVisible && (
           <aside className="w-56 border-r border-border bg-bg-sidebar overflow-y-auto flex flex-col shrink-0">
             <Sidebar
               editor={editor}
@@ -700,47 +773,59 @@ function App() {
             />
           </aside>
         )}
-        {isMarkdown ? (
-          rawMode ? (
-            <RawProseMirrorEditor
-              ref={editorRef}
-              content={fileState.content}
-              onUpdate={updateContent}
-              onEditorReady={setEditor}
-              scrollRef={scrollContainerRef}
-              initialScrollTop={savedScrollTop}
-              initialAnchor={modeAnchor}
-              onAnchorApplied={handleAnchorApplied}
-            />
+        <div className={zenMode ? "editor-container w-full" : "flex-1 flex overflow-hidden min-w-0"}>
+          {isMarkdown ? (
+            rawMode ? (
+              <RawProseMirrorEditor
+                ref={editorRef}
+                content={fileState.content}
+                onUpdate={updateContent}
+                onEditorReady={setEditor}
+                scrollRef={scrollContainerRef}
+                initialScrollTop={savedScrollTop}
+                initialAnchor={modeAnchor}
+                onAnchorApplied={handleAnchorApplied}
+              />
+            ) : (
+              <TipTapEditor
+                content={fileState.content}
+                onUpdate={updateContent}
+                editorRef={editorRef}
+                fileDir={fileDir}
+                onEditorReady={setEditor}
+                scrollRef={scrollContainerRef}
+                initialScrollTop={savedScrollTop}
+                slashMenuTrigger={slashMenuTrigger}
+                onOpenAI={() => setAiExpanded(true)}
+                onOpenHermes={() => setHermesDialogOpen(true)}
+                initialAnchor={modeAnchor}
+                onAnchorApplied={handleAnchorApplied}
+              />
+            )
           ) : (
-            <TipTapEditor
+            <SourceCodeEditor
+              ref={sourceCodeRef}
               content={fileState.content}
               onUpdate={updateContent}
-              editorRef={editorRef}
-              fileDir={fileDir}
-              onEditorReady={setEditor}
-              scrollRef={scrollContainerRef}
-              initialScrollTop={savedScrollTop}
-              slashMenuTrigger={slashMenuTrigger}
-              onOpenAI={() => setAiExpanded(true)}
-              onOpenHermes={() => setHermesDialogOpen(true)}
-              initialAnchor={modeAnchor}
-              onAnchorApplied={handleAnchorApplied}
+              onUndo={undo}
+              onRedo={redo}
+              language={sourceLanguage}
+              findMatches={findMatches}
+              findCurrentIndex={findCurrentIndex}
             />
-          )
-        ) : (
-          <SourceCodeEditor
-            ref={sourceCodeRef}
-            content={fileState.content}
-            onUpdate={updateContent}
-            onUndo={undo}
-            onRedo={redo}
-            language={sourceLanguage}
-            findMatches={findMatches}
-            findCurrentIndex={findCurrentIndex}
-          />
-        )}
+          )}
+        </div>
       </div>
+      {zenMode && (
+        <button
+          data-testid="zen-mode-exit-btn"
+          onClick={handleExitZenMode}
+          className={`fixed top-4 right-4 z-50 p-2 rounded-lg text-text-muted hover:bg-black/10 hover:text-text-primary transition-opacity duration-300 ${showZenExit ? "opacity-100" : "opacity-0"}`}
+          title="Exit Zen Mode (Esc)"
+        >
+          <X size={20} />
+        </button>
+      )}
       {isDragOver && (
         <div className="fixed inset-0 z-40 pointer-events-none flex items-center justify-center">
           <div className="absolute inset-0 bg-accent/10 backdrop-blur-[2px]" />
