@@ -53,6 +53,7 @@ const SHORTCUT_GROUPS: { title: string; shortcuts: { keys: string; label: string
       { keys: "⌘\\", label: "Toggle sidebar" },
       { keys: "⌘F", label: "Find & Replace" },
       { keys: "⌘⇧M", label: "Toggle raw mode" },
+      { keys: "⌘⇧Z", label: "Toggle Zen mode" },
       { keys: "⌘J", label: "AI settings" },
       { keys: "⌘/", label: "Command menu" },
       { keys: "⌘⇧/", label: "Open AI popup" },

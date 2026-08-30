@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, memo } from "react";
-import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, HelpCircle, Bot, Settings, Presentation, FileType2 } from "lucide-react";
+import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, HelpCircle, Bot, Settings, Presentation, FileType2, Focus } from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
 
 interface TitleBarProps {
@@ -23,6 +23,7 @@ interface TitleBarProps {
   hermesConnected: boolean;
   onOpenHermes: () => void;
   onPresent: () => void;
+  onToggleZenMode?: () => void;
 }
 
 export const TitleBar = memo(function TitleBar({
@@ -45,6 +46,7 @@ export const TitleBar = memo(function TitleBar({
   hermesConnected,
   onOpenHermes,
   onPresent,
+  onToggleZenMode,
 }: TitleBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -156,6 +158,13 @@ export const TitleBar = memo(function TitleBar({
           title="Present (Cmd+Shift+P)"
         >
           <Presentation size={16} />
+        </button>
+        <button
+          onClick={onToggleZenMode}
+          className="p-1.5 rounded hover:bg-black/5 transition-colors"
+          title="Zen mode (Cmd+Shift+Z)"
+        >
+          <Focus size={16} />
         </button>
       </div>
 

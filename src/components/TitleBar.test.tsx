@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TitleBar } from "./TitleBar";
 
@@ -208,5 +208,14 @@ describe("TitleBar", () => {
     render(<TitleBar {...defaultProps} onPresent={onPresent} />);
     await userEvent.click(screen.getByTitle("Present (Cmd+Shift+P)"));
     expect(onPresent).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders Zen mode button and calls onToggleZenMode when clicked", () => {
+    const onToggleZenMode = vi.fn();
+    render(<TitleBar {...defaultProps} onToggleZenMode={onToggleZenMode} />);
+    const zenBtn = screen.getByTitle(/Zen mode/i);
+    expect(zenBtn).toBeInTheDocument();
+    fireEvent.click(zenBtn);
+    expect(onToggleZenMode).toHaveBeenCalledTimes(1);
   });
 });
