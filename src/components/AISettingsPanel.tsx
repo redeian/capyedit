@@ -16,6 +16,7 @@ import {
   Keyboard,
   Volume2,
   VolumeX,
+  Waves,
 } from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
 import PdfPreview from "./PdfPreview";
@@ -83,6 +84,8 @@ interface AISettingsPanelProps {
   // Zen Mode settings
   zenSceneId?: string;
   onSelectZenScene?: (sceneId: string) => void;
+  ambientSoundEnabled?: boolean;
+  onToggleAmbientSound?: () => void;
   typingSoundEnabled?: boolean;
   onToggleTypingSound?: () => void;
   typingSoundStyle?: TypingSoundStyle;
@@ -228,6 +231,8 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   onOpenShortcutsHelp,
   zenSceneId = "canopy",
   onSelectZenScene,
+  ambientSoundEnabled = true,
+  onToggleAmbientSound,
   typingSoundEnabled = true,
   onToggleTypingSound,
   typingSoundStyle = "typewriter",
@@ -457,6 +462,29 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                         </option>
                       ))}
                     </select>
+                  </div>
+
+                  <div className="pt-4 border-t border-border" />
+
+                  {/* Nature Ambience Sound */}
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-medium text-text-primary">Nature Ambience Sound</div>
+                      <p className="text-xs text-text-muted mt-0.5">
+                        Peaceful background soundscape (birds, gentle wind & stream).
+                      </p>
+                    </div>
+                    <button
+                      onClick={onToggleAmbientSound}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                        ambientSoundEnabled
+                          ? "border-accent/40 bg-accent/10 text-accent"
+                          : "border-border bg-bg-primary text-text-muted hover:bg-black/5"
+                      }`}
+                    >
+                      <Waves size={13} />
+                      <span>{ambientSoundEnabled ? "On" : "Off"}</span>
+                    </button>
                   </div>
 
                   <div className="pt-4 border-t border-border" />

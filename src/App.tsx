@@ -1,5 +1,5 @@
 import { useRef, useEffect, useCallback, useState, useMemo } from "react";
-import { X, Volume2, VolumeX, Trees } from "lucide-react";
+import { X, Volume2, VolumeX, Trees, Waves } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
@@ -16,6 +16,7 @@ import { useHermes } from "./hooks/useHermes";
 import { usePdfTheme } from "./hooks/usePdfTheme";
 import { useGeneralSettings } from "./hooks/useGeneralSettings";
 import { useTypingSound } from "./hooks/useTypingSound";
+import { useAmbientSound } from "./hooks/useAmbientSound";
 import { ZEN_SCENES } from "./lib/zenScenes";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
@@ -100,6 +101,8 @@ function App() {
   const [zenSceneId, setZenSceneId] = useState<string>(() => {
     return localStorage.getItem("capyedit_zen_scene") || "canopy";
   });
+
+  const { ambientEnabled, toggleAmbient } = useAmbientSound(zenMode, zenSceneId);
 
   const handleSelectZenScene = useCallback((sceneId: string) => {
     setZenSceneId(sceneId);
@@ -837,12 +840,23 @@ function App() {
               <div className="zen-ambient-divider" />
 
               <button
+                onClick={toggleAmbient}
+                className={`zen-ambient-btn ${ambientEnabled ? "active" : ""}`}
+                title={`Nature ambience: ${ambientEnabled ? "On" : "Off"}`}
+              >
+                <Waves size={14} />
+                <span>Ambience: {ambientEnabled ? "On" : "Off"}</span>
+              </button>
+
+              <div className="zen-ambient-divider" />
+
+              <button
                 onClick={toggleTypingSound}
                 className={`zen-ambient-btn ${typingSoundEnabled ? "active" : ""}`}
                 title={`Typing sound: ${typingSoundEnabled ? "On" : "Off"}`}
               >
                 {typingSoundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-                <span>Sound: {typingSoundEnabled ? "On" : "Off"}</span>
+                <span>Typing: {typingSoundEnabled ? "On" : "Off"}</span>
               </button>
 
               {typingSoundEnabled && (
@@ -1006,6 +1020,8 @@ function App() {
         onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
         zenSceneId={zenSceneId}
         onSelectZenScene={handleSelectZenScene}
+        ambientSoundEnabled={ambientEnabled}
+        onToggleAmbientSound={toggleAmbient}
         typingSoundEnabled={typingSoundEnabled}
         onToggleTypingSound={toggleTypingSound}
         typingSoundStyle={typingSoundStyle}
