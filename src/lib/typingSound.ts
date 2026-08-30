@@ -1,7 +1,7 @@
 /**
  * Zero-latency procedural typing audio engine using the Web Audio API.
- * Generates tactile, acoustic mechanical/typewriter keystroke sounds
- * without external audio sample loading delays or stutter.
+ * Synthesizes subtle, warm, soothing, ASMR-style tactile keystrokes.
+ * Free of harsh high-frequency snaps, metallic clicks, or piercing beeps.
  */
 
 export type TypingSoundStyle = "typewriter" | "mechanical" | "soft";
@@ -15,7 +15,9 @@ let audioCtx: AudioContext | null = null;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === "undefined") return null;
-  const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const AudioContextClass =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AudioContextClass) return null;
   if (!audioCtx) {
     audioCtx = new AudioContextClass();
@@ -27,31 +29,31 @@ function getAudioContext(): AudioContext | null {
 }
 
 /**
- * Play a synthesized keystroke sound based on the key pressed.
+ * Play a gentle, subtle keystroke sound based on the key pressed.
  */
 export function playKeystrokeSound(key: string, options: TypingAudioOptions = {}): void {
   const ctx = getAudioContext();
   if (!ctx) return;
 
   const style = options.style ?? "typewriter";
-  const masterVolume = Math.max(0, Math.min(1, options.volume ?? 0.4));
+  const masterVolume = Math.max(0, Math.min(1, options.volume ?? 0.25));
   if (masterVolume <= 0) return;
 
   const now = ctx.currentTime;
   const gainNode = ctx.createGain();
   gainNode.connect(ctx.destination);
 
-  // Micro-randomize pitch for authentic mechanical variation
-  const pitchVar = 0.94 + Math.random() * 0.12;
+  // Organic micro-pitch variation per keystroke (±4%)
+  const pitchVar = 0.96 + Math.random() * 0.08;
 
   if (key === " " || key === "Space") {
-    // Spacebar: deeper, warm resonant thud
+    // Spacebar: warm, deep wooden bottom-out
     playSpacebar(ctx, gainNode, now, style, masterVolume, pitchVar);
   } else if (key === "Enter") {
-    // Enter / Return: crisp click with metallic undertone
+    // Enter / Return: soft resonant keystroke
     playEnter(ctx, gainNode, now, style, masterVolume, pitchVar);
   } else if (key === "Backspace" || key === "Delete") {
-    // Backspace: shorter muted click
+    // Backspace: quiet muted keystroke
     playBackspace(ctx, gainNode, now, masterVolume, pitchVar);
   } else {
     // Regular character key
@@ -67,18 +69,20 @@ function playRegularKey(
   volume: number,
   pitch: number,
 ): void {
-  const baseFreq = style === "mechanical" ? 650 : style === "soft" ? 380 : 850;
-  const duration = style === "soft" ? 0.03 : 0.04;
+  // Warm low-mid base frequencies (no high-frequency harshness)
+  const baseFreq = style === "mechanical" ? 280 : style === "soft" ? 170 : 220;
+  const duration = style === "soft" ? 0.018 : 0.024;
 
-  // Transient burst (the click)
+  // Warm body resonance (sine wave fast pitch decay)
   const osc = ctx.createOscillator();
   const oscGain = ctx.createGain();
-  osc.type = style === "soft" ? "sine" : "triangle";
+  osc.type = "sine";
   osc.frequency.setValueAtTime(baseFreq * pitch, now);
-  osc.frequency.exponentialRampToValueAtTime(150, now + duration);
+  osc.frequency.exponentialRampToValueAtTime(65, now + duration);
 
-  oscGain.gain.setValueAtTime(volume * 0.8, now);
-  oscGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  const keyVol = volume * (style === "soft" ? 0.18 : 0.28);
+  oscGain.gain.setValueAtTime(keyVol, now);
+  oscGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   osc.connect(oscGain);
   oscGain.connect(dest);
@@ -86,9 +90,10 @@ function playRegularKey(
   osc.start(now);
   osc.stop(now + duration);
 
-  // High-frequency snap noise
+  // Soft muted acoustic tap (warm low-pass filtered noise)
   if (style !== "soft") {
-    createClickNoise(ctx, dest, now, volume * 0.4, 0.015, style === "typewriter" ? 3200 : 2200);
+    const tapFilterFreq = style === "mechanical" ? 850 : 650;
+    createMutedTap(ctx, dest, now, volume * 0.14, 0.014, tapFilterFreq);
   }
 }
 
@@ -100,16 +105,18 @@ function playSpacebar(
   volume: number,
   pitch: number,
 ): void {
+  const duration = 0.035;
   const osc = ctx.createOscillator();
   const oscGain = ctx.createGain();
-  const duration = 0.06;
 
+  // Deep subtle wooden thud
   osc.type = "sine";
-  osc.frequency.setValueAtTime(180 * pitch, now);
-  osc.frequency.exponentialRampToValueAtTime(60, now + duration);
+  osc.frequency.setValueAtTime(110 * pitch, now);
+  osc.frequency.exponentialRampToValueAtTime(45, now + duration);
 
-  oscGain.gain.setValueAtTime(volume * 0.9, now);
-  oscGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  const spaceVol = volume * 0.32;
+  oscGain.gain.setValueAtTime(spaceVol, now);
+  oscGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   osc.connect(oscGain);
   oscGain.connect(dest);
@@ -118,7 +125,7 @@ function playSpacebar(
   osc.stop(now + duration);
 
   if (style !== "soft") {
-    createClickNoise(ctx, dest, now, volume * 0.3, 0.02, 1400);
+    createMutedTap(ctx, dest, now, volume * 0.12, 0.018, 550);
   }
 }
 
@@ -130,16 +137,18 @@ function playEnter(
   volume: number,
   pitch: number,
 ): void {
+  const duration = 0.032;
   const osc = ctx.createOscillator();
   const oscGain = ctx.createGain();
-  const duration = 0.08;
 
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(450 * pitch, now);
-  osc.frequency.exponentialRampToValueAtTime(120, now + duration);
+  // Mellow, gentle return tone
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(160 * pitch, now);
+  osc.frequency.exponentialRampToValueAtTime(55, now + duration);
 
-  oscGain.gain.setValueAtTime(volume * 0.9, now);
-  oscGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  const enterVol = volume * 0.3;
+  oscGain.gain.setValueAtTime(enterVol, now);
+  oscGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   osc.connect(oscGain);
   oscGain.connect(dest);
@@ -147,9 +156,8 @@ function playEnter(
   osc.start(now);
   osc.stop(now + duration);
 
-  if (style === "typewriter") {
-    // Subtle bell ring harmonic for typewriter enter
-    createBellChime(ctx, dest, now, volume * 0.15);
+  if (style !== "soft") {
+    createMutedTap(ctx, dest, now, volume * 0.15, 0.016, 680);
   }
 }
 
@@ -160,16 +168,17 @@ function playBackspace(
   volume: number,
   pitch: number,
 ): void {
-  const duration = 0.035;
+  const duration = 0.02;
   const osc = ctx.createOscillator();
   const oscGain = ctx.createGain();
 
   osc.type = "sine";
-  osc.frequency.setValueAtTime(320 * pitch, now);
-  osc.frequency.exponentialRampToValueAtTime(100, now + duration);
+  osc.frequency.setValueAtTime(190 * pitch, now);
+  osc.frequency.exponentialRampToValueAtTime(70, now + duration);
 
-  oscGain.gain.setValueAtTime(volume * 0.7, now);
-  oscGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  const backVol = volume * 0.22;
+  oscGain.gain.setValueAtTime(backVol, now);
+  oscGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   osc.connect(oscGain);
   oscGain.connect(dest);
@@ -178,7 +187,10 @@ function playBackspace(
   osc.stop(now + duration);
 }
 
-function createClickNoise(
+/**
+ * Creates an ultra-soft, lowpass-filtered acoustic tap without high-frequency click.
+ */
+function createMutedTap(
   ctx: AudioContext,
   dest: GainNode,
   now: number,
@@ -190,20 +202,20 @@ function createClickNoise(
   const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < bufferSize; i++) {
-    data[i] = Math.random() * 2 - 1;
+    // Smoothed noise
+    data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
   }
 
   const noise = ctx.createBufferSource();
   noise.buffer = buffer;
 
   const filter = ctx.createBiquadFilter();
-  filter.type = "bandpass";
+  filter.type = "lowpass";
   filter.frequency.setValueAtTime(filterFreq, now);
-  filter.Q.setValueAtTime(1.5, now);
 
   const noiseGain = ctx.createGain();
   noiseGain.gain.setValueAtTime(volume, now);
-  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
   noise.connect(filter);
   filter.connect(noiseGain);
@@ -211,22 +223,4 @@ function createClickNoise(
 
   noise.start(now);
   noise.stop(now + duration);
-}
-
-function createBellChime(ctx: AudioContext, dest: GainNode, now: number, volume: number): void {
-  const osc = ctx.createOscillator();
-  const oscGain = ctx.createGain();
-  const duration = 0.25;
-
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(2400, now);
-
-  oscGain.gain.setValueAtTime(volume, now);
-  oscGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-  osc.connect(oscGain);
-  oscGain.connect(dest);
-
-  osc.start(now);
-  osc.stop(now + duration);
 }

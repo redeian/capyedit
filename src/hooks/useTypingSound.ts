@@ -18,7 +18,7 @@ export function useTypingSound() {
 
   const [volume, setVolume] = useState<number>(() => {
     const saved = localStorage.getItem(SOUND_VOLUME_KEY);
-    return saved !== null ? parseFloat(saved) : 0.45;
+    return saved !== null ? parseFloat(saved) : 0.25;
   });
 
   const toggleSound = useCallback(() => {
