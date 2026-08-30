@@ -1145,26 +1145,27 @@ a:active {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background-color: #0f172a;
+  background-color: #0b131e;
+  z-index: 50;
 }
 
 .zen-video-bg {
-  position: fixed;
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   z-index: 0;
   pointer-events: none;
-  filter: brightness(0.85) saturate(1.05);
+  filter: brightness(0.82) saturate(1.05);
 }
 
 .zen-video-overlay {
-  position: fixed;
+  position: absolute;
   inset: 0;
   background: radial-gradient(circle at center, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.45) 100%);
-  backdrop-filter: blur(1px);
-  -webkit-backdrop-filter: blur(1px);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   z-index: 1;
   pointer-events: none;
 }
@@ -1179,23 +1180,20 @@ a:active {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  background: rgba(254, 254, 254, 0.96);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background: #ffffff !important;
   border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 1.25rem;
   box-shadow: 
-    0 25px 60px -15px rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(0, 0, 0, 0.06),
+    0 25px 60px -15px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.08),
     0 2px 4px 0 rgba(0, 0, 0, 0.1);
   overflow: hidden;
   box-sizing: border-box;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .theme-green .zen-mode-layout .editor-container {
-  background: rgba(248, 252, 248, 0.96);
-  border-color: rgba(200, 230, 201, 0.7);
+  background: #f7faf7 !important;
+  border-color: rgba(200, 230, 201, 0.8);
   color: #1e2b22;
 }
 
@@ -1220,11 +1218,12 @@ a:active {
   box-sizing: border-box;
   max-width: 100%;
   min-height: 100%;
-  color: #1a1a1a;
+  color: #1a1a1a !important;
+  background-color: transparent !important;
 }
 
 .theme-green .zen-mode-layout .ProseMirror {
-  color: #1e2b22;
+  color: #1e2b22 !important;
 }
 
 .zen-mode-layout .ProseMirror p {
@@ -1238,8 +1237,8 @@ a:active {
 
 /* Scrollbar within paper sheet */
 .zen-mode-layout .editor-container *::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
 }
 .zen-mode-layout .editor-container *::-webkit-scrollbar-track {
   background: transparent;
@@ -1262,7 +1261,7 @@ a:active {
   gap: 0.375rem;
   padding: 0.5rem 0.875rem;
   border-radius: 9999px;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.2);
