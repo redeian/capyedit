@@ -14,6 +14,8 @@ import {
   Settings,
   Sun,
   Keyboard,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
 import PdfPreview from "./PdfPreview";
@@ -26,6 +28,8 @@ import {
   type PdfTableStyle,
 } from "../lib/pdfThemes";
 import { getThemeStylesWithCustom } from "../lib/pdfThemeStyles";
+import { ZEN_SCENES } from "../lib/zenScenes";
+import type { TypingSoundStyle } from "../lib/typingSound";
 
 interface AISettingsPanelProps {
   open: boolean;
@@ -76,6 +80,13 @@ interface AISettingsPanelProps {
   theme: "light" | "green";
   onToggleTheme: () => void;
   onOpenShortcutsHelp: () => void;
+  // Zen Mode settings
+  zenSceneId?: string;
+  onSelectZenScene?: (sceneId: string) => void;
+  typingSoundEnabled?: boolean;
+  onToggleTypingSound?: () => void;
+  typingSoundStyle?: TypingSoundStyle;
+  onUpdateTypingSoundStyle?: (style: TypingSoundStyle) => void;
 }
 
 const CATEGORIES = [
@@ -215,6 +226,12 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   theme,
   onToggleTheme,
   onOpenShortcutsHelp,
+  zenSceneId = "canopy",
+  onSelectZenScene,
+  typingSoundEnabled = true,
+  onToggleTypingSound,
+  typingSoundStyle = "typewriter",
+  onUpdateTypingSoundStyle,
 }: AISettingsPanelProps) {
   const [localUrl, setLocalUrl] = useState(url);
   const [localHermesUrl, setLocalHermesUrl] = useState(hermesUrl);
@@ -417,6 +434,64 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                       <Sun size={14} className="text-accent" />
                       <span className="capitalize">{theme}</span>
                     </button>
+                  </div>
+
+                  <div className="pt-4 border-t border-border" />
+
+                  {/* Zen Mode Scene */}
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-medium text-text-primary">Zen Mode Scene</div>
+                      <p className="text-xs text-text-muted mt-0.5">
+                        Ambient locked-off nature background video for Zen mode.
+                      </p>
+                    </div>
+                    <select
+                      value={zenSceneId}
+                      onChange={(e) => onSelectZenScene?.(e.target.value)}
+                      className="px-3 py-1.5 rounded-lg border border-border bg-bg-primary text-xs font-medium text-text-primary outline-none focus:border-accent"
+                    >
+                      {ZEN_SCENES.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="pt-4 border-t border-border" />
+
+                  {/* Typing Sound Effects */}
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-medium text-text-primary">Typing Sound Effects</div>
+                      <p className="text-xs text-text-muted mt-0.5">
+                        Tactile keystroke audio feedback while typing.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={typingSoundStyle}
+                        disabled={!typingSoundEnabled}
+                        onChange={(e) => onUpdateTypingSoundStyle?.(e.target.value as TypingSoundStyle)}
+                        className="px-2.5 py-1.5 rounded-lg border border-border bg-bg-primary text-xs font-medium text-text-primary outline-none focus:border-accent disabled:opacity-40"
+                      >
+                        <option value="typewriter">Typewriter</option>
+                        <option value="mechanical">Mechanical</option>
+                        <option value="soft">Soft Click</option>
+                      </select>
+                      <button
+                        onClick={onToggleTypingSound}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                          typingSoundEnabled
+                            ? "border-accent/40 bg-accent/10 text-accent"
+                            : "border-border bg-bg-primary text-text-muted hover:bg-black/5"
+                        }`}
+                      >
+                        {typingSoundEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
+                        <span>{typingSoundEnabled ? "On" : "Off"}</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="pt-4 border-t border-border" />

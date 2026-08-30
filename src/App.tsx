@@ -1,5 +1,5 @@
 import { useRef, useEffect, useCallback, useState, useMemo } from "react";
-import { X } from "lucide-react";
+import { X, Volume2, VolumeX, Trees } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
@@ -15,6 +15,8 @@ import { useOllama } from "./hooks/useOllama";
 import { useHermes } from "./hooks/useHermes";
 import { usePdfTheme } from "./hooks/usePdfTheme";
 import { useGeneralSettings } from "./hooks/useGeneralSettings";
+import { useTypingSound } from "./hooks/useTypingSound";
+import { ZEN_SCENES } from "./lib/zenScenes";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
 import { SourceCodeEditor } from "./components/SourceCodeEditor";
@@ -87,6 +89,35 @@ function App() {
   const [zenMode, setZenMode] = useState(false);
   const [showZenExit, setShowZenExit] = useState(false);
   const zenExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const {
+    soundEnabled: typingSoundEnabled,
+    toggleSound: toggleTypingSound,
+    soundStyle: typingSoundStyle,
+    updateSoundStyle: setTypingSoundStyle,
+  } = useTypingSound();
+
+  const [zenSceneId, setZenSceneId] = useState<string>(() => {
+    return localStorage.getItem("capyedit_zen_scene") || "canopy";
+  });
+
+  const handleSelectZenScene = useCallback((sceneId: string) => {
+    setZenSceneId(sceneId);
+    localStorage.setItem("capyedit_zen_scene", sceneId);
+  }, []);
+
+  const handleCycleZenScene = useCallback(() => {
+    setZenSceneId((curr) => {
+      const idx = ZEN_SCENES.findIndex((s) => s.id === curr);
+      const nextScene = ZEN_SCENES[(idx + 1) % ZEN_SCENES.length];
+      localStorage.setItem("capyedit_zen_scene", nextScene.id);
+      return nextScene.id;
+    });
+  }, []);
+
+  const currentZenScene = useMemo(() => {
+    return ZEN_SCENES.find((s) => s.id === zenSceneId) || ZEN_SCENES[0];
+  }, [zenSceneId]);
 
   const handleToggleZenMode = useCallback(() => {
     setZenMode((prev) => !prev);
@@ -771,12 +802,13 @@ function App() {
         {zenMode && (
           <>
             <video
+              key={currentZenScene.id}
               autoPlay
               loop
               muted
               playsInline
               className="zen-video-bg"
-              src="/assets/forest.mp4"
+              src={currentZenScene.videoSrc}
             />
             <div className="zen-video-overlay" />
             <button
@@ -788,6 +820,49 @@ function App() {
               <X size={15} />
               <span>Exit (Esc)</span>
             </button>
+
+            {/* Bottom ambient controls bar */}
+            <div
+              className={`zen-ambient-bar ${showZenExit ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"}`}
+            >
+              <button
+                onClick={handleCycleZenScene}
+                className="zen-ambient-btn"
+                title="Change nature scene"
+              >
+                <Trees size={14} />
+                <span>{currentZenScene.name}</span>
+              </button>
+
+              <div className="zen-ambient-divider" />
+
+              <button
+                onClick={toggleTypingSound}
+                className={`zen-ambient-btn ${typingSoundEnabled ? "active" : ""}`}
+                title={`Typing sound: ${typingSoundEnabled ? "On" : "Off"}`}
+              >
+                {typingSoundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                <span>Sound: {typingSoundEnabled ? "On" : "Off"}</span>
+              </button>
+
+              {typingSoundEnabled && (
+                <button
+                  onClick={() => {
+                    const styles: Array<"typewriter" | "mechanical" | "soft"> = [
+                      "typewriter",
+                      "mechanical",
+                      "soft",
+                    ];
+                    const next = styles[(styles.indexOf(typingSoundStyle) + 1) % styles.length];
+                    setTypingSoundStyle(next);
+                  }}
+                  className="zen-ambient-btn capitalize"
+                  title="Click to cycle sound style"
+                >
+                  <span>{typingSoundStyle}</span>
+                </button>
+              )}
+            </div>
           </>
         )}
         {!zenMode && sidebarVisible && (
@@ -929,6 +1004,12 @@ function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
+        zenSceneId={zenSceneId}
+        onSelectZenScene={handleSelectZenScene}
+        typingSoundEnabled={typingSoundEnabled}
+        onToggleTypingSound={toggleTypingSound}
+        typingSoundStyle={typingSoundStyle}
+        onUpdateTypingSoundStyle={setTypingSoundStyle}
       />
 
       {/* Keyboard Shortcuts Help */}
