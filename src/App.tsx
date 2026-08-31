@@ -99,7 +99,7 @@ function App() {
   } = useTypingSound();
 
   const [zenSceneId, setZenSceneId] = useState<string>(() => {
-    return localStorage.getItem("capyedit_zen_scene") || "canopy";
+    return localStorage.getItem("capyedit_zen_scene") || "waterfall";
   });
 
   const {

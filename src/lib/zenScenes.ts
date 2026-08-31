@@ -7,21 +7,33 @@ export interface ZenScene {
 
 export const ZEN_SCENES: ZenScene[] = [
   {
-    id: "canopy",
-    name: "Forest Canopy",
-    videoSrc: "/assets/scene-canopy.mp4",
-    description: "Towering trees against a calm sky",
+    id: "waterfall",
+    name: "Lush Waterfall",
+    videoSrc: "/assets/scene-waterfall.mp4",
+    description: "Waterfall cascading over forest rocks",
   },
   {
-    id: "river",
-    name: "Quiet River",
-    videoSrc: "/assets/scene-river.mp4",
-    description: "Gentle stream between ancient forest trees",
+    id: "night-park",
+    name: "Night Park",
+    videoSrc: "/assets/scene-night-park.mp4",
+    description: "Night park with streetlights and trees",
   },
   {
-    id: "treetops",
-    name: "Sunlit Treetops",
-    videoSrc: "/assets/scene-treetops.mp4",
-    description: "Sun rays radiating over green pine treetops",
+    id: "space",
+    name: "Stars in Space",
+    videoSrc: "/assets/scene-space.mp4",
+    description: "Stars moving slowly through deep space",
+  },
+  {
+    id: "meadow",
+    name: "Countryside Meadow",
+    videoSrc: "/assets/scene-meadow.mp4",
+    description: "Sunny meadow with grass and wildflowers",
+  },
+  {
+    id: "mountains",
+    name: "Green Mountains",
+    videoSrc: "/assets/scene-mountains.mp4",
+    description: "Mist drifting over lush green mountain peaks",
   },
 ];

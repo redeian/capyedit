@@ -232,7 +232,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   theme,
   onToggleTheme,
   onOpenShortcutsHelp,
-  zenSceneId = "canopy",
+  zenSceneId = "waterfall",
   onSelectZenScene,
   ambientSoundEnabled = true,
   onToggleAmbientSound,
