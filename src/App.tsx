@@ -847,7 +847,7 @@ function App() {
             <video
               key={currentZenScene.id}
               ref={(el) => {
-                if (el) el.playbackRate = 0.2;
+                if (el) el.playbackRate = 0.5;
               }}
               autoPlay
               loop
@@ -856,10 +856,10 @@ function App() {
               className="zen-video-bg"
               src={currentZenScene.videoSrc}
               onLoadedMetadata={(e) => {
-                e.currentTarget.playbackRate = 0.2;
+                e.currentTarget.playbackRate = 0.5;
               }}
               onPlay={(e) => {
-                e.currentTarget.playbackRate = 0.2;
+                e.currentTarget.playbackRate = 0.5;
               }}
             />
             <div className="zen-video-overlay" />
