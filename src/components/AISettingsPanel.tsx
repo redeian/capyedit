@@ -93,6 +93,10 @@ interface AISettingsPanelProps {
   onToggleTypingSound?: () => void;
   typingSoundStyle?: TypingSoundStyle;
   onUpdateTypingSoundStyle?: (style: TypingSoundStyle) => void;
+  zenOverlayDim?: number;
+  onUpdateZenOverlayDim?: (val: number) => void;
+  zenPaperOpacity?: number;
+  onUpdateZenPaperOpacity?: (val: number) => void;
 }
 
 const CATEGORIES = [
@@ -242,6 +246,10 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   onToggleTypingSound,
   typingSoundStyle = "typewriter",
   onUpdateTypingSoundStyle,
+  zenOverlayDim = 35,
+  onUpdateZenOverlayDim,
+  zenPaperOpacity = 95,
+  onUpdateZenPaperOpacity,
 }: AISettingsPanelProps) {
   const [localUrl, setLocalUrl] = useState(url);
   const [localHermesUrl, setLocalHermesUrl] = useState(hermesUrl);
@@ -539,6 +547,58 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                         <span>{typingSoundEnabled ? "On" : "Off"}</span>
                       </button>
                     </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-border" />
+
+                  {/* Background Darkness / Overlay Dim */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-medium text-text-primary">Background Darkness</div>
+                        <p className="text-xs text-text-muted mt-0.5">
+                          Dark overlay level over the video background.
+                        </p>
+                      </div>
+                      <span className="text-xs font-mono text-text-muted px-2 py-0.5 rounded bg-black/5">
+                        {zenOverlayDim}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={85}
+                      step={5}
+                      value={zenOverlayDim}
+                      onChange={(e) => onUpdateZenOverlayDim?.(Number(e.target.value))}
+                      className="w-full h-1.5 bg-border rounded-lg appearance-none cursor-pointer accent-accent"
+                    />
+                  </div>
+
+                  <div className="pt-4 border-t border-border" />
+
+                  {/* Paper Transparency */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-sm font-medium text-text-primary">Paper Transparency</div>
+                        <p className="text-xs text-text-muted mt-0.5">
+                          Floating paper sheet opacity and frosted glass blur.
+                        </p>
+                      </div>
+                      <span className="text-xs font-mono text-text-muted px-2 py-0.5 rounded bg-black/5">
+                        {zenPaperOpacity}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={40}
+                      max={100}
+                      step={5}
+                      value={zenPaperOpacity}
+                      onChange={(e) => onUpdateZenPaperOpacity?.(Number(e.target.value))}
+                      className="w-full h-1.5 bg-border rounded-lg appearance-none cursor-pointer accent-accent"
+                    />
                   </div>
 
                   <div className="pt-4 border-t border-border" />

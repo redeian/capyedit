@@ -1147,6 +1147,9 @@ a:active {
   overflow: hidden;
   background-color: #0b131e;
   z-index: 50;
+  --zen-overlay-opacity: 0.35;
+  --zen-paper-opacity: 0.95;
+  --zen-paper-blur: 16px;
 }
 
 .zen-video-bg {
@@ -1157,13 +1160,17 @@ a:active {
   object-fit: cover;
   z-index: 0;
   pointer-events: none;
-  filter: brightness(0.82) saturate(1.05);
+  filter: brightness(0.88) saturate(1.05);
 }
 
 .zen-video-overlay {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at center, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.45) 100%);
+  background: radial-gradient(
+    circle at center,
+    rgba(0, 0, 0, calc(var(--zen-overlay-opacity, 0.35) * 0.4)) 0%,
+    rgba(0, 0, 0, var(--zen-overlay-opacity, 0.35)) 100%
+  );
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
   z-index: 1;
@@ -1180,8 +1187,10 @@ a:active {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  background: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, var(--zen-paper-opacity, 0.95)) !important;
+  backdrop-filter: blur(var(--zen-paper-blur, 16px));
+  -webkit-backdrop-filter: blur(var(--zen-paper-blur, 16px));
+  border: 1px solid rgba(255, 255, 255, calc(0.3 + var(--zen-paper-opacity, 0.95) * 0.4));
   border-radius: 1.25rem;
   box-shadow: 
     0 25px 60px -15px rgba(0, 0, 0, 0.55),
@@ -1192,7 +1201,7 @@ a:active {
 }
 
 .theme-green .zen-mode-layout .editor-container {
-  background: #f7faf7 !important;
+  background: rgba(247, 250, 247, var(--zen-paper-opacity, 0.95)) !important;
   border-color: rgba(200, 230, 201, 0.8);
   color: #1e2b22;
 }
@@ -1330,5 +1339,25 @@ a:active {
   height: 14px;
   background-color: rgba(255, 255, 255, 0.2);
   margin: 0 0.125rem;
+}
+
+.zen-adjust-popover {
+  position: absolute;
+  bottom: calc(100% + 0.75rem);
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 1rem;
+  padding: 0.875rem 1.125rem;
+  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.6);
+  z-index: 60;
+  width: 18rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  color: #ffffff;
 }
 

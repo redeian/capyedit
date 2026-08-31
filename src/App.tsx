@@ -1,5 +1,5 @@
 import { useRef, useEffect, useCallback, useState, useMemo } from "react";
-import { X, Volume2, VolumeX, Trees, Waves } from "lucide-react";
+import { X, Volume2, VolumeX, Trees, Waves, SlidersHorizontal } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
@@ -127,6 +127,28 @@ function App() {
   const currentZenScene = useMemo(() => {
     return ZEN_SCENES.find((s) => s.id === zenSceneId) || ZEN_SCENES[0];
   }, [zenSceneId]);
+
+  const [zenOverlayDim, setZenOverlayDim] = useState<number>(() => {
+    const saved = localStorage.getItem("capyedit_zen_overlay_dim");
+    return saved !== null ? parseInt(saved, 10) : 35;
+  });
+
+  const [zenPaperOpacity, setZenPaperOpacity] = useState<number>(() => {
+    const saved = localStorage.getItem("capyedit_zen_paper_opacity");
+    return saved !== null ? parseInt(saved, 10) : 95;
+  });
+
+  const [zenAdjustOpen, setZenAdjustOpen] = useState(false);
+
+  const handleUpdateZenOverlayDim = useCallback((val: number) => {
+    setZenOverlayDim(val);
+    localStorage.setItem("capyedit_zen_overlay_dim", String(val));
+  }, []);
+
+  const handleUpdateZenPaperOpacity = useCallback((val: number) => {
+    setZenPaperOpacity(val);
+    localStorage.setItem("capyedit_zen_paper_opacity", String(val));
+  }, []);
 
   const handleToggleZenMode = useCallback(() => {
     setZenMode((prev) => !prev);
@@ -807,6 +829,18 @@ function App() {
         className={zenMode ? "zen-mode-layout flex-1" : "flex flex-1 overflow-hidden"}
         data-testid={zenMode ? "zen-mode-layout" : undefined}
         onMouseMove={zenMode ? handleZenMouseMove : undefined}
+        style={
+          zenMode
+            ? ({
+                "--zen-overlay-opacity": zenOverlayDim / 100,
+                "--zen-paper-opacity": zenPaperOpacity / 100,
+                "--zen-paper-blur":
+                  zenPaperOpacity < 100
+                    ? `${Math.round((100 - zenPaperOpacity) * 0.35 + 8)}px`
+                    : "0px",
+              } as React.CSSProperties)
+            : undefined
+        }
       >
         {zenMode && (
           <>
@@ -892,6 +926,58 @@ function App() {
                   <span>{typingSoundStyle}</span>
                 </button>
               )}
+
+              <div className="zen-ambient-divider" />
+
+              <div className="relative">
+                <button
+                  onClick={() => setZenAdjustOpen((prev) => !prev)}
+                  className={`zen-ambient-btn ${zenAdjustOpen ? "active" : ""}`}
+                  title="Adjust background darkness & paper transparency"
+                >
+                  <SlidersHorizontal size={14} />
+                  <span>Adjust</span>
+                </button>
+
+                {zenAdjustOpen && (
+                  <div
+                    className="zen-adjust-popover"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-white/90">Darkness</span>
+                        <span className="font-mono text-white/60">{zenOverlayDim}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={85}
+                        step={5}
+                        value={zenOverlayDim}
+                        onChange={(e) => handleUpdateZenOverlayDim(Number(e.target.value))}
+                        className="w-full h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-white/90">Paper Opacity</span>
+                        <span className="font-mono text-white/60">{zenPaperOpacity}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={40}
+                        max={100}
+                        step={5}
+                        value={zenPaperOpacity}
+                        onChange={(e) => handleUpdateZenPaperOpacity(Number(e.target.value))}
+                        className="w-full h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </>
         )}
@@ -1044,6 +1130,10 @@ function App() {
         onToggleTypingSound={toggleTypingSound}
         typingSoundStyle={typingSoundStyle}
         onUpdateTypingSoundStyle={setTypingSoundStyle}
+        zenOverlayDim={zenOverlayDim}
+        onUpdateZenOverlayDim={handleUpdateZenOverlayDim}
+        zenPaperOpacity={zenPaperOpacity}
+        onUpdateZenPaperOpacity={handleUpdateZenPaperOpacity}
       />
 
       {/* Keyboard Shortcuts Help */}
