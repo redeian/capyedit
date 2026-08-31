@@ -99,7 +99,7 @@ function App() {
   } = useTypingSound();
 
   const [zenSceneId, setZenSceneId] = useState<string>(() => {
-    return localStorage.getItem("capyedit_zen_scene") || "waterfall";
+    return localStorage.getItem("capyedit_zen_scene") || "forest";
   });
 
   const {
@@ -844,25 +844,13 @@ function App() {
       >
         {zenMode && (
           <>
-            <video
+            <img
               key={currentZenScene.id}
-              ref={(el) => {
-                if (el) el.playbackRate = 0.5;
-              }}
-              autoPlay
-              loop
-              muted
-              playsInline
-              className="zen-video-bg"
-              src={currentZenScene.videoSrc}
-              onLoadedMetadata={(e) => {
-                e.currentTarget.playbackRate = 0.5;
-              }}
-              onPlay={(e) => {
-                e.currentTarget.playbackRate = 0.5;
-              }}
+              src={currentZenScene.imageSrc}
+              alt={currentZenScene.name}
+              className="zen-bg-image"
             />
-            <div className="zen-video-overlay" />
+            <div className="zen-bg-overlay" />
             <button
               data-testid="zen-mode-exit-btn"
               onClick={handleExitZenMode}
@@ -880,7 +868,7 @@ function App() {
               <button
                 onClick={handleCycleZenScene}
                 className="zen-ambient-btn"
-                title="Change nature scene"
+                title="Change wallpaper"
               >
                 <Trees size={14} />
                 <span>{currentZenScene.name}</span>

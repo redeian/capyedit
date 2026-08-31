@@ -236,7 +236,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   theme,
   onToggleTheme,
   onOpenShortcutsHelp,
-  zenSceneId = "waterfall",
+  zenSceneId = "forest",
   onSelectZenScene,
   ambientSoundEnabled = true,
   onToggleAmbientSound,
@@ -456,12 +456,12 @@ export const AISettingsPanel = memo(function AISettingsPanel({
 
                   <div className="pt-4 border-t border-border" />
 
-                  {/* Zen Mode Scene */}
+                  {/* Zen Mode Wallpaper */}
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <div className="text-sm font-medium text-text-primary">Zen Mode Scene</div>
+                      <div className="text-sm font-medium text-text-primary">Zen Mode Wallpaper</div>
                       <p className="text-xs text-text-muted mt-0.5">
-                        Ambient locked-off nature background video for Zen mode.
+                        High-resolution scenic landscape wallpaper for Zen mode.
                       </p>
                     </div>
                     <select

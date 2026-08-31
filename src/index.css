@@ -1152,7 +1152,7 @@ a:active {
   --zen-paper-blur: 16px;
 }
 
-.zen-video-bg {
+.zen-bg-image {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1160,10 +1160,11 @@ a:active {
   object-fit: cover;
   z-index: 0;
   pointer-events: none;
-  filter: brightness(0.88) saturate(1.05);
+  filter: brightness(0.92) saturate(1.05);
+  transition: opacity 0.3s ease-in-out;
 }
 
-.zen-video-overlay {
+.zen-bg-overlay {
   position: absolute;
   inset: 0;
   background: radial-gradient(
@@ -1171,8 +1172,8 @@ a:active {
     rgba(0, 0, 0, calc(var(--zen-overlay-opacity, 0.35) * 0.4)) 0%,
     rgba(0, 0, 0, var(--zen-overlay-opacity, 0.35)) 100%
   );
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(1px);
+  -webkit-backdrop-filter: blur(1px);
   z-index: 1;
   pointer-events: none;
 }

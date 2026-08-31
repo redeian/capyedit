@@ -1,39 +1,39 @@
 export interface ZenScene {
   id: string;
   name: string;
-  videoSrc: string;
+  imageSrc: string;
   description: string;
 }
 
 export const ZEN_SCENES: ZenScene[] = [
   {
-    id: "waterfall",
-    name: "Lush Waterfall",
-    videoSrc: "/assets/scene-waterfall.mp4",
-    description: "Waterfall cascading over forest rocks",
+    id: "forest",
+    name: "Sunlit Forest",
+    imageSrc: "/assets/wallpaper-forest.jpg",
+    description: "Sunlight filtering through evergreen trees",
   },
   {
-    id: "night-park",
-    name: "Night Park",
-    videoSrc: "/assets/scene-night-park.mp4",
-    description: "Night park with streetlights and trees",
+    id: "mountain-lake",
+    name: "Mountain Lake",
+    imageSrc: "/assets/wallpaper-mountain-lake.jpg",
+    description: "Calm alpine lake reflecting mountain peaks",
   },
   {
-    id: "space",
-    name: "Stars in Space",
-    videoSrc: "/assets/scene-space.mp4",
-    description: "Stars moving slowly through deep space",
+    id: "mist-peaks",
+    name: "Misty Mountains",
+    imageSrc: "/assets/wallpaper-mist-peaks.jpg",
+    description: "Soft mist drifting over green mountain ridges",
   },
   {
     id: "meadow",
-    name: "Countryside Meadow",
-    videoSrc: "/assets/scene-meadow.mp4",
-    description: "Sunny meadow with grass and wildflowers",
+    name: "Summer Meadow",
+    imageSrc: "/assets/wallpaper-meadow.jpg",
+    description: "Rolling green meadow under bright daylight",
   },
   {
-    id: "mountains",
-    name: "Green Mountains",
-    videoSrc: "/assets/scene-mountains.mp4",
-    description: "Mist drifting over lush green mountain peaks",
+    id: "starry-mountains",
+    name: "Starry Night",
+    imageSrc: "/assets/wallpaper-starry-mountains.jpg",
+    description: "Cosmic starry sky above snowy mountain peaks",
   },
 ];
