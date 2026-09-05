@@ -6,10 +6,12 @@ import {
   Bot,
   Sparkles,
   Check,
+  Copy,
   Send,
   Quote,
   Plus,
 } from "lucide-react";
+import { markdownToHtml } from "../lib/markdown";
 
 interface HermesTaskDialogProps {
   open: boolean;
@@ -188,6 +190,20 @@ export const HermesTaskDialog = memo(function HermesTaskDialog({
     }
   }, [lastResult, onInsertAtCursor, onClose]);
 
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+
+  const handleCopy = useCallback(async (id: number, text: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 1800);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const handleNew = useCallback(() => {
     setMessages([]);
     setInput("");
@@ -279,20 +295,44 @@ export const HermesTaskDialog = memo(function HermesTaskDialog({
           {messages.map((m) => (
             <div
               key={m.id}
-              className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
+              className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}
             >
-              <div
-                className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap leading-relaxed ${
-                  m.role === "user"
-                    ? "bg-hermes text-white rounded-br-md"
-                    : "bg-black/[0.04] border border-border/60 text-text-primary rounded-bl-md"
-                }`}
-              >
-                {m.content || (m.streaming ? "…" : "")}
-                {m.streaming && (
-                  <Loader2 size={12} className="inline animate-spin text-hermes ml-1.5" />
-                )}
-              </div>
+              {m.role === "user" ? (
+                <div className="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap leading-relaxed bg-hermes text-white rounded-br-md">
+                  {m.content}
+                </div>
+              ) : (
+                <>
+                  <div className="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm select-text leading-relaxed bg-black/[0.04] border border-border/60 text-text-primary rounded-bl-md chat-markdown">
+                    {m.content ? (
+                      <div dangerouslySetInnerHTML={{ __html: markdownToHtml(m.content) }} />
+                    ) : m.streaming ? (
+                      "…"
+                    ) : (
+                      ""
+                    )}
+                    {m.streaming && (
+                      <Loader2 size={12} className="inline animate-spin text-hermes ml-1.5" />
+                    )}
+                  </div>
+                  {m.content && !m.streaming && (
+                    <div className="flex items-center gap-1 mt-1 text-[11px] text-text-muted">
+                      <button
+                        onClick={() => handleCopy(m.id, m.content)}
+                        className="p-1 rounded hover:bg-black/5 text-text-muted hover:text-text-primary transition-colors cursor-pointer flex items-center gap-1"
+                        title="Copy to clipboard"
+                      >
+                        {copiedId === m.id ? (
+                          <Check size={12} className="text-emerald-500" />
+                        ) : (
+                          <Copy size={12} />
+                        )}
+                        <span>{copiedId === m.id ? "Copied" : "Copy"}</span>
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           ))}
 

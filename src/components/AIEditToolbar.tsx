@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { LinkMenu } from "./LinkMenu";
+import { markdownToHtml } from "../lib/markdown";
 
 interface AIEditToolbarProps {
   editor: Editor | null;
@@ -773,9 +774,10 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                     )}
                   </div>
                 </div>
-                <div className="text-sm text-text-primary bg-black/5 dark:bg-white/5 border border-border/50 rounded-xl p-3 max-h-[40vh] overflow-y-auto whitespace-pre-wrap leading-relaxed">
-                  {aiResult || streamingText}
-                </div>
+                <div
+                  className="text-sm text-text-primary bg-black/5 dark:bg-white/5 border border-border/50 rounded-xl p-3 max-h-[40vh] overflow-y-auto select-text leading-relaxed chat-markdown"
+                  dangerouslySetInnerHTML={{ __html: markdownToHtml(aiResult || streamingText) }}
+                />
               </div>
             )}
 

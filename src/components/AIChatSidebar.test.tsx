@@ -208,6 +208,30 @@ describe("AIChatSidebar", () => {
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith("Generated answer from Ollama");
   });
 
+  it("renders assistant markdown response as rich formatted HTML and copies raw markdown", async () => {
+    const markdownResponse = "### Suggested Summary\n- Item **one**\n- Item *two*";
+    const user = userEvent.setup();
+    const onOllamaGenerate = vi.fn().mockResolvedValue(markdownResponse);
+    render(<AIChatSidebar {...defaultProps} onOllamaGenerate={onOllamaGenerate} />);
+
+    const textarea = screen.getByPlaceholderText(/Ask AI or give instructions/i);
+    await user.type(textarea, "Summarize please");
+    await user.click(screen.getByTitle(/Send/i));
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { level: 3, name: "Suggested Summary" })).toBeInTheDocument();
+    });
+
+    // Check list and strong/em are rendered
+    expect(screen.getByText("one").tagName.toLowerCase()).toBe("strong");
+    expect(screen.getByText("two").tagName.toLowerCase()).toBe("em");
+
+    // Copying must still copy the original raw Markdown
+    const copyBtn = screen.getByTitle(/Copy to clipboard/i);
+    await user.click(copyBtn);
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(markdownResponse);
+  });
+
   it("retries generation when clicking retry button", async () => {
     const user = userEvent.setup();
     render(<AIChatSidebar {...defaultProps} />);

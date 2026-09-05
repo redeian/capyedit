@@ -19,6 +19,7 @@ import {
   Workflow,
   List,
 } from "lucide-react";
+import { markdownToHtml } from "../lib/markdown";
 
 export type AIBackend = "ollama" | "hermes";
 
@@ -807,15 +808,16 @@ export const AIChatSidebar = memo(function AIChatSidebar({
             key={msg.id}
             className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
           >
-            <div
-              className={`rounded-xl px-3.5 py-2.5 text-xs max-w-[92%] break-words whitespace-pre-wrap select-text ${
-                msg.role === "user"
-                  ? "bg-accent text-white"
-                  : "bg-bg-primary border border-border text-text-primary shadow-xs"
-              }`}
-            >
-              {msg.content}
-            </div>
+            {msg.role === "user" ? (
+              <div className="rounded-xl px-3.5 py-2.5 text-xs max-w-[92%] break-words whitespace-pre-wrap select-text bg-accent text-white">
+                {msg.content}
+              </div>
+            ) : (
+              <div
+                className="rounded-xl px-3.5 py-2.5 text-xs max-w-[92%] break-words select-text bg-bg-primary border border-border text-text-primary shadow-xs chat-markdown"
+                dangerouslySetInnerHTML={{ __html: markdownToHtml(msg.content) }}
+              />
+            )}
 
             {msg.role === "assistant" && (
               <div className="flex items-center gap-1 mt-1 text-[11px] text-text-muted">
@@ -865,9 +867,10 @@ export const AIChatSidebar = memo(function AIChatSidebar({
 
         {streamingContent && (
           <div className="flex flex-col items-start">
-            <div className="rounded-xl px-3.5 py-2.5 text-xs max-w-[92%] bg-bg-primary border border-border text-text-primary whitespace-pre-wrap">
-              {streamingContent}
-            </div>
+            <div
+              className="rounded-xl px-3.5 py-2.5 text-xs max-w-[92%] bg-bg-primary border border-border text-text-primary chat-markdown"
+              dangerouslySetInnerHTML={{ __html: markdownToHtml(streamingContent) }}
+            />
           </div>
         )}
 
