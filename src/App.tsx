@@ -562,7 +562,7 @@ function App() {
       editor
         .chain()
         .focus()
-        .insertContentAt({ from, to }, newText)
+        .insertContentAt({ from, to }, newText, { contentType: "markdown" })
         .run();
     },
     [editor],
@@ -577,7 +577,7 @@ function App() {
       editor
         .chain()
         .focus()
-        .insertContentAt(from, newText)
+        .insertContentAt(from, newText, { contentType: "markdown" })
         .run();
     },
     [editor],

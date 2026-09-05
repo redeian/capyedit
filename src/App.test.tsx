@@ -195,6 +195,35 @@ describe("AI Chat Sidebar integration", () => {
     // AI sidebar should be restored
     expect(screen.getByTestId("ai-chat-sidebar-container")).toBeInTheDocument();
   });
+
+  it("renders inserted markdown as rich formatted nodes in the editor", async () => {
+    localStorage.setItem("capyedit_ai_panel_visible", "true");
+    localStorage.setItem(
+      "capyedit_ai_chat_history_v1",
+      JSON.stringify([
+        {
+          id: "msg-1",
+          role: "assistant",
+          content: "## Generated Heading\n- Item 1\n- Item 2",
+          backend: "ollama",
+          model: "llama3",
+          timestamp: Date.now(),
+        },
+      ])
+    );
+
+    render(<App />);
+
+    // Click "Insert" button on assistant message
+    const insertBtn = screen.getByTitle("Insert at cursor");
+    fireEvent.click(insertBtn);
+
+    // Verify rich rendered nodes exist inside the ProseMirror editor
+    const editable = document.querySelector(".ProseMirror");
+    expect(editable).toBeInTheDocument();
+    expect(editable?.querySelector("h2")).toHaveTextContent("Generated Heading");
+    expect(editable?.querySelectorAll("li").length).toBe(2);
+  });
 });
 
 
