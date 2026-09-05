@@ -16,6 +16,7 @@ import { useHermes } from "./hooks/useHermes";
 import { usePdfTheme } from "./hooks/usePdfTheme";
 import { useGeneralSettings } from "./hooks/useGeneralSettings";
 import { useTypingSound } from "./hooks/useTypingSound";
+import { type TypingSoundStyle } from "./lib/typingSound";
 import { useAmbientSound } from "./hooks/useAmbientSound";
 import { ZEN_SCENES } from "./lib/zenScenes";
 import { TipTapEditor } from "./components/Editor";
@@ -931,10 +932,11 @@ function App() {
               {typingSoundEnabled && (
                 <button
                   onClick={() => {
-                    const styles: Array<"typewriter" | "mechanical" | "soft"> = [
+                    const styles: TypingSoundStyle[] = [
                       "typewriter",
                       "mechanical",
                       "soft",
+                      "quill",
                     ];
                     const next = styles[(styles.indexOf(typingSoundStyle) + 1) % styles.length];
                     setTypingSoundStyle(next);

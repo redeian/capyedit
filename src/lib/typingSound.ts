@@ -4,7 +4,7 @@
  * Free of harsh high-frequency snaps, metallic clicks, or piercing beeps.
  */
 
-export type TypingSoundStyle = "typewriter" | "mechanical" | "soft";
+export type TypingSoundStyle = "typewriter" | "mechanical" | "soft" | "quill";
 
 export interface TypingAudioOptions {
   style?: TypingSoundStyle;
@@ -45,6 +45,23 @@ export function playKeystrokeSound(key: string, options: TypingAudioOptions = {}
 
   // Organic micro-pitch variation per keystroke (±4%)
   const pitchVar = 0.96 + Math.random() * 0.08;
+
+  if (style === "quill") {
+    if (key === " " || key === "Space") {
+      // Spacebar: sweeping ink stroke / nib drag on parchment
+      playQuillSpacebar(ctx, gainNode, now, masterVolume, pitchVar);
+    } else if (key === "Enter") {
+      // Enter / Return: quick flourish line flick on parchment
+      playQuillEnter(ctx, gainNode, now, masterVolume, pitchVar);
+    } else if (key === "Backspace" || key === "Delete") {
+      // Backspace: quick light scratch
+      playQuillBackspace(ctx, gainNode, now, masterVolume, pitchVar);
+    } else {
+      // Regular character key: textured parchment nib scratch
+      playQuillKey(ctx, gainNode, now, masterVolume, pitchVar);
+    }
+    return;
+  }
 
   if (key === " " || key === "Space") {
     // Spacebar: warm, deep wooden bottom-out
@@ -220,6 +237,206 @@ function createMutedTap(
   noise.connect(filter);
   filter.connect(noiseGain);
   noiseGain.connect(dest);
+
+  noise.start(now);
+  noise.stop(now + duration);
+}
+
+/**
+ * Procedural Quill Pen & Parchment Synthesis
+ * Generates tactile nib scratches on organic parchment fiber,
+ * fluid ink drag for spacebar, and calligraphic flourish for enter.
+ */
+
+function playQuillKey(
+  ctx: AudioContext,
+  dest: GainNode,
+  now: number,
+  volume: number,
+  pitch: number,
+): void {
+  // Random scratch duration between 20ms and 38ms
+  const duration = 0.022 + Math.random() * 0.016;
+
+  // 1. Organic parchment fiber friction (bandpass filtered noise)
+  // Characteristic scratch band between 1800Hz and 3200Hz
+  const centerFreq = (2400 + Math.random() * 800) * pitch;
+  createParchmentFriction(ctx, dest, now, volume * 0.38, duration, centerFreq, 2.5);
+
+  // 2. Subtle low feather quill hollow body resonance (130Hz - 190Hz)
+  const osc = ctx.createOscillator();
+  const oscGain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(160 * pitch, now);
+  osc.frequency.exponentialRampToValueAtTime(70, now + duration);
+
+  const featherVol = volume * 0.08;
+  oscGain.gain.setValueAtTime(featherVol, now);
+  oscGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  osc.connect(oscGain);
+  oscGain.connect(dest);
+
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playQuillSpacebar(
+  ctx: AudioContext,
+  dest: GainNode,
+  now: number,
+  volume: number,
+  pitch: number,
+): void {
+  // Longer fluid nib drag across parchment fiber (45ms - 65ms)
+  const duration = 0.052;
+  const startFreq = 2100 * pitch;
+  const endFreq = 1400 * pitch;
+
+  // Sweeping friction filter simulating continuous stroke
+  createSweptParchmentFriction(ctx, dest, now, volume * 0.42, duration, startFreq, endFreq, 2.0);
+
+  // Soft parchment pad thud
+  const osc = ctx.createOscillator();
+  const oscGain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(120 * pitch, now);
+  osc.frequency.exponentialRampToValueAtTime(50, now + duration);
+
+  const thudVol = volume * 0.12;
+  oscGain.gain.setValueAtTime(thudVol, now);
+  oscGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  osc.connect(oscGain);
+  oscGain.connect(dest);
+
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playQuillEnter(
+  ctx: AudioContext,
+  dest: GainNode,
+  now: number,
+  volume: number,
+  pitch: number,
+): void {
+  // Calligraphic line flourish stroke (quick ascending sweep then release)
+  const duration = 0.048;
+  const startFreq = 1600 * pitch;
+  const endFreq = 2800 * pitch;
+
+  createSweptParchmentFriction(ctx, dest, now, volume * 0.45, duration, startFreq, endFreq, 2.8);
+
+  // Quill shaft subtle resonance
+  const osc = ctx.createOscillator();
+  const oscGain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(210 * pitch, now);
+  osc.frequency.exponentialRampToValueAtTime(90, now + duration);
+
+  const shaftVol = volume * 0.1;
+  oscGain.gain.setValueAtTime(shaftVol, now);
+  oscGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  osc.connect(oscGain);
+  oscGain.connect(dest);
+
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function playQuillBackspace(
+  ctx: AudioContext,
+  dest: GainNode,
+  now: number,
+  volume: number,
+  pitch: number,
+): void {
+  // Quick, shorter scrape
+  const duration = 0.02;
+  const centerFreq = 2000 * pitch;
+  createParchmentFriction(ctx, dest, now, volume * 0.32, duration, centerFreq, 3.0);
+}
+
+/**
+ * Creates parchment paper surface friction using bandpass-filtered noise.
+ */
+function createParchmentFriction(
+  ctx: AudioContext,
+  dest: GainNode,
+  now: number,
+  volume: number,
+  duration: number,
+  filterFreq: number,
+  q: number,
+): void {
+  const bufferSize = Math.floor(ctx.sampleRate * duration);
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    // Textured fiber noise with random grain
+    data[i] = (Math.random() * 2 - 1) * (1 - (i / bufferSize) * 0.7);
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.setValueAtTime(filterFreq, now);
+  filter.Q.setValueAtTime(q, now);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(volume, now + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(dest);
+
+  noise.start(now);
+  noise.stop(now + duration);
+}
+
+/**
+ * Creates frequency-swept parchment friction (ink strokes, drags, flourishes).
+ */
+function createSweptParchmentFriction(
+  ctx: AudioContext,
+  dest: GainNode,
+  now: number,
+  volume: number,
+  duration: number,
+  startFreq: number,
+  endFreq: number,
+  q: number,
+): void {
+  const bufferSize = Math.floor(ctx.sampleRate * duration);
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * (1 - (i / bufferSize) * 0.5);
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.setValueAtTime(startFreq, now);
+  filter.frequency.exponentialRampToValueAtTime(Math.max(100, endFreq), now + duration);
+  filter.Q.setValueAtTime(q, now);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(volume, now + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  noise.connect(filter);
+  filter.connect(gain);
+  gain.connect(dest);
 
   noise.start(now);
   noise.stop(now + duration);

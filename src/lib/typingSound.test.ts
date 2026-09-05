@@ -12,6 +12,7 @@ describe("typingSound", () => {
         connect: vi.fn(),
         gain: {
           setValueAtTime: vi.fn(),
+          linearRampToValueAtTime: vi.fn(),
           exponentialRampToValueAtTime: vi.fn(),
         },
       }),
@@ -21,6 +22,7 @@ describe("typingSound", () => {
         stop: vi.fn(),
         frequency: {
           setValueAtTime: vi.fn(),
+          linearRampToValueAtTime: vi.fn(),
           exponentialRampToValueAtTime: vi.fn(),
         },
       }),
@@ -34,7 +36,11 @@ describe("typingSound", () => {
       }),
       createBiquadFilter: vi.fn().mockReturnValue({
         connect: vi.fn(),
-        frequency: { setValueAtTime: vi.fn() },
+        frequency: {
+          setValueAtTime: vi.fn(),
+          linearRampToValueAtTime: vi.fn(),
+          exponentialRampToValueAtTime: vi.fn(),
+        },
         Q: { setValueAtTime: vi.fn() },
       }),
       resume: vi.fn().mockResolvedValue(undefined),
@@ -63,5 +69,23 @@ describe("typingSound", () => {
 
   it("does nothing if volume is 0", () => {
     expect(() => playKeystrokeSound("a", { volume: 0 })).not.toThrow();
+  });
+
+  describe("quill style", () => {
+    it("plays quill regular key scratch sound without error", () => {
+      expect(() => playKeystrokeSound("e", { style: "quill", volume: 0.4 })).not.toThrow();
+    });
+
+    it("plays quill spacebar ink/nib drag sound without error", () => {
+      expect(() => playKeystrokeSound(" ", { style: "quill", volume: 0.4 })).not.toThrow();
+    });
+
+    it("plays quill enter line flourish sound without error", () => {
+      expect(() => playKeystrokeSound("Enter", { style: "quill", volume: 0.4 })).not.toThrow();
+    });
+
+    it("plays quill backspace scratch without error", () => {
+      expect(() => playKeystrokeSound("Backspace", { style: "quill", volume: 0.4 })).not.toThrow();
+    });
   });
 });
