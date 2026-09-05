@@ -1,7 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AIChatSidebar, type AIChatSidebarProps } from "./AIChatSidebar";
+import {
+  AIChatSidebar,
+  type AIChatSidebarProps,
+  SLASH_COMMANDS,
+  MENTION_COMMANDS,
+  QUICK_TRANSFORM_PILLS,
+  QUICK_ACTION_PILLS,
+} from "./AIChatSidebar";
 
 describe("AIChatSidebar", () => {
   let defaultProps: AIChatSidebarProps;
@@ -329,4 +336,188 @@ describe("AIChatSidebar", () => {
 
     expect(screen.queryByText("Generated answer from Ollama")).not.toBeInTheDocument();
   });
+
+  describe("Command Constants & Quick Transform Pills", () => {
+    it("exports SLASH_COMMANDS with all 8 specified commands and valid prompt templates", () => {
+      expect(SLASH_COMMANDS).toHaveLength(8);
+      const commands = SLASH_COMMANDS.map((c) => c.command);
+      expect(commands).toEqual([
+        "/mermaid",
+        "/translate",
+        "/improve",
+        "/fix",
+        "/concise",
+        "/expand",
+        "/organize",
+        "/summarize",
+      ]);
+
+      const mermaid = SLASH_COMMANDS.find((c) => c.command === "/mermaid");
+      expect(mermaid?.label).toBe("Mermaid Diagram");
+      expect(mermaid?.description).toBe("Convert into Mermaid flowchart");
+      expect(mermaid?.prompt).toContain("flowchart TD");
+      expect(mermaid?.prompt).toContain("```mermaid");
+
+      const translate = SLASH_COMMANDS.find((c) => c.command === "/translate");
+      expect(translate?.label).toBe("Translate");
+      expect(translate?.description).toBe("Translate between EN & TH");
+      expect(translate?.prompt).toContain("Translate the following text");
+
+      const improve = SLASH_COMMANDS.find((c) => c.command === "/improve");
+      expect(improve?.label).toBe("Improve Writing");
+      expect(improve?.description).toBe("Enhance tone, clarity, and flow");
+      expect(improve?.prompt).toContain("Improve the writing quality");
+
+      const fix = SLASH_COMMANDS.find((c) => c.command === "/fix");
+      expect(fix?.label).toBe("Fix Grammar");
+      expect(fix?.description).toBe("Fix grammar, spelling, punctuation");
+      expect(fix?.prompt).toContain("Fix grammar, spelling, and punctuation errors");
+
+      const concise = SLASH_COMMANDS.find((c) => c.command === "/concise");
+      expect(concise?.label).toBe("Make Concise");
+      expect(concise?.description).toBe("Remove redundancy and tighten");
+      expect(concise?.prompt).toContain("Make the following text concise");
+
+      const expand = SLASH_COMMANDS.find((c) => c.command === "/expand");
+      expect(expand?.label).toBe("Expand");
+      expect(expand?.description).toBe("Elaborate and add detail");
+      expect(expand?.prompt).toContain("Expand and elaborate");
+
+      const organize = SLASH_COMMANDS.find((c) => c.command === "/organize");
+      expect(organize?.label).toBe("Organize");
+      expect(organize?.description).toBe("Structure into headings & lists");
+      expect(organize?.prompt).toContain("Organize and restructure the following ideas");
+
+      const summarize = SLASH_COMMANDS.find((c) => c.command === "/summarize");
+      expect(summarize?.label).toBe("Summarize");
+      expect(summarize?.description).toBe("Create structured summary");
+      expect(summarize?.prompt).toContain("Provide a clear, structured summary");
+    });
+
+    it("exports MENTION_COMMANDS with all 4 specified mention items", () => {
+      expect(MENTION_COMMANDS).toHaveLength(4);
+      const commands = MENTION_COMMANDS.map((m) => m.command);
+      expect(commands).toEqual(["@selection", "@document", "@hermes", "@ollama"]);
+
+      const selection = MENTION_COMMANDS.find((m) => m.command === "@selection");
+      expect(selection?.label).toBe("Editor Selection");
+      expect(selection?.description).toBe("Attach highlighted text as context");
+
+      const doc = MENTION_COMMANDS.find((m) => m.command === "@document");
+      expect(doc?.label).toBe("Active Document");
+      expect(doc?.description).toBe("Attach full document markdown as context");
+
+      const hermes = MENTION_COMMANDS.find((m) => m.command === "@hermes");
+      expect(hermes?.label).toBe("Hermes Agent");
+      expect(hermes?.description).toBe("Switch active backend to Hermes Agent");
+
+      const ollama = MENTION_COMMANDS.find((m) => m.command === "@ollama");
+      expect(ollama?.label).toBe("Ollama Model");
+      expect(ollama?.description).toBe("Switch active backend to local Ollama");
+    });
+
+    it("exports QUICK_TRANSFORM_PILLS and QUICK_ACTION_PILLS with 6 pills and icons", () => {
+      expect(QUICK_TRANSFORM_PILLS).toBeDefined();
+      expect(QUICK_ACTION_PILLS).toBe(QUICK_TRANSFORM_PILLS);
+      expect(QUICK_TRANSFORM_PILLS).toHaveLength(6);
+
+      const labels = QUICK_TRANSFORM_PILLS.map((p) => p.label);
+      expect(labels).toEqual(["Improve", "Fix Grammar", "Mermaid", "Translate", "Organize", "Summarize"]);
+
+      QUICK_TRANSFORM_PILLS.forEach((pill) => {
+        expect(pill.id).toBeTruthy();
+        expect(pill.icon).toBeDefined();
+        expect(pill.command).toBeTruthy();
+        expect(pill.prompt).toBeTruthy();
+      });
+    });
+
+    it("renders quick action transform pills above input", () => {
+      render(<AIChatSidebar {...defaultProps} selectedText="Sample selected text" />);
+      const pillsContainer = screen.getByTestId("quick-transform-pills");
+      expect(within(pillsContainer).getByRole("button", { name: /^improve$/i })).toBeInTheDocument();
+      expect(within(pillsContainer).getByRole("button", { name: /^fix grammar$/i })).toBeInTheDocument();
+      expect(within(pillsContainer).getByRole("button", { name: /^mermaid$/i })).toBeInTheDocument();
+      expect(within(pillsContainer).getByRole("button", { name: /^translate$/i })).toBeInTheDocument();
+      expect(within(pillsContainer).getByRole("button", { name: /^organize$/i })).toBeInTheDocument();
+      expect(within(pillsContainer).getByRole("button", { name: /^summarize$/i })).toBeInTheDocument();
+    });
+
+    it("clicking a quick transform pill with selected text triggers generation immediately with selection context", async () => {
+      const onOllamaGenerate = vi.fn().mockResolvedValue("Translated output text");
+      render(
+        <AIChatSidebar
+          {...defaultProps}
+          selectedText="Important paragraph to translate"
+          onOllamaGenerate={onOllamaGenerate}
+        />,
+      );
+
+      const translateBtn = screen.getByTestId("quick-pill-translate");
+      fireEvent.click(translateBtn);
+
+      expect(onOllamaGenerate).toHaveBeenCalledTimes(1);
+      const callArgs = onOllamaGenerate.mock.calls[0][0];
+      expect(callArgs.prompt).toContain("Important paragraph to translate");
+      expect(callArgs.prompt).toContain("Translate the following text");
+
+      await waitFor(() => {
+        expect(screen.getByText("Translated output text")).toBeInTheDocument();
+      });
+    });
+
+    it("clicking a quick transform pill with selected text triggers Hermes generation when backend is hermes", async () => {
+      const onHermesGenerate = vi.fn().mockResolvedValue("```mermaid\nflowchart TD\n```");
+      render(
+        <AIChatSidebar
+          {...defaultProps}
+          backend="hermes"
+          selectedText="Flowchart description here"
+          onHermesGenerate={onHermesGenerate}
+        />,
+      );
+
+      const mermaidBtn = screen.getByTestId("quick-pill-mermaid");
+      fireEvent.click(mermaidBtn);
+
+      expect(onHermesGenerate).toHaveBeenCalledTimes(1);
+      const callArgs = onHermesGenerate.mock.calls[0][0];
+      expect(callArgs.prompt).toContain("Flowchart description here");
+      expect(callArgs.prompt).toContain("Mermaid flowchart diagram");
+
+      await waitFor(() => {
+        expect(screen.getByText(/flowchart TD/)).toBeInTheDocument();
+      });
+    });
+
+    it("clicking a quick transform pill without selected text fills chat input and focuses textarea without generating", async () => {
+      const onOllamaGenerate = vi.fn().mockResolvedValue("Should not run");
+      render(
+        <AIChatSidebar
+          {...defaultProps}
+          selectedText=""
+          onOllamaGenerate={onOllamaGenerate}
+        />,
+      );
+
+      const improveBtn = screen.getByTestId("quick-pill-improve");
+      fireEvent.click(improveBtn);
+
+      expect(onOllamaGenerate).not.toHaveBeenCalled();
+
+      const textarea = screen.getByPlaceholderText(/Ask AI or give instructions/i) as HTMLTextAreaElement;
+      const improvePrompt = SLASH_COMMANDS.find((c) => c.command === "/improve")!.prompt;
+      expect(textarea.value).toBe(improvePrompt);
+      expect(document.activeElement).toBe(textarea);
+    });
+
+    it("disables quick transform pill buttons when generating", () => {
+      render(<AIChatSidebar {...defaultProps} isGenerating={true} />);
+      const improveBtn = screen.getByTestId("quick-pill-improve");
+      const translateBtn = screen.getByTestId("quick-pill-translate");
+      expect(improveBtn).toBeDisabled();
+      expect(translateBtn).toBeDisabled();
+    });
+  });
 });
+

@@ -15,6 +15,9 @@ import {
   RotateCcw,
   FileText,
   Paperclip,
+  Wand2,
+  Workflow,
+  List,
 } from "lucide-react";
 
 export type AIBackend = "ollama" | "hermes";
@@ -67,6 +70,158 @@ export interface AIChatSidebarProps {
   onOpenSettings: () => void;
   onClose: () => void;
 }
+
+export interface SlashCommand {
+  command: string;
+  label: string;
+  description: string;
+  prompt: string;
+}
+
+export interface MentionCommand {
+  command: string;
+  label: string;
+  description: string;
+}
+
+export interface QuickTransformPill {
+  id: string;
+  label: string;
+  command: string;
+  prompt: string;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
+}
+
+export type QuickActionPill = QuickTransformPill;
+
+export const SLASH_COMMANDS: SlashCommand[] = [
+  {
+    command: "/mermaid",
+    label: "Mermaid Diagram",
+    description: "Convert into Mermaid flowchart",
+    prompt:
+      'Convert the following description into a valid Mermaid flowchart diagram. Use `flowchart TD` for top-down or `flowchart LR` for left-right layouts. Use simple node shapes: rectangles `A[label]`, rounded rectangles `B(label)`, diamonds `C{label}`, and circles `D((label))`. ALWAYS wrap every node label and every edge label in double quotes. Respond with ONLY the mermaid source code inside a ```mermaid fenced code block.',
+  },
+  {
+    command: "/translate",
+    label: "Translate",
+    description: "Translate between EN & TH",
+    prompt:
+      "Translate the following text. If it is in Thai, translate it to English. If it is in English (or any other language), translate it to Thai. Keep the meaning and tone the same. Respond with ONLY the translated text.",
+  },
+  {
+    command: "/improve",
+    label: "Improve Writing",
+    description: "Enhance tone, clarity, and flow",
+    prompt:
+      "Improve the writing quality, clarity, and flow of the following text while keeping the meaning the same.",
+  },
+  {
+    command: "/fix",
+    label: "Fix Grammar",
+    description: "Fix grammar, spelling, punctuation",
+    prompt:
+      "Fix grammar, spelling, and punctuation errors in the following text. Keep the meaning and style identical.",
+  },
+  {
+    command: "/concise",
+    label: "Make Concise",
+    description: "Remove redundancy and tighten",
+    prompt:
+      "Make the following text concise and to the point. Remove redundancy.",
+  },
+  {
+    command: "/expand",
+    label: "Expand",
+    description: "Elaborate and add detail",
+    prompt:
+      "Expand and elaborate on the following text, adding more detail and depth while keeping the same meaning.",
+  },
+  {
+    command: "/organize",
+    label: "Organize",
+    description: "Structure into headings & lists",
+    prompt:
+      "Organize and restructure the following ideas into a clear, logical, and concise format. Use headings, bullet points, and proper structure where appropriate. Respond with ONLY the reorganized text in markdown format.",
+  },
+  {
+    command: "/summarize",
+    label: "Summarize",
+    description: "Create structured summary",
+    prompt:
+      "Provide a clear, structured summary with key takeaways from the following text.",
+  },
+];
+
+export const MENTION_COMMANDS: MentionCommand[] = [
+  {
+    command: "@selection",
+    label: "Editor Selection",
+    description: "Attach highlighted text as context",
+  },
+  {
+    command: "@document",
+    label: "Active Document",
+    description: "Attach full document markdown as context",
+  },
+  {
+    command: "@hermes",
+    label: "Hermes Agent",
+    description: "Switch active backend to Hermes Agent",
+  },
+  {
+    command: "@ollama",
+    label: "Ollama Model",
+    description: "Switch active backend to local Ollama",
+  },
+];
+
+export const QUICK_TRANSFORM_PILLS: QuickTransformPill[] = [
+  {
+    id: "improve",
+    label: "Improve",
+    command: "/improve",
+    prompt: SLASH_COMMANDS.find((c) => c.command === "/improve")!.prompt,
+    icon: Sparkles,
+  },
+  {
+    id: "fix",
+    label: "Fix Grammar",
+    command: "/fix",
+    prompt: SLASH_COMMANDS.find((c) => c.command === "/fix")!.prompt,
+    icon: Wand2,
+  },
+  {
+    id: "mermaid",
+    label: "Mermaid",
+    command: "/mermaid",
+    prompt: SLASH_COMMANDS.find((c) => c.command === "/mermaid")!.prompt,
+    icon: Workflow,
+  },
+  {
+    id: "translate",
+    label: "Translate",
+    command: "/translate",
+    prompt: SLASH_COMMANDS.find((c) => c.command === "/translate")!.prompt,
+    icon: Globe,
+  },
+  {
+    id: "organize",
+    label: "Organize",
+    command: "/organize",
+    prompt: SLASH_COMMANDS.find((c) => c.command === "/organize")!.prompt,
+    icon: List,
+  },
+  {
+    id: "summarize",
+    label: "Summarize",
+    command: "/summarize",
+    prompt: SLASH_COMMANDS.find((c) => c.command === "/summarize")!.prompt,
+    icon: FileText,
+  },
+];
+
+export const QUICK_ACTION_PILLS = QUICK_TRANSFORM_PILLS;
 
 const CHAT_STORAGE_KEY = "capyedit_ai_chat_history_v1";
 
@@ -176,12 +331,12 @@ export const AIChatSidebar = memo(function AIChatSidebar({
   }, []);
 
   const handleSend = useCallback(
-    async (customPrompt?: string) => {
+    async (customPrompt?: string, forceIncludeSelection = false) => {
       const textToSend = (customPrompt ?? input).trim();
       if (!textToSend || effectiveIsGenerating) return;
 
       let fullPrompt = textToSend;
-      if (includeSelection && selectedText.trim()) {
+      if ((includeSelection || forceIncludeSelection) && selectedText.trim()) {
         fullPrompt = `[Context from Selected Text]:\n"""\n${selectedText.trim()}\n"""\n\n${fullPrompt}`;
       }
       if (includeDoc && documentContent.trim()) {
@@ -282,6 +437,23 @@ export const AIChatSidebar = memo(function AIChatSidebar({
     setIsLocalGenerating(false);
     setStreamingContent("");
   }, [onCancel]);
+
+  const handleQuickPillClick = useCallback(
+    (pill: QuickTransformPill) => {
+      if (effectiveIsGenerating) return;
+      if (selectedText && selectedText.trim()) {
+        handleSend(pill.prompt, true);
+      } else {
+        setInput(pill.prompt);
+        if (textareaRef.current) {
+          textareaRef.current.focus();
+          textareaRef.current.style.height = "auto";
+          textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 160)}px`;
+        }
+      }
+    },
+    [effectiveIsGenerating, selectedText, handleSend],
+  );
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -525,7 +697,30 @@ export const AIChatSidebar = memo(function AIChatSidebar({
       </div>
 
       {/* Input Composer */}
-      <div className="p-3 border-t border-border bg-bg-primary">
+      <div className="p-3 border-t border-border bg-bg-primary space-y-2">
+        {/* Quick Action Transform Pills */}
+        <div
+          data-testid="quick-transform-pills"
+          className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+        >
+          {QUICK_TRANSFORM_PILLS.map((pill) => {
+            const Icon = pill.icon;
+            return (
+              <button
+                key={pill.id}
+                data-testid={`quick-pill-${pill.id}`}
+                onClick={() => handleQuickPillClick(pill)}
+                disabled={effectiveIsGenerating}
+                title={pill.prompt}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border/70 bg-bg-sidebar hover:bg-bg-primary hover:border-accent/40 text-text-secondary hover:text-accent text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
+              >
+                <Icon size={12} className="shrink-0" />
+                <span>{pill.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="relative flex items-end gap-1.5 border border-border rounded-xl bg-bg-sidebar focus-within:border-accent px-2.5 py-1.5 transition-colors">
           <textarea
             ref={textareaRef}
