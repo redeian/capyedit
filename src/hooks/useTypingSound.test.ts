@@ -43,7 +43,7 @@ describe("useTypingSound", () => {
   it("initializes with sound enabled by default", () => {
     const { result } = renderHook(() => useTypingSound());
     expect(result.current.soundEnabled).toBe(true);
-    expect(result.current.soundStyle).toBe("typewriter");
+    expect(result.current.soundStyle).toBe("quill");
   });
 
   it("toggles sound on and off and persists to localStorage", () => {

@@ -925,23 +925,23 @@ function App() {
                 data-testid="skyrim-scene-btn"
                 onClick={handleCycleZenScene}
                 className="zen-ambient-btn"
-                title={`Realm: ${currentZenScene.name} (${currentZenScene.realm || "Skyrim"}). Click to travel.`}
+                title={`Realm: ${currentZenScene.name} (${currentZenScene.realm || "Skyrim"}). Click to cycle.`}
               >
-                <Trees size={14} />
+                <Trees size={13} />
                 <span>{currentZenScene.name}</span>
               </button>
 
               <div className="zen-ambient-divider" />
 
-              {/* Soundscape audio toggle & cycling */}
+              {/* Music / Atmosphere toggle & cycling */}
               <button
                 data-testid="skyrim-soundscape-toggle"
                 onClick={toggleSkyrimAudio}
                 className={`zen-ambient-btn ${skyrimAudioEnabled ? "active" : ""}`}
-                title={`Skyrim Soundscape: ${skyrimAudioEnabled ? "On" : "Off"}`}
+                title={`Music & Ambience: ${skyrimAudioEnabled ? "On" : "Off"}`}
               >
-                <Waves size={14} />
-                <span>Soundscape: {skyrimAudioEnabled ? "On" : "Off"}</span>
+                <Waves size={13} />
+                <span>Music: {skyrimAudioEnabled ? "On" : "Off"}</span>
               </button>
 
               {skyrimAudioEnabled && (
@@ -949,7 +949,7 @@ function App() {
                   data-testid="skyrim-soundscape-cycle"
                   onClick={cycleSoundscape}
                   className="zen-ambient-btn capitalize"
-                  title="Click to cycle soundscape (Throat of the World, Sovngarde, Bannered Mare, Aurora)"
+                  title="Click to cycle track / atmosphere"
                 >
                   <span>{soundscape.replace(/-/g, " ")}</span>
                 </button>
@@ -962,10 +962,10 @@ function App() {
                 data-testid="skyrim-typing-toggle"
                 onClick={toggleTypingSound}
                 className={`zen-ambient-btn ${typingSoundEnabled ? "active" : ""}`}
-                title={`Parchment Nib Typing Audio: ${typingSoundEnabled ? "On" : "Off"}`}
+                title={`Typing Sound: ${typingSoundEnabled ? "On" : "Off"}`}
               >
-                {typingSoundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-                <span>Typing: {typingSoundEnabled ? "On" : "Off"}</span>
+                {typingSoundEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
+                <span>Quill: {typingSoundEnabled ? "On" : "Off"}</span>
               </button>
 
               {typingSoundEnabled && (
@@ -982,7 +982,7 @@ function App() {
                     setTypingSoundStyle(next);
                   }}
                   className="zen-ambient-btn capitalize"
-                  title="Click to cycle typing sound style"
+                  title="Click to cycle typing style"
                 >
                   <span>{typingSoundStyle}</span>
                 </button>
@@ -995,9 +995,9 @@ function App() {
                 <button
                   onClick={() => setZenAdjustOpen((prev) => !prev)}
                   className={`zen-ambient-btn ${zenAdjustOpen ? "active" : ""}`}
-                  title="Adjust Realm darkness & Ancient Parchment opacity"
+                  title="Adjust background darkness & parchment"
                 >
-                  <SlidersHorizontal size={14} />
+                  <SlidersHorizontal size={13} />
                   <span>Adjust</span>
                 </button>
 
@@ -1040,7 +1040,7 @@ function App() {
 
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs tracking-wider uppercase">
-                        <span className="font-semibold text-[#dfcfb0]">Audio Volume</span>
+                        <span className="font-semibold text-[#dfcfb0]">Volume</span>
                         <span className="font-mono text-[#c2b294]">{Math.round(skyrimAudioVolume * 100)}%</span>
                       </div>
                       <input
@@ -1063,9 +1063,9 @@ function App() {
               <button
                 onClick={handleExitZenMode}
                 className="zen-ambient-btn text-[#e2a878] hover:text-[#fff]"
-                title="Return to desktop editor"
+                title="Exit Zen Mode (Esc)"
               >
-                <span>[ESC] Back</span>
+                <span>[ESC]</span>
               </button>
             </div>
           </>

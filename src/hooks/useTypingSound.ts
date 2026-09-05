@@ -13,7 +13,7 @@ export function useTypingSound() {
 
   const [soundStyle, setSoundStyle] = useState<TypingSoundStyle>(() => {
     const saved = localStorage.getItem(SOUND_STYLE_KEY) as TypingSoundStyle | null;
-    return saved || "typewriter";
+    return saved || "quill";
   });
 
   const [volume, setVolume] = useState<number>(() => {

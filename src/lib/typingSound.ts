@@ -255,22 +255,24 @@ function playQuillKey(
   volume: number,
   pitch: number,
 ): void {
-  // Random scratch duration between 20ms and 38ms
-  const duration = 0.022 + Math.random() * 0.016;
+  // Random scratch duration between 22ms and 44ms
+  const duration = 0.024 + Math.random() * 0.02;
 
-  // 1. Organic parchment fiber friction (bandpass filtered noise)
-  // Characteristic scratch band between 1800Hz and 3200Hz
-  const centerFreq = (2400 + Math.random() * 800) * pitch;
-  createParchmentFriction(ctx, dest, now, volume * 0.38, duration, centerFreq, 2.5);
+  // 1. Organic parchment fiber friction (audible, textured nib scratch)
+  const centerFreq = (2300 + Math.random() * 900) * pitch;
+  createParchmentFriction(ctx, dest, now, volume * 0.75, duration, centerFreq, 2.2);
 
-  // 2. Subtle low feather quill hollow body resonance (130Hz - 190Hz)
+  // 2. Tactile nib bite on fibrous paper (crisp high bite 3.4kHz - 5.2kHz)
+  createParchmentFriction(ctx, dest, now, volume * 0.45, 0.012, 4200 * pitch, 3.2);
+
+  // 3. Low feather quill hollow stem / wood desk resonance (140Hz - 220Hz)
   const osc = ctx.createOscillator();
   const oscGain = ctx.createGain();
   osc.type = "triangle";
-  osc.frequency.setValueAtTime(160 * pitch, now);
-  osc.frequency.exponentialRampToValueAtTime(70, now + duration);
+  osc.frequency.setValueAtTime(180 * pitch, now);
+  osc.frequency.exponentialRampToValueAtTime(65, now + duration);
 
-  const featherVol = volume * 0.08;
+  const featherVol = volume * 0.22;
   oscGain.gain.setValueAtTime(featherVol, now);
   oscGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
@@ -288,22 +290,22 @@ function playQuillSpacebar(
   volume: number,
   pitch: number,
 ): void {
-  // Longer fluid nib drag across parchment fiber (45ms - 65ms)
-  const duration = 0.052;
-  const startFreq = 2100 * pitch;
-  const endFreq = 1400 * pitch;
+  // Fluid ink nib drag across parchment fiber (55ms - 75ms)
+  const duration = 0.062;
+  const startFreq = 2200 * pitch;
+  const endFreq = 1200 * pitch;
 
   // Sweeping friction filter simulating continuous stroke
-  createSweptParchmentFriction(ctx, dest, now, volume * 0.42, duration, startFreq, endFreq, 2.0);
+  createSweptParchmentFriction(ctx, dest, now, volume * 0.85, duration, startFreq, endFreq, 2.0);
 
-  // Soft parchment pad thud
+  // Soft parchment pad & desk thud
   const osc = ctx.createOscillator();
   const oscGain = ctx.createGain();
   osc.type = "sine";
   osc.frequency.setValueAtTime(120 * pitch, now);
-  osc.frequency.exponentialRampToValueAtTime(50, now + duration);
+  osc.frequency.exponentialRampToValueAtTime(45, now + duration);
 
-  const thudVol = volume * 0.12;
+  const thudVol = volume * 0.28;
   oscGain.gain.setValueAtTime(thudVol, now);
   oscGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
@@ -321,21 +323,21 @@ function playQuillEnter(
   volume: number,
   pitch: number,
 ): void {
-  // Calligraphic line flourish stroke (quick ascending sweep then release)
-  const duration = 0.048;
-  const startFreq = 1600 * pitch;
-  const endFreq = 2800 * pitch;
+  // Calligraphic flourish stroke (ascending ink sweep and tactile release)
+  const duration = 0.055;
+  const startFreq = 1500 * pitch;
+  const endFreq = 3000 * pitch;
 
-  createSweptParchmentFriction(ctx, dest, now, volume * 0.45, duration, startFreq, endFreq, 2.8);
+  createSweptParchmentFriction(ctx, dest, now, volume * 0.9, duration, startFreq, endFreq, 2.6);
 
   // Quill shaft subtle resonance
   const osc = ctx.createOscillator();
   const oscGain = ctx.createGain();
   osc.type = "triangle";
-  osc.frequency.setValueAtTime(210 * pitch, now);
-  osc.frequency.exponentialRampToValueAtTime(90, now + duration);
+  osc.frequency.setValueAtTime(220 * pitch, now);
+  osc.frequency.exponentialRampToValueAtTime(80, now + duration);
 
-  const shaftVol = volume * 0.1;
+  const shaftVol = volume * 0.25;
   oscGain.gain.setValueAtTime(shaftVol, now);
   oscGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
@@ -353,10 +355,10 @@ function playQuillBackspace(
   volume: number,
   pitch: number,
 ): void {
-  // Quick, shorter scrape
-  const duration = 0.02;
-  const centerFreq = 2000 * pitch;
-  createParchmentFriction(ctx, dest, now, volume * 0.32, duration, centerFreq, 3.0);
+  // Quick scraping scratch
+  const duration = 0.024;
+  const centerFreq = 2200 * pitch;
+  createParchmentFriction(ctx, dest, now, volume * 0.65, duration, centerFreq, 2.6);
 }
 
 /**
