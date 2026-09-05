@@ -622,16 +622,14 @@ function App() {
         handleExitZenMode();
         return;
       }
-      if (mod && e.shiftKey && (e.key === "z" || e.key === "Z")) {
-        e.preventDefault();
-        handleToggleZenMode();
-        return;
-      }
       if (!inFormField && mod && !e.shiftKey && (e.key === "z" || e.key === "Z")) {
         e.preventDefault();
         handleUndo();
       }
-      else if (!inFormField && mod && (e.key === "y" || e.key === "Y")) { e.preventDefault(); handleRedo(); }
+      else if (!inFormField && mod && ((e.shiftKey && (e.key === "z" || e.key === "Z")) || e.key === "y" || e.key === "Y")) {
+        e.preventDefault();
+        handleRedo();
+      }
       else if (mod && e.key === "n") { e.preventDefault(); handleNewFile(); }
       else if (mod && e.key === "o") { e.preventDefault(); handleOpenFile(); }
       else if (mod && e.key === "s") {

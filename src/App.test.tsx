@@ -35,15 +35,16 @@ describe("App mode toggle (Cmd+Shift+M)", () => {
 });
 
 describe("Zen Mode", () => {
-  it("toggles zen mode on Cmd+Shift+Z and exits on Esc", async () => {
+  it("enters zen mode via TitleBar button and exits on Esc", async () => {
     const { container } = render(<App />);
 
     // Initially not in zen mode
     expect(screen.queryByTestId("zen-mode-exit-btn")).not.toBeInTheDocument();
     expect(container.querySelector(".zen-mode-layout")).not.toBeInTheDocument();
 
-    // Trigger Cmd+Shift+Z
-    fireEvent.keyDown(window, { key: "Z", metaKey: true, shiftKey: true });
+    // Click Zen mode button
+    const zenBtn = screen.getByTitle(/Zen mode/i);
+    fireEvent.click(zenBtn);
     expect(screen.getByTestId("zen-mode-exit-btn")).toBeInTheDocument();
     expect(container.querySelector(".zen-mode-layout")).toBeInTheDocument();
 
@@ -69,7 +70,8 @@ describe("Zen Mode", () => {
     render(<App />);
 
     // Enter Zen mode
-    fireEvent.keyDown(window, { key: "Z", metaKey: true, shiftKey: true });
+    const zenBtn = screen.getByTitle(/Zen mode/i);
+    fireEvent.click(zenBtn);
     expect(screen.getByTestId("zen-mode-exit-btn")).toBeInTheDocument();
 
     // Simulate OS fullscreen exit (document.fullscreenElement is null)
@@ -89,7 +91,8 @@ describe("Zen Mode", () => {
     render(<App />);
 
     // Enter Zen mode
-    fireEvent.keyDown(window, { key: "Z", metaKey: true, shiftKey: true });
+    const zenBtn = screen.getByTitle(/Zen mode/i);
+    fireEvent.click(zenBtn);
     const exitBtn = screen.getByTestId("zen-mode-exit-btn");
     expect(exitBtn).toBeInTheDocument();
 

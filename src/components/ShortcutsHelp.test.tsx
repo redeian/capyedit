@@ -53,10 +53,4 @@ describe("ShortcutsHelp", () => {
     render(<ShortcutsHelp open={true} onClose={vi.fn()} />);
     expect(screen.getByText(/click outside to close/)).toBeInTheDocument();
   });
-
-  it("displays Zen mode shortcut", () => {
-    render(<ShortcutsHelp open={true} onClose={vi.fn()} />);
-    expect(screen.getByText("Toggle Zen mode")).toBeInTheDocument();
-    expect(screen.getByText("⌘⇧Z")).toBeInTheDocument();
-  });
 });

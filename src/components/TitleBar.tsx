@@ -162,7 +162,7 @@ export const TitleBar = memo(function TitleBar({
         <button
           onClick={onToggleZenMode}
           className="p-1.5 rounded hover:bg-black/5 transition-colors"
-          title="Zen mode (Cmd+Shift+Z)"
+          title="Zen mode"
         >
           <Focus size={16} />
         </button>
