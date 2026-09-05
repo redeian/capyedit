@@ -38,6 +38,19 @@ describe("SkyrimCompass", () => {
     expect(screen.getByText(/Dragonborn Chronicles/i)).toBeInTheDocument();
   });
 
+  it("renders realm alongside location name when realm prop is provided", () => {
+    render(
+      <SkyrimCompass
+        documentTitle="Dragonborn Chronicles"
+        locationName="Throat of the World"
+        realm="High Hrothgar"
+        visible={true}
+      />
+    );
+
+    expect(screen.getByText("Throat of the World — High Hrothgar")).toBeInTheDocument();
+  });
+
   it("renders diamond quest marker with accessible label and title", () => {
     render(
       <SkyrimCompass

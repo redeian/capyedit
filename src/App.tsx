@@ -18,7 +18,7 @@ import { useGeneralSettings } from "./hooks/useGeneralSettings";
 import { useTypingSound } from "./hooks/useTypingSound";
 import { type TypingSoundStyle } from "./lib/typingSound";
 import { useAmbientSound } from "./hooks/useAmbientSound";
-import { ZEN_SCENES } from "./lib/zenScenes";
+import { ZEN_SCENES, DEFAULT_ZEN_SCENE_ID, getZenScene } from "./lib/zenScenes";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
 import { SourceCodeEditor } from "./components/SourceCodeEditor";
@@ -126,7 +126,7 @@ function App() {
   } = useTypingSound();
 
   const [zenSceneId, setZenSceneId] = useState<string>(() => {
-    return localStorage.getItem("capyedit_zen_scene") || "forest";
+    return localStorage.getItem("capyedit_zen_scene") || DEFAULT_ZEN_SCENE_ID;
   });
 
   const {
@@ -152,7 +152,7 @@ function App() {
   }, []);
 
   const currentZenScene = useMemo(() => {
-    return ZEN_SCENES.find((s) => s.id === zenSceneId) || ZEN_SCENES[0];
+    return getZenScene(zenSceneId);
   }, [zenSceneId]);
 
   const [zenOverlayDim, setZenOverlayDim] = useState<number>(() => {

@@ -29,7 +29,7 @@ import {
   type PdfTableStyle,
 } from "../lib/pdfThemes";
 import { getThemeStylesWithCustom } from "../lib/pdfThemeStyles";
-import { ZEN_SCENES } from "../lib/zenScenes";
+import { ZEN_SCENES, DEFAULT_ZEN_SCENE_ID } from "../lib/zenScenes";
 import type { TypingSoundStyle } from "../lib/typingSound";
 import { AMBIENT_PRESETS, type AmbientSoundPreset } from "../lib/ambientSound";
 
@@ -236,7 +236,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   theme,
   onToggleTheme,
   onOpenShortcutsHelp,
-  zenSceneId = "forest",
+  zenSceneId = DEFAULT_ZEN_SCENE_ID,
   onSelectZenScene,
   ambientSoundEnabled = true,
   onToggleAmbientSound,

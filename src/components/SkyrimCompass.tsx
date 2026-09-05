@@ -3,6 +3,7 @@ import React from "react";
 export interface SkyrimCompassProps {
   documentTitle?: string;
   locationName?: string;
+  realm?: string;
   visible?: boolean;
 }
 
@@ -19,6 +20,7 @@ export interface SkyrimCompassProps {
 export const SkyrimCompass: React.FC<SkyrimCompassProps> = ({
   documentTitle = "Untitled",
   locationName = "Skyrim",
+  realm,
   visible = true,
 }) => {
   // Heading marks across the 360 compass ribbon
@@ -157,7 +159,7 @@ export const SkyrimCompass: React.FC<SkyrimCompassProps> = ({
               textShadow: "0 0 12px rgba(240, 225, 190, 0.4), 0 2px 4px rgba(0, 0, 0, 0.9)",
             }}
           >
-            {locationName}
+            {locationName}{realm ? ` — ${realm}` : ""}
           </span>
           {/* Right Nordic Wing Divider */}
           <div
