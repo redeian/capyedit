@@ -9,6 +9,10 @@ beforeAll(() => {
     configurable: true,
     value: () => [{ width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 }],
   });
+
+  vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+    Promise.resolve(new Response(JSON.stringify({ models: [] }), { status: 200 }))
+  );
 });
 
 // The raw source editor carries `font-mono`; the rich WYSIWYG editor does not.
@@ -110,4 +114,87 @@ describe("Zen Mode", () => {
     vi.useRealTimers();
   });
 });
+
+describe("AI Chat Sidebar integration", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    if (!window.HTMLElement.prototype.scrollIntoView) {
+      window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    }
+  });
+
+  it("toggles AI chat sidebar via TitleBar button and persists state to localStorage", async () => {
+    render(<App />);
+
+    // Initially hidden
+    expect(screen.queryByTestId("ai-chat-sidebar-container")).not.toBeInTheDocument();
+
+    // Click TitleBar AI Assistant button
+    const aiBtn = screen.getByTitle("AI Assistant (Cmd+J)");
+    fireEvent.click(aiBtn);
+
+    expect(screen.getByTestId("ai-chat-sidebar-container")).toBeInTheDocument();
+    expect(localStorage.getItem("capyedit_ai_panel_visible")).toBe("true");
+
+    // Click again to toggle off
+    fireEvent.click(aiBtn);
+    expect(screen.queryByTestId("ai-chat-sidebar-container")).not.toBeInTheDocument();
+    expect(localStorage.getItem("capyedit_ai_panel_visible")).toBe("false");
+  });
+
+  it("toggles AI chat sidebar via keyboard shortcuts (Cmd+J, Ctrl+J, Cmd+Shift+/)", async () => {
+    render(<App />);
+
+    expect(screen.queryByTestId("ai-chat-sidebar-container")).not.toBeInTheDocument();
+
+    // Toggle on with Cmd+J
+    fireEvent.keyDown(window, { key: "j", metaKey: true });
+    expect(screen.getByTestId("ai-chat-sidebar-container")).toBeInTheDocument();
+
+    // Toggle off with Cmd+J
+    fireEvent.keyDown(window, { key: "j", metaKey: true });
+    expect(screen.queryByTestId("ai-chat-sidebar-container")).not.toBeInTheDocument();
+
+    // Toggle on with Ctrl+J
+    fireEvent.keyDown(window, { key: "j", ctrlKey: true });
+    expect(screen.getByTestId("ai-chat-sidebar-container")).toBeInTheDocument();
+
+    // Toggle off with Cmd+Shift+/
+    fireEvent.keyDown(window, { key: "/", metaKey: true, shiftKey: true });
+    expect(screen.queryByTestId("ai-chat-sidebar-container")).not.toBeInTheDocument();
+  });
+
+  it("renders ai-chat-sidebar-container on the right side of the workspace when aiPanelVisible is true", () => {
+    localStorage.setItem("capyedit_ai_panel_visible", "true");
+    render(<App />);
+
+    const container = screen.getByTestId("ai-chat-sidebar-container");
+    expect(container).toBeInTheDocument();
+    expect(container.tagName.toLowerCase()).toBe("aside");
+    expect(container.className).toContain("w-80");
+    expect(container.className).toContain("border-l");
+  });
+
+  it("hides AIChatSidebar when Zen Mode is entered and restores it when exiting Zen Mode", async () => {
+    localStorage.setItem("capyedit_ai_panel_visible", "true");
+    render(<App />);
+
+    // Initially visible
+    expect(screen.getByTestId("ai-chat-sidebar-container")).toBeInTheDocument();
+
+    // Enter Zen Mode
+    const zenBtn = screen.getByTitle(/Zen mode/i);
+    fireEvent.click(zenBtn);
+
+    // AI sidebar should be hidden in Zen Mode
+    expect(screen.queryByTestId("ai-chat-sidebar-container")).not.toBeInTheDocument();
+
+    // Exit Zen Mode with Escape
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    // AI sidebar should be restored
+    expect(screen.getByTestId("ai-chat-sidebar-container")).toBeInTheDocument();
+  });
+});
+
 

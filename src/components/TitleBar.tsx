@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, memo } from "react";
-import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, HelpCircle, Bot, Settings, Presentation, FileType2, Focus } from "lucide-react";
+import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, HelpCircle, Bot, Settings, Presentation, FileType2, Focus, Sparkles } from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
 
 interface TitleBarProps {
@@ -13,6 +13,8 @@ interface TitleBarProps {
   onExportPptx: () => void;
   onToggleSidebar: () => void;
   sidebarVisible: boolean;
+  onToggleAiPanel?: () => void;
+  aiPanelOpen?: boolean;
   rawMode: boolean;
   onToggleRawMode: () => void;
   /** Show the Visual/Source toggle. Hidden for non-markdown (code/data) files. */
@@ -37,6 +39,8 @@ export const TitleBar = memo(function TitleBar({
   onExportPptx,
   onToggleSidebar,
   sidebarVisible,
+  onToggleAiPanel,
+  aiPanelOpen = false,
   rawMode,
   onToggleRawMode,
   canToggleSource = true,
@@ -203,6 +207,14 @@ export const TitleBar = memo(function TitleBar({
           </button>
         </div>
         )}
+
+        <button
+          onClick={onToggleAiPanel}
+          className={`p-1.5 rounded hover:bg-black/5 transition-colors ${aiPanelOpen ? "bg-black/5 text-accent" : "text-text-muted"}`}
+          title="AI Assistant (Cmd+J)"
+        >
+          <Sparkles size={16} />
+        </button>
 
         <button
           onClick={onOpenHermes}

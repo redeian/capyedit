@@ -34,6 +34,7 @@ import { ShortcutsHelp } from "./components/ShortcutsHelp";
 import { AboutDialog } from "./components/AboutDialog";
 import { PresentMode } from "./components/PresentMode";
 import { AnimatedPresence } from "./components/AnimatedPresence";
+import { AIChatSidebar, type AIBackend } from "./components/AIChatSidebar";
 // PDF export is lazy-loaded on demand to keep initial bundle small
 
 function App() {
@@ -90,6 +91,26 @@ function App() {
   const [zenMode, setZenMode] = useState(false);
   const [showZenExit, setShowZenExit] = useState(false);
   const zenExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [aiPanelVisible, setAiPanelVisible] = useState<boolean>(() => {
+    return localStorage.getItem("capyedit_ai_panel_visible") === "true";
+  });
+  const [aiBackend, setAiBackend] = useState<AIBackend>(() => {
+    return (localStorage.getItem("capyedit_ai_panel_backend") as AIBackend) || "ollama";
+  });
+
+  const handleToggleAiPanel = useCallback(() => {
+    setAiPanelVisible((prev) => {
+      const next = !prev;
+      localStorage.setItem("capyedit_ai_panel_visible", String(next));
+      return next;
+    });
+  }, []);
+
+  const handleCloseAiPanel = useCallback(() => {
+    setAiPanelVisible(false);
+    localStorage.setItem("capyedit_ai_panel_visible", "false");
+  }, []);
 
   const {
     soundEnabled: typingSoundEnabled,
@@ -641,10 +662,10 @@ function App() {
       else if (mod && e.key === "\\") { e.preventDefault(); setSidebarVisible((v) => !v); }
       else if (mod && e.key === "f") { e.preventDefault(); setFindReplaceVisible((v) => !v); }
       else if (mod && e.shiftKey && e.key === "M") { e.preventDefault(); handleToggleRawMode(); }
-      else if (mod && e.key === "j") { e.preventDefault(); setAiSettingsOpen(true); }
+      else if (mod && (e.key === "j" || e.key === "J")) { e.preventDefault(); handleToggleAiPanel(); }
       else if (mod && e.shiftKey && e.key === "/") {
         e.preventDefault();
-        setAiExpanded(true);
+        handleToggleAiPanel();
       }
       else if (mod && e.key === "/") {
         e.preventDefault();
@@ -700,7 +721,7 @@ function App() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleUndo, handleRedo, handleCloseWindow, handleCloseAllWindows, zenMode, handleToggleZenMode, handleExitZenMode]);
+  }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleUndo, handleRedo, handleCloseWindow, handleCloseAllWindows, zenMode, handleToggleZenMode, handleExitZenMode, handleToggleAiPanel]);
 
   // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
   const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo, handleRedo, handleToggleZenMode });
@@ -799,6 +820,8 @@ function App() {
           onExportPptx={handleExportPptx}
           onToggleSidebar={() => setSidebarVisible((v) => !v)}
           sidebarVisible={sidebarVisible}
+          onToggleAiPanel={handleToggleAiPanel}
+          aiPanelOpen={aiPanelVisible}
           rawMode={rawMode}
           onToggleRawMode={handleToggleRawMode}
           canToggleSource={isMarkdown}
@@ -988,7 +1011,7 @@ function App() {
             />
           </aside>
         )}
-        <div className={zenMode ? "editor-container w-full" : "flex-1 flex overflow-hidden min-w-0"}>
+        <main className={zenMode ? "editor-container w-full" : "flex-1 flex overflow-hidden min-w-0 bg-bg-editor relative"}>
           {isMarkdown ? (
             rawMode ? (
               <RawProseMirrorEditor
@@ -1029,7 +1052,49 @@ function App() {
               findCurrentIndex={findCurrentIndex}
             />
           )}
-        </div>
+        </main>
+        {!zenMode && aiPanelVisible && (
+          <aside
+            data-testid="ai-chat-sidebar-container"
+            className="w-80 lg:w-96 border-l border-border bg-bg-sidebar flex flex-col shrink-0 h-full overflow-hidden"
+          >
+            <AIChatSidebar
+              backend={aiBackend}
+              onSelectBackend={(b) => {
+                setAiBackend(b);
+                localStorage.setItem("capyedit_ai_panel_backend", b);
+              }}
+              ollamaModel={ollama.settings.model}
+              ollamaModels={ollama.models}
+              onSelectOllamaModel={ollama.selectModel}
+              ollamaStatus={ollama.connectionStatus}
+              ollamaError={ollama.connectionError}
+              webSearchEnabled={ollama.settings.webSearchEnabled}
+              onToggleWebSearch={ollama.toggleWebSearch}
+              onOllamaGenerate={ollama.generate}
+              hermesModel={hermes.settings.model}
+              hermesModels={hermes.models}
+              onSelectHermesModel={hermes.selectModel}
+              hermesStatus={hermes.connectionStatus}
+              hermesError={hermes.connectionError}
+              onHermesGenerate={hermes.generate}
+              isGenerating={ollama.isGenerating || hermes.isGenerating}
+              onCancel={() => {
+                ollama.cancel();
+                hermes.cancel();
+              }}
+              selectedText={selectedText}
+              documentContent={fileState.content}
+              onInsertAtCursor={handleInsertAtCursor}
+              onReplaceSelection={handleReplaceSelection}
+              onOpenSettings={() => {
+                setSettingsCategory(aiBackend === "hermes" ? "hermes" : "ollama");
+                setAiSettingsOpen(true);
+              }}
+              onClose={handleCloseAiPanel}
+            />
+          </aside>
+        )}
       </div>
       {isDragOver && (
         <div className="fixed inset-0 z-40 pointer-events-none flex items-center justify-center">

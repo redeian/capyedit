@@ -68,13 +68,6 @@ const QUICK_PROMPTS = [
   "Generate action items & tasks",
 ];
 
-const STATUS_COLORS: Record<string, string> = {
-  connected: "bg-emerald-500",
-  connecting: "bg-amber-500 animate-pulse",
-  error: "bg-red-500",
-  idle: "bg-gray-400",
-};
-
 export const AIChatSidebar = memo(function AIChatSidebar({
   backend,
   onSelectBackend,

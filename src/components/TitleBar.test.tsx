@@ -218,4 +218,19 @@ describe("TitleBar", () => {
     fireEvent.click(zenBtn);
     expect(onToggleZenMode).toHaveBeenCalledTimes(1);
   });
+
+  it("renders AI Assistant button and calls onToggleAiPanel when clicked", async () => {
+    const onToggleAiPanel = vi.fn();
+    render(<TitleBar {...defaultProps} onToggleAiPanel={onToggleAiPanel} />);
+    const aiBtn = screen.getByTitle("AI Assistant (Cmd+J)");
+    expect(aiBtn).toBeInTheDocument();
+    await userEvent.click(aiBtn);
+    expect(onToggleAiPanel).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies active styling when aiPanelOpen is true", () => {
+    render(<TitleBar {...defaultProps} aiPanelOpen={true} />);
+    const aiBtn = screen.getByTitle("AI Assistant (Cmd+J)");
+    expect(aiBtn.className).toContain("text-accent");
+  });
 });
