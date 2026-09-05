@@ -8,6 +8,7 @@ describe("AIChatSidebar", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
 
     if (!window.HTMLElement.prototype.scrollIntoView) {
       window.HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -265,5 +266,67 @@ describe("AIChatSidebar", () => {
     await waitFor(() => {
       expect(screen.getByText("Generated answer from Ollama")).toBeInTheDocument();
     });
+  });
+
+  it("passes full multi-turn conversation history on follow-up messages", async () => {
+    const user = userEvent.setup();
+    render(<AIChatSidebar {...defaultProps} />);
+    const textarea = screen.getByPlaceholderText(/Ask AI or give instructions/i);
+
+    // Turn 1
+    await user.type(textarea, "First question");
+    await user.click(screen.getByTitle(/Send/i));
+    await waitFor(() => {
+      expect(screen.getByText("Generated answer from Ollama")).toBeInTheDocument();
+    });
+
+    // Turn 2 (follow up)
+    await user.type(textarea, "Second follow-up question");
+    await user.click(screen.getByTitle(/Send/i));
+
+    await waitFor(() => {
+      expect(defaultProps.onOllamaGenerate).toHaveBeenCalledTimes(2);
+      const secondCallArgs = (defaultProps.onOllamaGenerate as any).mock.calls[1][0];
+      expect(secondCallArgs.messages).toBeDefined();
+      expect(secondCallArgs.messages.length).toBeGreaterThanOrEqual(3);
+      expect(secondCallArgs.messages[0].content).toContain("First question");
+      expect(secondCallArgs.messages[1].content).toBe("Generated answer from Ollama");
+      expect(secondCallArgs.messages[2].content).toContain("Second follow-up question");
+    });
+  });
+
+  it("clears chat history when clicking New chat / Clear button", async () => {
+    const user = userEvent.setup();
+    render(<AIChatSidebar {...defaultProps} />);
+    const textarea = screen.getByPlaceholderText(/Ask AI or give instructions/i);
+    await user.type(textarea, "Hello world");
+    await user.click(screen.getByTitle(/Send/i));
+
+    await waitFor(() => {
+      expect(screen.getByText("Hello world")).toBeInTheDocument();
+    });
+
+    const newChatBtn = screen.getByTitle(/New chat/i);
+    await user.click(newChatBtn);
+
+    expect(screen.queryByText("Hello world")).not.toBeInTheDocument();
+    expect(screen.getByText("Ask questions, generate ideas, or request edits without interrupting your writing.")).toBeInTheDocument();
+  });
+
+  it("deletes a single message when clicking delete action", async () => {
+    const user = userEvent.setup();
+    render(<AIChatSidebar {...defaultProps} />);
+    const textarea = screen.getByPlaceholderText(/Ask AI or give instructions/i);
+    await user.type(textarea, "Test single delete");
+    await user.click(screen.getByTitle(/Send/i));
+
+    await waitFor(() => {
+      expect(screen.getByText("Generated answer from Ollama")).toBeInTheDocument();
+    });
+
+    const deleteBtns = screen.getAllByTitle(/Delete message/i);
+    await user.click(deleteBtns[0]);
+
+    expect(screen.queryByText("Generated answer from Ollama")).not.toBeInTheDocument();
   });
 });

@@ -29,7 +29,6 @@ import { Sidebar } from "./components/Sidebar";
 import { FindReplaceBar } from "./components/FindReplaceBar";
 import { AISettingsPanel } from "./components/AISettingsPanel";
 import { AIEditToolbar } from "./components/AIEditToolbar";
-import { HermesTaskDialog } from "./components/HermesTaskDialog";
 import { ShortcutsHelp } from "./components/ShortcutsHelp";
 import { AboutDialog } from "./components/AboutDialog";
 import { PresentMode } from "./components/PresentMode";
@@ -85,7 +84,6 @@ function App() {
   const [aiExpanded, setAiExpanded] = useState(false);
   const [shortcutsHelpOpen, setShortcutsHelpOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [hermesDialogOpen, setHermesDialogOpen] = useState(false);
   const [slashMenuTrigger, setSlashMenuTrigger] = useState(0);
   const [presentMode, setPresentMode] = useState(false);
   const [zenMode, setZenMode] = useState(false);
@@ -110,6 +108,13 @@ function App() {
   const handleCloseAiPanel = useCallback(() => {
     setAiPanelVisible(false);
     localStorage.setItem("capyedit_ai_panel_visible", "false");
+  }, []);
+
+  const handleOpenHermesInSidebar = useCallback(() => {
+    setAiBackend("hermes");
+    localStorage.setItem("capyedit_ai_panel_backend", "hermes");
+    setAiPanelVisible(true);
+    localStorage.setItem("capyedit_ai_panel_visible", "true");
   }, []);
 
   const {
@@ -676,9 +681,9 @@ function App() {
         e.preventDefault();
         setShortcutsHelpOpen(true);
       }
-      else if (mod && e.shiftKey && e.key === "H") {
+      else if (mod && e.shiftKey && (e.key === "h" || e.key === "H")) {
         e.preventDefault();
-        setHermesDialogOpen(true);
+        handleOpenHermesInSidebar();
       }
       else if (mod && e.shiftKey && (e.key === "p" || e.key === "P")) {
         e.preventDefault();
@@ -768,7 +773,7 @@ function App() {
       unlistenCloseWindow = await win.listen("menu-close-window", () => h.handleCloseWindow());
       unlistenSidebar = await win.listen("menu-toggle-sidebar", () => setSidebarVisible((v) => !v));
       unlistenSource = await win.listen("menu-toggle-source", () => h.handleToggleRawMode());
-      unlistenHermes = await win.listen("menu-hermes", () => setHermesDialogOpen(true));
+      unlistenHermes = await win.listen("menu-hermes", () => handleOpenHermesInSidebar());
       unlistenAISettings = await win.listen("menu-ai-settings", () => setAiSettingsOpen(true));
       unlistenShortcuts = await win.listen("menu-shortcuts", () => setShortcutsHelpOpen(true));
       unlistenAbout = await win.listen("menu-about", () => setAboutOpen(true));
@@ -832,7 +837,7 @@ function App() {
           }}
           onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
           hermesConnected={hermes.connectionStatus === "connected"}
-          onOpenHermes={() => setHermesDialogOpen(true)}
+          onOpenHermes={handleOpenHermesInSidebar}
           onPresent={() => setPresentMode(true)}
           onToggleZenMode={handleToggleZenMode}
         />
@@ -1034,8 +1039,8 @@ function App() {
                 scrollRef={scrollContainerRef}
                 initialScrollTop={savedScrollTop}
                 slashMenuTrigger={slashMenuTrigger}
-                onOpenAI={() => setAiExpanded(true)}
-                onOpenHermes={() => setHermesDialogOpen(true)}
+                onOpenAI={handleToggleAiPanel}
+                onOpenHermes={handleOpenHermesInSidebar}
                 initialAnchor={modeAnchor}
                 onAnchorApplied={handleAnchorApplied}
               />
@@ -1134,6 +1139,7 @@ function App() {
           onInsertAtCursor={handleInsertAtCursor}
           onCancel={ollama.cancel}
           onClose={() => setAiExpanded(false)}
+          onOpenSidebar={handleToggleAiPanel}
         />
       )}
 
@@ -1206,21 +1212,6 @@ function App() {
       <AboutDialog
         open={aboutOpen}
         onClose={() => setAboutOpen(false)}
-      />
-
-      {/* Hermes Task Dialog */}
-      <HermesTaskDialog
-        open={hermesDialogOpen}
-        onClose={() => setHermesDialogOpen(false)}
-        isGenerating={hermes.isGenerating}
-        connectionStatus={hermes.connectionStatus}
-        connectionError={hermes.connectionError}
-        onConnect={hermes.connect}
-        onGenerate={hermes.generate}
-        onInsertAtCursor={handleInsertAtCursor}
-        onCancel={hermes.cancel}
-        selectedText={selectedText}
-        editorContent={fileState.content}
       />
 
       {ollama.isGenerating && (

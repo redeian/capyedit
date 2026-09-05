@@ -7,6 +7,8 @@ import {
   Globe,
   Settings,
   X,
+  Plus,
+  Trash2,
   ArrowDownToLine,
   Check,
   Copy,
@@ -37,7 +39,12 @@ export interface AIChatSidebarProps {
   ollamaError: string | null;
   webSearchEnabled: boolean;
   onToggleWebSearch: () => void;
-  onOllamaGenerate: (params: { prompt: string; system?: string; onToken?: (t: string) => void }) => Promise<string>;
+  onOllamaGenerate: (params: {
+    prompt: string;
+    system?: string;
+    messages?: { role: "system" | "user" | "assistant"; content: string }[];
+    onToken?: (t: string) => void;
+  }) => Promise<string>;
   // Hermes
   hermesModel: string;
   hermesModels: string[];
@@ -60,6 +67,8 @@ export interface AIChatSidebarProps {
   onOpenSettings: () => void;
   onClose: () => void;
 }
+
+const CHAT_STORAGE_KEY = "capyedit_ai_chat_history_v1";
 
 const QUICK_PROMPTS = [
   "Summarize this document",
@@ -94,7 +103,15 @@ export const AIChatSidebar = memo(function AIChatSidebar({
   onOpenSettings,
   onClose,
 }: AIChatSidebarProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
   const [input, setInput] = useState("");
   const [includeSelection, setIncludeSelection] = useState(true);
   const [includeDoc, setIncludeDoc] = useState(false);
@@ -108,6 +125,15 @@ export const AIChatSidebar = memo(function AIChatSidebar({
   const effectiveIsGenerating = isGenerating || isLocalGenerating;
   const activeStatus = backend === "ollama" ? ollamaStatus : hermesStatus;
   const activeError = backend === "ollama" ? ollamaError : hermesError;
+
+  // Persist chat history to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages));
+    } catch {
+      // ignore
+    }
+  }, [messages]);
 
   // Auto-scroll to bottom of chat
   useEffect(() => {
@@ -133,6 +159,20 @@ export const AIChatSidebar = memo(function AIChatSidebar({
     } catch {
       // ignore
     }
+  }, []);
+
+  const handleClearHistory = useCallback(() => {
+    setMessages([]);
+    setStreamingContent("");
+    try {
+      localStorage.removeItem(CHAT_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleDeleteMessage = useCallback((id: string) => {
+    setMessages((prev) => prev.filter((m) => m.id !== id));
   }, []);
 
   const handleSend = useCallback(
@@ -166,22 +206,23 @@ export const AIChatSidebar = memo(function AIChatSidebar({
       setIsLocalGenerating(true);
 
       try {
+        const history: { role: "system" | "user" | "assistant"; content: string }[] = messages.map((m) => ({
+          role: m.role as "user" | "assistant",
+          content: m.content,
+        }));
+        history.push({ role: "user", content: fullPrompt });
+
         let result = "";
         if (backend === "ollama") {
           result = await onOllamaGenerate({
             prompt: fullPrompt,
+            messages: history,
             onToken: (tok) => {
               result += tok;
               setStreamingContent(result);
             },
           });
         } else {
-          const history = messages.map((m) => ({
-            role: m.role as "user" | "assistant",
-            content: m.content,
-          }));
-          history.push({ role: "user", content: fullPrompt });
-
           result = await onHermesGenerate({
             prompt: fullPrompt,
             messages: history,
@@ -319,6 +360,15 @@ export const AIChatSidebar = memo(function AIChatSidebar({
             title={`Status: ${activeStatus}`}
           />
 
+          {/* New Chat / Clear buttons */}
+          <button
+            onClick={handleClearHistory}
+            className="p-1.5 rounded text-text-muted hover:bg-black/5 hover:text-text-primary transition-colors cursor-pointer"
+            title="New chat / Clear conversation"
+          >
+            <Plus size={14} />
+          </button>
+
           <button
             onClick={onOpenSettings}
             className="p-1.5 rounded text-text-muted hover:bg-black/5 transition-colors cursor-pointer"
@@ -413,6 +463,13 @@ export const AIChatSidebar = memo(function AIChatSidebar({
                   title="Retry"
                 >
                   <RotateCcw size={12} />
+                </button>
+                <button
+                  onClick={() => handleDeleteMessage(msg.id)}
+                  className="p-1 rounded hover:bg-black/5 text-text-muted hover:text-rose-500 transition-colors cursor-pointer"
+                  title="Delete message"
+                >
+                  <Trash2 size={12} />
                 </button>
               </div>
             )}

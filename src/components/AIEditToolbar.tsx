@@ -26,6 +26,7 @@ import {
   Copy,
   Check,
   AlertCircle,
+  PanelRightOpen,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { LinkMenu } from "./LinkMenu";
@@ -48,6 +49,7 @@ interface AIEditToolbarProps {
   onInsertAtCursor: (newText: string) => void;
   onCancel: () => void;
   onClose: () => void;
+  onOpenSidebar?: () => void;
 }
 
 interface QuickAction {
@@ -132,6 +134,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
   onInsertAtCursor,
   onCancel,
   onClose,
+  onOpenSidebar,
 }: AIEditToolbarProps) {
   const [instruction, setInstruction] = useState("");
   const [iconPos, setIconPos] = useState<{ top: number; left: number } | null>(null);
@@ -622,6 +625,21 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                 <span>Web</span>
               </button>
 
+              {onOpenSidebar && (
+                <button
+                  onClick={() => {
+                    onSetExpanded(false);
+                    onOpenSidebar();
+                  }}
+                  className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors border bg-black/5 text-text-muted border-border hover:bg-black/10 hover:text-text-primary"
+                  title="Ask AI in Sidebar"
+                  onMouseDown={(e) => e.preventDefault()}
+                >
+                  <PanelRightOpen size={12} />
+                  <span>Sidebar</span>
+                </button>
+              )}
+
               <button
                 onClick={() => onSetExpanded(false)}
                 className="w-7 h-7 rounded-lg flex items-center justify-center text-text-muted hover:bg-black/5 hover:text-text-primary transition-colors active:scale-[0.97]"
@@ -1037,9 +1055,15 @@ export const AIEditToolbar = memo(function AIEditToolbar({
 
           {/* AI button */}
           <button
-            onClick={() => onSetExpanded(true)}
+            onClick={() => {
+              if (onOpenSidebar) {
+                onOpenSidebar();
+              } else {
+                onSetExpanded(true);
+              }
+            }}
             onMouseDown={(e) => e.preventDefault()}
-            title="AI edit selected text"
+            title="Ask AI in Sidebar"
             className="flex items-center justify-center w-7 h-7 rounded-md text-accent hover:bg-accent hover:text-white transition-all active:scale-[0.97]"
           >
             <Sparkles size={14} />

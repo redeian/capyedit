@@ -33,6 +33,14 @@ describe("ShortcutsHelp", () => {
     expect(screen.getByText("Open file")).toBeInTheDocument();
     expect(screen.getByText("Find & Replace")).toBeInTheDocument();
     expect(screen.getByText("Task list")).toBeInTheDocument();
+    expect(screen.getByText("Toggle AI Assistant")).toBeInTheDocument();
+    expect(screen.getByText("Open Hermes Agent in Sidebar")).toBeInTheDocument();
+  });
+
+  it("renders AI Assistant and Hermes Agent shortcut key bindings", () => {
+    render(<ShortcutsHelp open={true} onClose={vi.fn()} />);
+    expect(screen.getByText("⌘J / ⌘⇧/")).toBeInTheDocument();
+    expect(screen.getByText("⌘⇧H")).toBeInTheDocument();
   });
 
   it("calls onClose when clicking the close button", async () => {

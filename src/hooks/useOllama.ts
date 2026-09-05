@@ -8,7 +8,19 @@ interface OllamaModel {
   modified_at?: string;
 }
 
-type WebSearchProvider = "duckduckgo" | "ollama";
+export type WebSearchProvider = "duckduckgo" | "ollama";
+
+export interface OllamaChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export interface OllamaGenerateParams {
+  prompt: string;
+  system?: string;
+  messages?: OllamaChatMessage[];
+  onToken?: (token: string) => void;
+}
 
 interface OllamaSettings {
   url: string;
@@ -293,14 +305,10 @@ export function useOllama() {
     setIsGenerating(false);
   }, []);
 
-  // ── Chat: send prompt to Ollama and get response ──
+  // ── Chat: send prompt / messages to Ollama and get response ──
 
   const generate = useCallback(
-    async (params: {
-      prompt: string;
-      system?: string;
-      onToken?: (token: string) => void;
-    }): Promise<string> => {
+    async (params: OllamaGenerateParams): Promise<string> => {
       const apiUrl = settings.url.trim().replace(/\/+$/, "");
 
       if (!settings.model) {
@@ -315,15 +323,54 @@ export function useOllama() {
       setIsGenerating(true);
 
       try {
-        const resp = await fetch(`${apiUrl}/api/generate`, {
+        let systemPrompt = params.system || "";
+        let promptToSend = params.prompt;
+
+        // If web search enabled, augment context
+        if (settings.webSearchEnabled) {
+          const query = params.prompt.trim() || params.messages?.slice(-1)[0]?.content || "";
+          if (query) {
+            try {
+              const searchResults = await searchWeb(query);
+              if (searchResults) {
+                const searchContext = `[Web Search Results]:\n${searchResults}\n\nUse the above search results if helpful.`;
+                systemPrompt = systemPrompt ? `${systemPrompt}\n\n${searchContext}` : searchContext;
+              }
+            } catch {
+              // Ignore search failures and continue
+            }
+          }
+        }
+
+        const isChatMode = Array.isArray(params.messages) && params.messages.length > 0;
+        const endpoint = isChatMode ? `${apiUrl}/api/chat` : `${apiUrl}/api/generate`;
+
+        let requestBody: Record<string, any>;
+        if (isChatMode) {
+          const chatMessages: OllamaChatMessage[] = [];
+          if (systemPrompt) {
+            chatMessages.push({ role: "system", content: systemPrompt });
+          }
+          chatMessages.push(...(params.messages || []));
+
+          requestBody = {
+            model: settings.model,
+            messages: chatMessages,
+            stream: true,
+          };
+        } else {
+          requestBody = {
+            model: settings.model,
+            prompt: promptToSend,
+            system: systemPrompt,
+            stream: true,
+          };
+        }
+
+        const resp = await fetch(endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: settings.model,
-            prompt: params.prompt,
-            system: params.system || "",
-            stream: true,
-          }),
+          body: JSON.stringify(requestBody),
           signal: controller.signal,
         });
 
@@ -354,9 +401,10 @@ export function useOllama() {
             if (!trimmed) continue;
             try {
               const json = JSON.parse(trimmed);
-              if (json.response) {
-                fullText += json.response;
-                params.onToken?.(json.response);
+              const token = json.message?.content ?? json.response ?? "";
+              if (token) {
+                fullText += token;
+                params.onToken?.(token);
               }
               if (json.error) {
                 throw new Error(json.error);
@@ -371,7 +419,6 @@ export function useOllama() {
         return fullText;
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") {
-          // Cancelled by user — return empty string
           return "";
         }
         throw err;
@@ -382,7 +429,7 @@ export function useOllama() {
         setIsGenerating(false);
       }
     },
-    [settings.url, settings.model],
+    [settings.url, settings.model, settings.webSearchEnabled, searchWeb],
   );
 
   return {
