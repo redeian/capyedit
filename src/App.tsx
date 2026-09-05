@@ -18,6 +18,10 @@ import { useGeneralSettings } from "./hooks/useGeneralSettings";
 import { useTypingSound } from "./hooks/useTypingSound";
 import { type TypingSoundStyle } from "./lib/typingSound";
 import { useAmbientSound } from "./hooks/useAmbientSound";
+import { useSkyrimAudio } from "./hooks/useSkyrimAudio";
+import { skyrimAudioEngine } from "./lib/skyrimAudio";
+import { SkyrimCompass } from "./components/SkyrimCompass";
+import { SkyrimFiligreeCorner } from "./components/SkyrimFiligreeCorner";
 import { ZEN_SCENES, DEFAULT_ZEN_SCENE_ID, getZenScene } from "./lib/zenScenes";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
@@ -134,7 +138,6 @@ function App() {
     toggleAmbient,
     ambientPreset,
     updateAmbientPreset,
-    cycleAmbientPreset,
   } = useAmbientSound(zenMode);
 
   const handleSelectZenScene = useCallback((sceneId: string) => {
@@ -177,11 +180,29 @@ function App() {
     localStorage.setItem("capyedit_zen_paper_opacity", String(val));
   }, []);
 
+  const {
+    skyrimAudioEnabled,
+    toggleSkyrimAudio,
+    soundscape,
+    cycleSoundscape,
+    volume: skyrimAudioVolume,
+    updateVolume: updateSkyrimAudioVolume,
+  } = useSkyrimAudio(zenMode);
+
   const handleToggleZenMode = useCallback(() => {
-    setZenMode((prev) => !prev);
+    setZenMode((prev) => {
+      const next = !prev;
+      if (next) {
+        skyrimAudioEngine.playEnterChime();
+      } else {
+        skyrimAudioEngine.playExitSwoosh();
+      }
+      return next;
+    });
   }, []);
 
   const handleExitZenMode = useCallback(() => {
+    skyrimAudioEngine.playExitSwoosh();
     setZenMode(false);
   }, []);
 
@@ -874,24 +895,37 @@ function App() {
               className="zen-bg-image"
             />
             <div className="zen-bg-overlay" />
+
+            {/* Skyrim Top Compass HUD */}
+            <SkyrimCompass
+              documentTitle={fileState.name || "Untitled"}
+              locationName={currentZenScene.name}
+              realm={currentZenScene.realm}
+              visible={showZenExit}
+            />
+
+            {/* Quick exit button in top right */}
             <button
               data-testid="zen-mode-exit-btn"
               onClick={handleExitZenMode}
               className={`zen-exit-btn ${showZenExit ? "opacity-100" : "opacity-0 pointer-events-none"}`}
               title="Exit Zen Mode (Esc)"
             >
-              <X size={15} />
-              <span>Exit (Esc)</span>
+              <X size={14} />
+              <span>[ESC] Journal</span>
             </button>
 
-            {/* Bottom ambient controls bar */}
+            {/* Skyrim Bottom HUD bar: Skills & Inventory aesthetic */}
             <div
+              data-testid="skyrim-hud-bar"
               className={`zen-ambient-bar ${showZenExit ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"}`}
             >
+              {/* Realm / Scene cycling selector */}
               <button
+                data-testid="skyrim-scene-btn"
                 onClick={handleCycleZenScene}
                 className="zen-ambient-btn"
-                title="Change wallpaper"
+                title={`Realm: ${currentZenScene.name} (${currentZenScene.realm || "Skyrim"}). Click to travel.`}
               >
                 <Trees size={14} />
                 <span>{currentZenScene.name}</span>
@@ -899,31 +933,36 @@ function App() {
 
               <div className="zen-ambient-divider" />
 
+              {/* Soundscape audio toggle & cycling */}
               <button
-                onClick={toggleAmbient}
-                className={`zen-ambient-btn ${ambientEnabled ? "active" : ""}`}
-                title={`Nature ambience: ${ambientEnabled ? "On" : "Off"}`}
+                data-testid="skyrim-soundscape-toggle"
+                onClick={toggleSkyrimAudio}
+                className={`zen-ambient-btn ${skyrimAudioEnabled ? "active" : ""}`}
+                title={`Skyrim Soundscape: ${skyrimAudioEnabled ? "On" : "Off"}`}
               >
                 <Waves size={14} />
-                <span>Ambience: {ambientEnabled ? "On" : "Off"}</span>
+                <span>Soundscape: {skyrimAudioEnabled ? "On" : "Off"}</span>
               </button>
 
-              {ambientEnabled && (
+              {skyrimAudioEnabled && (
                 <button
-                  onClick={cycleAmbientPreset}
+                  data-testid="skyrim-soundscape-cycle"
+                  onClick={cycleSoundscape}
                   className="zen-ambient-btn capitalize"
-                  title="Click to cycle ambience (Forest, Wind, Rain, Snow)"
+                  title="Click to cycle soundscape (Throat of the World, Sovngarde, Bannered Mare, Aurora)"
                 >
-                  <span>{ambientPreset}</span>
+                  <span>{soundscape.replace(/-/g, " ")}</span>
                 </button>
               )}
 
               <div className="zen-ambient-divider" />
 
+              {/* Typing sound toggle with quill featured */}
               <button
+                data-testid="skyrim-typing-toggle"
                 onClick={toggleTypingSound}
                 className={`zen-ambient-btn ${typingSoundEnabled ? "active" : ""}`}
-                title={`Typing sound: ${typingSoundEnabled ? "On" : "Off"}`}
+                title={`Parchment Nib Typing Audio: ${typingSoundEnabled ? "On" : "Off"}`}
               >
                 {typingSoundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
                 <span>Typing: {typingSoundEnabled ? "On" : "Off"}</span>
@@ -931,18 +970,19 @@ function App() {
 
               {typingSoundEnabled && (
                 <button
+                  data-testid="skyrim-typing-style"
                   onClick={() => {
                     const styles: TypingSoundStyle[] = [
+                      "quill",
                       "typewriter",
                       "mechanical",
                       "soft",
-                      "quill",
                     ];
                     const next = styles[(styles.indexOf(typingSoundStyle) + 1) % styles.length];
                     setTypingSoundStyle(next);
                   }}
                   className="zen-ambient-btn capitalize"
-                  title="Click to cycle sound style"
+                  title="Click to cycle typing sound style"
                 >
                   <span>{typingSoundStyle}</span>
                 </button>
@@ -950,11 +990,12 @@ function App() {
 
               <div className="zen-ambient-divider" />
 
+              {/* Adjust Darkness & Parchment Opacity */}
               <div className="relative">
                 <button
                   onClick={() => setZenAdjustOpen((prev) => !prev)}
                   className={`zen-ambient-btn ${zenAdjustOpen ? "active" : ""}`}
-                  title="Adjust background darkness & paper transparency"
+                  title="Adjust Realm darkness & Ancient Parchment opacity"
                 >
                   <SlidersHorizontal size={14} />
                   <span>Adjust</span>
@@ -966,9 +1007,9 @@ function App() {
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-white/90">Darkness</span>
-                        <span className="font-mono text-white/60">{zenOverlayDim}%</span>
+                      <div className="flex items-center justify-between text-xs tracking-wider uppercase">
+                        <span className="font-semibold text-[#dfcfb0]">Darkness</span>
+                        <span className="font-mono text-[#c2b294]">{zenOverlayDim}%</span>
                       </div>
                       <input
                         type="range"
@@ -977,14 +1018,14 @@ function App() {
                         step={5}
                         value={zenOverlayDim}
                         onChange={(e) => handleUpdateZenOverlayDim(Number(e.target.value))}
-                        className="w-full h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white"
+                        className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer accent-[#dfcfb0]"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-white/90">Paper Opacity</span>
-                        <span className="font-mono text-white/60">{zenPaperOpacity}%</span>
+                      <div className="flex items-center justify-between text-xs tracking-wider uppercase">
+                        <span className="font-semibold text-[#dfcfb0]">Parchment Opacity</span>
+                        <span className="font-mono text-[#c2b294]">{zenPaperOpacity}%</span>
                       </div>
                       <input
                         type="range"
@@ -993,12 +1034,39 @@ function App() {
                         step={5}
                         value={zenPaperOpacity}
                         onChange={(e) => handleUpdateZenPaperOpacity(Number(e.target.value))}
-                        className="w-full h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-white"
+                        className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer accent-[#dfcfb0]"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs tracking-wider uppercase">
+                        <span className="font-semibold text-[#dfcfb0]">Audio Volume</span>
+                        <span className="font-mono text-[#c2b294]">{Math.round(skyrimAudioVolume * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={Math.round(skyrimAudioVolume * 100)}
+                        onChange={(e) => updateSkyrimAudioVolume(Number(e.target.value) / 100)}
+                        className="w-full h-1.5 bg-black/40 rounded-lg appearance-none cursor-pointer accent-[#dfcfb0]"
                       />
                     </div>
                   </div>
                 )}
               </div>
+
+              <div className="zen-ambient-divider" />
+
+              {/* Skyrim styled exit button */}
+              <button
+                onClick={handleExitZenMode}
+                className="zen-ambient-btn text-[#e2a878] hover:text-[#fff]"
+                title="Return to desktop editor"
+              >
+                <span>[ESC] Back</span>
+              </button>
             </div>
           </>
         )}
@@ -1015,6 +1083,14 @@ function App() {
           </aside>
         )}
         <main className={zenMode ? "editor-container w-full" : "flex-1 flex overflow-hidden min-w-0 bg-bg-editor relative"}>
+          {zenMode && (
+            <>
+              <SkyrimFiligreeCorner position="top-left" />
+              <SkyrimFiligreeCorner position="top-right" />
+              <SkyrimFiligreeCorner position="bottom-left" />
+              <SkyrimFiligreeCorner position="bottom-right" />
+            </>
+          )}
           {isMarkdown ? (
             rawMode ? (
               <RawProseMirrorEditor

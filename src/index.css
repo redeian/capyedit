@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -1178,33 +1179,86 @@ a:active {
   pointer-events: none;
 }
 
+/* ── Skyrim Elder Scrolls Zen Mode ── */
+.zen-mode-layout {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #080d14;
+  z-index: 50;
+  --zen-overlay-opacity: 0.35;
+  --zen-paper-opacity: 0.95;
+  --zen-paper-blur: 16px;
+}
+
+.zen-bg-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+  filter: brightness(0.85) contrast(1.08) saturate(1.1);
+  transition: opacity 0.5s ease-in-out;
+}
+
+.zen-bg-overlay {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(8, 12, 18, calc(var(--zen-overlay-opacity, 0.35) * 0.3)) 0%,
+    rgba(8, 12, 18, calc(var(--zen-overlay-opacity, 0.35) * 0.75)) 60%,
+    rgba(5, 8, 12, calc(var(--zen-overlay-opacity, 0.35) + 0.25)) 100%
+  );
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Ancient Skyrim Parchment Scroll / Tome editor sheet */
 .zen-mode-layout .editor-container {
   position: relative;
   z-index: 10;
-  max-width: 52rem; /* 832px */
+  max-width: 54rem; /* 864px */
   width: 90vw;
-  height: calc(100vh - 4.5rem);
-  max-height: calc(100vh - 4.5rem);
-  margin: 0 auto;
+  height: calc(100vh - 6.5rem);
+  max-height: calc(100vh - 6.5rem);
+  margin-top: 2rem;
+  margin-bottom: auto;
   display: flex;
   flex-direction: column;
-  background: rgba(255, 255, 255, var(--zen-paper-opacity, 0.95)) !important;
+  background: rgba(244, 236, 216, var(--zen-paper-opacity, 0.95)) !important;
   backdrop-filter: blur(var(--zen-paper-blur, 16px));
   -webkit-backdrop-filter: blur(var(--zen-paper-blur, 16px));
-  border: 1px solid rgba(255, 255, 255, calc(0.3 + var(--zen-paper-opacity, 0.95) * 0.4));
-  border-radius: 1.25rem;
+  border: 2px solid #5a4732;
+  border-radius: 4px;
   box-shadow: 
-    0 25px 60px -15px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(0, 0, 0, 0.08),
-    0 2px 4px 0 rgba(0, 0, 0, 0.1);
+    0 0 0 1px rgba(212, 197, 169, 0.4),
+    0 0 0 5px rgba(25, 18, 12, 0.6),
+    0 25px 60px -10px rgba(0, 0, 0, 0.85),
+    inset 0 0 60px rgba(120, 90, 50, 0.22),
+    inset 0 0 15px rgba(80, 55, 30, 0.3);
   overflow: hidden;
   box-sizing: border-box;
 }
 
 .theme-green .zen-mode-layout .editor-container {
-  background: rgba(247, 250, 247, var(--zen-paper-opacity, 0.95)) !important;
-  border-color: rgba(200, 230, 201, 0.8);
-  color: #1e2b22;
+  background: rgba(242, 238, 224, var(--zen-paper-opacity, 0.95)) !important;
+  border-color: #484b36;
+  box-shadow: 
+    0 0 0 1px rgba(200, 210, 180, 0.4),
+    0 0 0 5px rgba(18, 25, 15, 0.6),
+    0 25px 60px -10px rgba(0, 0, 0, 0.85),
+    inset 0 0 60px rgba(90, 100, 60, 0.2),
+    inset 0 0 15px rgba(60, 70, 40, 0.25);
 }
 
 .zen-mode-layout .editor-container > div {
@@ -1221,46 +1275,97 @@ a:active {
   background-color: transparent !important;
 }
 
+/* Ancient Aged Ink & Elder Scrolls Typography */
 .zen-mode-layout .ProseMirror {
-  font-size: 1.1875rem;
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, Cambria, serif;
+  font-size: 1.22rem;
   line-height: 1.85;
-  padding: 3.5rem 4rem 6rem !important;
+  padding: 3.5rem 4.5rem 6.5rem !important;
   box-sizing: border-box;
   max-width: 100%;
   min-height: 100%;
-  color: #1a1a1a !important;
+  color: #221a12 !important;
   background-color: transparent !important;
+  letter-spacing: 0.015em;
+  text-rendering: optimizeLegibility;
 }
 
 .theme-green .zen-mode-layout .ProseMirror {
-  color: #1e2b22 !important;
+  color: #1a2215 !important;
 }
 
 .zen-mode-layout .ProseMirror p {
-  margin: 0.85rem 0;
+  margin: 0.9rem 0;
   line-height: 1.85;
 }
 
-.zen-mode-layout .ProseMirror h1 { font-size: 2.25rem; margin: 2rem 0 0.75rem; font-weight: 700; }
-.zen-mode-layout .ProseMirror h2 { font-size: 1.75rem; margin: 1.75rem 0 0.75rem; font-weight: 600; }
-.zen-mode-layout .ProseMirror h3 { font-size: 1.375rem; margin: 1.5rem 0 0.5rem; font-weight: 600; }
+/* Skyrim Tome Headers with Cinzel font and wide tracking */
+.zen-mode-layout .ProseMirror h1,
+.zen-mode-layout .ProseMirror h2,
+.zen-mode-layout .ProseMirror h3,
+.zen-mode-layout .ProseMirror h4,
+.zen-mode-layout .ProseMirror h5,
+.zen-mode-layout .ProseMirror h6 {
+  font-family: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  color: #1b120c !important;
+  letter-spacing: 0.08em;
+  font-variant: small-caps;
+}
 
-/* Scrollbar within paper sheet */
+.zen-mode-layout .ProseMirror h1 {
+  font-size: 2.25rem;
+  margin: 2.2rem 0 0.85rem;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(90, 71, 50, 0.35);
+  padding-bottom: 0.4rem;
+}
+
+.zen-mode-layout .ProseMirror h2 {
+  font-size: 1.75rem;
+  margin: 1.85rem 0 0.75rem;
+  font-weight: 600;
+  border-bottom: 1px dashed rgba(90, 71, 50, 0.25);
+  padding-bottom: 0.25rem;
+}
+
+.zen-mode-layout .ProseMirror h3 {
+  font-size: 1.35rem;
+  margin: 1.5rem 0 0.5rem;
+  font-weight: 600;
+}
+
+.zen-mode-layout .ProseMirror blockquote {
+  border-left: 3px solid #8c7251;
+  padding-left: 1.25rem;
+  font-style: italic;
+  color: #3b2c1d !important;
+}
+
+.zen-mode-layout .ProseMirror code:not(pre code) {
+  background: rgba(120, 90, 50, 0.12);
+  color: #302010;
+  border: 1px solid rgba(120, 90, 50, 0.2);
+  border-radius: 3px;
+  padding: 0.15rem 0.35rem;
+}
+
+/* Scrollbar within Skyrim parchment sheet */
 .zen-mode-layout .editor-container *::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 .zen-mode-layout .editor-container *::-webkit-scrollbar-track {
-  background: transparent;
+  background: rgba(90, 71, 50, 0.05);
 }
 .zen-mode-layout .editor-container *::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.15);
-  border-radius: 9999px;
+  background: rgba(90, 71, 50, 0.3);
+  border-radius: 2px;
 }
 .zen-mode-layout .editor-container *::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.28);
+  background: rgba(90, 71, 50, 0.5);
 }
 
+/* Floating quick exit button */
 .zen-exit-btn {
   position: fixed;
   top: 1.25rem;
@@ -1268,28 +1373,32 @@ a:active {
   z-index: 50;
   display: flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 0.5rem 0.875rem;
-  border-radius: 9999px;
-  background: rgba(0, 0, 0, 0.55);
+  gap: 0.45rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 2px;
+  background: rgba(12, 16, 24, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.95);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(212, 197, 169, 0.35);
+  color: #dfcfb0;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6), inset 0 0 8px rgba(0, 0, 0, 0.5);
   cursor: pointer;
-  transition: opacity 0.3s ease, transform 0.15s ease, background 0.2s ease;
+  transition: opacity 0.3s ease, transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
 }
 
 .zen-exit-btn:hover {
-  background: rgba(0, 0, 0, 0.75);
+  background: rgba(22, 28, 42, 0.95);
   color: #ffffff;
-  transform: scale(1.03);
+  border-color: rgba(240, 230, 210, 0.7);
+  transform: scale(1.02);
 }
 
-/* Zen Mode bottom ambient controls bar */
+/* ── Skyrim Bottom HUD Bar (Skills & Inventory Style) ── */
 .zen-ambient-bar {
   position: fixed;
   bottom: 1.5rem;
@@ -1298,67 +1407,76 @@ a:active {
   z-index: 50;
   display: flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.625rem;
-  border-radius: 9999px;
-  background: rgba(15, 23, 42, 0.75);
+  gap: 0.5rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 2px;
+  background: rgba(10, 14, 22, 0.88);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(212, 197, 169, 0.35);
+  color: #dfcfb0;
+  font-family: "Cinzel", "Palatino Linotype", Georgia, serif;
+  box-shadow: 
+    0 8px 30px rgba(0, 0, 0, 0.7),
+    inset 0 0 12px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(0, 0, 0, 0.8);
   transition: opacity 0.3s ease, transform 0.2s ease;
 }
 
 .zen-ambient-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.625rem;
-  border-radius: 9999px;
+  gap: 0.4rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 2px;
   font-size: 0.75rem;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.85);
+  letter-spacing: 0.06em;
+  color: #dfcfb0;
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .zen-ambient-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(212, 197, 169, 0.12);
   color: #ffffff;
+  border-color: rgba(212, 197, 169, 0.3);
 }
 
 .zen-ambient-btn.active {
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
+  background: rgba(212, 197, 169, 0.2);
+  color: #fff8e7;
+  border-color: rgba(212, 197, 169, 0.5);
+  box-shadow: 0 0 8px rgba(220, 205, 175, 0.2);
 }
 
 .zen-ambient-divider {
   width: 1px;
-  height: 14px;
-  background-color: rgba(255, 255, 255, 0.2);
-  margin: 0 0.125rem;
+  height: 16px;
+  background: linear-gradient(180deg, transparent 0%, rgba(212, 197, 169, 0.45) 50%, transparent 100%);
+  margin: 0 0.15rem;
 }
 
 .zen-adjust-popover {
   position: absolute;
-  bottom: calc(100% + 0.75rem);
+  bottom: calc(100% + 0.85rem);
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(15, 23, 42, 0.88);
+  background: rgba(10, 14, 22, 0.95);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 1rem;
-  padding: 0.875rem 1.125rem;
-  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(212, 197, 169, 0.4);
+  border-radius: 3px;
+  padding: 1rem 1.25rem;
+  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.8), inset 0 0 16px rgba(0, 0, 0, 0.7);
   z-index: 60;
-  width: 18rem;
+  width: 19rem;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  color: #ffffff;
+  gap: 0.85rem;
+  color: #dfcfb0;
+  font-family: "Cinzel", Georgia, serif;
 }
 
