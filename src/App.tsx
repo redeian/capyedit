@@ -1,9 +1,9 @@
 import { useRef, useEffect, useCallback, useState, useMemo } from "react";
 import { X, Volume2, VolumeX, Trees, Waves, SlidersHorizontal } from "lucide-react";
 import type { Editor } from "@tiptap/react";
-import { save } from "@tauri-apps/plugin-dialog";
+import { save, confirm } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
-import type { UnlistenFn } from "@tauri-apps/api/event";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { WebviewWindow, getCurrentWebviewWindow, getAllWebviewWindows } from "@tauri-apps/api/webviewWindow";
 import { useTheme } from "./hooks/useTheme";
 import { useFileOps } from "./hooks/useFileOps";
@@ -274,7 +274,6 @@ function App() {
     const appWindow = getCurrentWebviewWindow();
     const unlisten = appWindow.onCloseRequested(async (event) => {
       if (fileState.isDirty) {
-        const { confirm } = await import("@tauri-apps/plugin-dialog");
         const confirmed = await confirm(
           "You have unsaved changes. Close anyway?",
           { title: "Unsaved Changes", kind: "warning" },
@@ -329,7 +328,6 @@ function App() {
   const handleLoadFile = useCallback(
     async (path: string) => {
       if (isDirtyRef.current) {
-        const { confirm } = await import("@tauri-apps/plugin-dialog");
         const confirmed = await confirm(
           "You have unsaved changes. Open another file anyway?",
           { title: "Unsaved Changes", kind: "warning" },
@@ -347,7 +345,6 @@ function App() {
 
   const handleOpenFile = useCallback(async () => {
     if (isDirtyRef.current) {
-      const { confirm } = await import("@tauri-apps/plugin-dialog");
       const confirmed = await confirm(
         "You have unsaved changes. Open another file anyway?",
         { title: "Unsaved Changes", kind: "warning" },
@@ -754,7 +751,6 @@ function App() {
     let unlistenRedo: UnlistenFn | undefined;
 
     const setup = async () => {
-      const { listen } = await import("@tauri-apps/api/event");
       const h = menuHandlersRef.current;
 
       // Use window-scoped listeners for per-window actions.
