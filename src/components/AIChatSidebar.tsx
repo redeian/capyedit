@@ -156,7 +156,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
       }
 
       const userMsg: ChatMessage = {
-        id: String(Date.now() + Math.random()),
+        id: String(Date.now()),
         role: "user",
         content: textToSend,
         backend,
@@ -165,8 +165,10 @@ export const AIChatSidebar = memo(function AIChatSidebar({
       };
 
       setMessages((prev) => [...prev, userMsg]);
-      setInput("");
-      if (textareaRef.current) textareaRef.current.style.height = "auto";
+      if (!customPrompt) {
+        setInput("");
+        if (textareaRef.current) textareaRef.current.style.height = "auto";
+      }
       setStreamingContent("");
       setIsLocalGenerating(true);
 
@@ -182,7 +184,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
           });
         } else {
           const history = messages.map((m) => ({
-            role: m.role as "system" | "user" | "assistant",
+            role: m.role as "user" | "assistant",
             content: m.content,
           }));
           history.push({ role: "user", content: fullPrompt });
@@ -197,20 +199,22 @@ export const AIChatSidebar = memo(function AIChatSidebar({
           });
         }
 
-        const assistantMsg: ChatMessage = {
-          id: String(Date.now() + Math.random()),
-          role: "assistant",
-          content: result,
-          backend,
-          model: backend === "ollama" ? ollamaModel : hermesModel,
-          timestamp: Date.now(),
-        };
-        setMessages((prev) => [...prev, assistantMsg]);
+        if (result.trim()) {
+          const assistantMsg: ChatMessage = {
+            id: String(Date.now() + 1),
+            role: "assistant",
+            content: result,
+            backend,
+            model: backend === "ollama" ? ollamaModel : hermesModel,
+            timestamp: Date.now(),
+          };
+          setMessages((prev) => [...prev, assistantMsg]);
+        }
+        setStreamingContent("");
       } catch {
-        // Handled via error banners
+        setStreamingContent("");
       } finally {
         setIsLocalGenerating(false);
-        setStreamingContent("");
       }
     },
     [
@@ -231,7 +235,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
 
   const handleRetry = useCallback(
     (msgIndex: number) => {
-      const prevUserMsg = [...messages.slice(0, msgIndex)].reverse().find((m) => m.role === "user");
+      const prevUserMsg = messages.slice(0, msgIndex).reverse().find((m) => m.role === "user");
       if (prevUserMsg) {
         handleSend(prevUserMsg.content);
       }
@@ -255,7 +259,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
   return (
     <div className="flex flex-col h-full bg-bg-sidebar select-none">
       {/* Top Header */}
-      <div className="px-3 py-2 border-b border-border flex items-center justify-between gap-2 bg-bg-primary/50">
+      <div className="px-3.5 py-2.5 border-b border-border flex items-center justify-between gap-2 bg-bg-primary/50 shrink-0">
         {/* Backend switcher */}
         <div className="flex items-center p-0.5 rounded-lg bg-black/5 border border-border/60">
           <button
@@ -280,27 +284,21 @@ export const AIChatSidebar = memo(function AIChatSidebar({
 
         {/* Model selector & actions */}
         <div className="flex items-center gap-1.5">
-          <div className="flex items-center gap-1">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${STATUS_COLORS[activeStatus] || "bg-gray-400"}`}
-              title={`Status: ${activeStatus}`}
-            />
-            <select
-              value={backend === "ollama" ? ollamaModel : hermesModel}
-              onChange={(e) =>
-                backend === "ollama"
-                  ? onSelectOllamaModel(e.target.value)
-                  : onSelectHermesModel(e.target.value)
-              }
-              className="px-2 py-1 rounded border border-border bg-bg-primary text-[11px] font-medium text-text-primary outline-none max-w-[110px] truncate cursor-pointer"
-            >
-              {(backend === "ollama" ? ollamaModels : hermesModels).map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            value={backend === "ollama" ? ollamaModel : hermesModel}
+            onChange={(e) =>
+              backend === "ollama"
+                ? onSelectOllamaModel(e.target.value)
+                : onSelectHermesModel(e.target.value)
+            }
+            className="px-2 py-1 rounded border border-border bg-bg-primary text-[11px] font-medium text-text-primary outline-none max-w-[110px] truncate cursor-pointer"
+          >
+            {(backend === "ollama" ? ollamaModels : hermesModels).map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
 
           {backend === "ollama" && (
             <button
@@ -313,6 +311,20 @@ export const AIChatSidebar = memo(function AIChatSidebar({
               <Globe size={14} />
             </button>
           )}
+
+          {/* Connection status indicator dot */}
+          <div
+            className={`w-2 h-2 rounded-full ${
+              activeStatus === "connected"
+                ? "bg-emerald-500"
+                : activeStatus === "connecting"
+                ? "bg-amber-500 animate-pulse"
+                : activeStatus === "error"
+                ? "bg-rose-500"
+                : "bg-slate-400"
+            }`}
+            title={`Status: ${activeStatus}`}
+          />
 
           <button
             onClick={onOpenSettings}
@@ -366,7 +378,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
             className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
           >
             <div
-              className={`rounded-xl px-3.5 py-2.5 text-xs max-w-[92%] break-words whitespace-pre-wrap ${
+              className={`rounded-xl px-3.5 py-2.5 text-xs max-w-[92%] break-words whitespace-pre-wrap select-text ${
                 msg.role === "user"
                   ? "bg-accent text-white"
                   : "bg-bg-primary border border-border text-text-primary shadow-xs"
