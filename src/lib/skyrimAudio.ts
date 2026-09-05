@@ -77,7 +77,8 @@ export class SkyrimAudioEngine {
   private masterGain: GainNode | null = null;
   private isRunning = false;
   private activeNodes: AudioNode[] = [];
-  private activeIntervals: Array<ReturnType<typeof setInterval> | ReturnType<typeof setTimeout>> = [];
+  private activeIntervals: Array<ReturnType<typeof setInterval>> = [];
+  private crackleTimer: ReturnType<typeof setTimeout> | null = null;
   private currentPreset: SkyrimSoundscapePreset = "throat-of-the-world";
   private targetVolume = 0.35;
 
@@ -121,8 +122,9 @@ export class SkyrimAudioEngine {
 
   public setVolume(volume: number): void {
     this.targetVolume = Math.max(0, Math.min(1, volume));
-    if (this.masterGain && audioCtx) {
-      this.masterGain.gain.linearRampToValueAtTime(this.targetVolume, audioCtx.currentTime + 0.3);
+    const ctx = getAudioContext();
+    if (this.masterGain && ctx) {
+      this.masterGain.gain.linearRampToValueAtTime(this.targetVolume, ctx.currentTime + 0.3);
     }
   }
 
@@ -225,9 +227,12 @@ export class SkyrimAudioEngine {
   }
 
   private clearIntervals(): void {
+    if (this.crackleTimer !== null) {
+      clearTimeout(this.crackleTimer);
+      this.crackleTimer = null;
+    }
     for (const item of this.activeIntervals) {
-      clearInterval(item as unknown as number);
-      clearTimeout(item as unknown as number);
+      clearInterval(item);
     }
     this.activeIntervals = [];
   }
@@ -447,8 +452,7 @@ export class SkyrimAudioEngine {
       crackleOsc.stop(now + 0.08);
 
       const nextDelay = 120 + Math.random() * 450;
-      const timer = setTimeout(triggerCrackle, nextDelay);
-      this.activeIntervals.push(timer);
+      this.crackleTimer = setTimeout(triggerCrackle, nextDelay);
     };
 
     triggerCrackle();
