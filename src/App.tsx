@@ -1,5 +1,5 @@
 import { useRef, useEffect, useCallback, useState, useMemo } from "react";
-import { X, Volume2, VolumeX, Trees, Waves, SlidersHorizontal } from "lucide-react";
+import { X, Volume2, VolumeX, Trees, Waves, SlidersHorizontal, Settings } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { save, confirm } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
@@ -169,6 +169,7 @@ function App() {
   });
 
   const [zenAdjustOpen, setZenAdjustOpen] = useState(false);
+  const [zenSettingsOpen, setZenSettingsOpen] = useState(false);
 
   const handleUpdateZenOverlayDim = useCallback((val: number) => {
     setZenOverlayDim(val);
@@ -190,6 +191,7 @@ function App() {
   } = useSkyrimAudio(zenMode);
 
   const handleToggleZenMode = useCallback(() => {
+    setZenSettingsOpen(false);
     setZenMode((prev) => {
       const next = !prev;
       if (next) {
@@ -202,6 +204,7 @@ function App() {
   }, []);
 
   const handleExitZenMode = useCallback(() => {
+    setZenSettingsOpen(false);
     skyrimAudioEngine.playExitSwoosh();
     setZenMode(false);
   }, []);
@@ -904,21 +907,32 @@ function App() {
               visible={showZenExit}
             />
 
-            {/* Quick exit button in top right */}
-            <button
-              data-testid="zen-mode-exit-btn"
-              onClick={handleExitZenMode}
-              className={`zen-exit-btn ${showZenExit ? "opacity-100" : "opacity-0 pointer-events-none"}`}
-              title="Exit Zen Mode (Esc)"
-            >
-              <X size={14} />
-              <span>[ESC] Journal</span>
-            </button>
+            {/* Quick action buttons in top right */}
+            <div className={`zen-top-actions ${showZenExit ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+              <button
+                data-testid="zen-settings-toggle"
+                onClick={() => setZenSettingsOpen((prev) => !prev)}
+                className={`zen-ambient-btn ${zenSettingsOpen ? "active" : ""}`}
+                title="Zen Mode Settings"
+              >
+                <Settings size={13} />
+                <span>Settings</span>
+              </button>
+              <button
+                data-testid="zen-mode-exit-btn"
+                onClick={handleExitZenMode}
+                className="zen-ambient-btn text-[#e2a878] hover:text-[#fff]"
+                title="Exit Zen Mode (Esc)"
+              >
+                <X size={13} />
+                <span>[ESC] Journal</span>
+              </button>
+            </div>
 
             {/* Skyrim Bottom HUD bar: Skills & Inventory aesthetic */}
             <div
               data-testid="skyrim-hud-bar"
-              className={`zen-ambient-bar ${showZenExit ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2 pointer-events-none"}`}
+              className={`zen-ambient-bar ${showZenExit && zenSettingsOpen ? "opacity-100 translate-y-0 pointer-events-auto" : "opacity-0 translate-y-2 pointer-events-none"}`}
             >
               {/* Realm / Scene cycling selector */}
               <button
@@ -1197,7 +1211,7 @@ function App() {
       {isMarkdown && !rawMode && (
         <AIEditToolbar
           editor={editor}
-          isVisible={aiToolbarVisible}
+          isVisible={aiToolbarVisible && (!zenMode || zenSettingsOpen)}
           expanded={aiExpanded}
           onSetExpanded={setAiExpanded}
           selectedText={selectedText}

@@ -58,14 +58,28 @@ describe("Zen Mode", () => {
 
     expect(chimeSpy).toHaveBeenCalled();
     expect(screen.getByTestId("zen-mode-exit-btn")).toBeInTheDocument();
+    expect(screen.getByTestId("zen-settings-toggle")).toBeInTheDocument();
     expect(screen.getByTestId("skyrim-compass-hud")).toBeInTheDocument();
-    expect(screen.getByTestId("skyrim-hud-bar")).toBeInTheDocument();
+    expect(screen.getByTestId("skyrim-hud-bar")).toHaveClass("opacity-0");
     expect(container.querySelector(".zen-mode-layout")).toBeInTheDocument();
+
+    // Trigger mouse move to ensure top actions and HUD are visible
+    fireEvent.mouseMove(container.querySelector(".zen-mode-layout")!);
+
+    // Clicking Settings toggle makes the Skyrim HUD bar visible
+    const settingsToggle = screen.getByTestId("zen-settings-toggle");
+    fireEvent.click(settingsToggle);
+    expect(screen.getByTestId("skyrim-hud-bar")).toHaveClass("opacity-100");
+
+    // Clicking Settings toggle again hides it
+    fireEvent.click(settingsToggle);
+    expect(screen.getByTestId("skyrim-hud-bar")).toHaveClass("opacity-0");
 
     // Trigger Esc
     fireEvent.keyDown(window, { key: "Escape" });
     expect(swooshSpy).toHaveBeenCalled();
     expect(screen.queryByTestId("zen-mode-exit-btn")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("zen-settings-toggle")).not.toBeInTheDocument();
     expect(screen.queryByTestId("skyrim-compass-hud")).not.toBeInTheDocument();
     expect(container.querySelector(".zen-mode-layout")).not.toBeInTheDocument();
   });
@@ -104,7 +118,7 @@ describe("Zen Mode", () => {
     });
   });
 
-  it("shows exit button and Skyrim HUD on mouse move in zen mode and fades after timeout", async () => {
+  it("shows top actions on mouse move in zen mode and fades after timeout", async () => {
     vi.useFakeTimers();
     render(<App />);
 
@@ -112,21 +126,24 @@ describe("Zen Mode", () => {
     const zenBtn = screen.getByTitle(/Zen mode/i);
     fireEvent.click(zenBtn);
     const exitBtn = screen.getByTestId("zen-mode-exit-btn");
+    const settingsToggle = screen.getByTestId("zen-settings-toggle");
     const compass = screen.getByTestId("skyrim-compass-hud");
+    const topActions = exitBtn.closest(".zen-top-actions")!;
     expect(exitBtn).toBeInTheDocument();
+    expect(settingsToggle).toBeInTheDocument();
     expect(compass).toBeInTheDocument();
 
     // Trigger mouse move on zen layout
     const zenLayout = screen.getByTestId("zen-mode-layout");
     fireEvent.mouseMove(zenLayout);
-    expect(exitBtn.className).toContain("opacity-100");
+    expect(topActions.className).toContain("opacity-100");
     expect(compass.className).toContain("opacity-100");
 
     // Advance timer by 2500ms
     act(() => {
       vi.advanceTimersByTime(2500);
     });
-    expect(exitBtn.className).toContain("opacity-0");
+    expect(topActions.className).toContain("opacity-0");
     expect(compass.className).toContain("opacity-0");
 
     vi.useRealTimers();
