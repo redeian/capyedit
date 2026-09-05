@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, memo } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo, memo } from "react";
 import {
   Sparkles,
   Bot,
@@ -232,6 +232,58 @@ const QUICK_PROMPTS = [
   "Generate action items & tasks",
 ];
 
+const getCommandIcon = (command: string) => {
+  switch (command) {
+    case "/mermaid":
+      return Workflow;
+    case "/translate":
+      return Globe;
+    case "/improve":
+      return Sparkles;
+    case "/fix":
+      return Wand2;
+    case "/concise":
+      return Sparkles;
+    case "/expand":
+      return FileText;
+    case "/organize":
+      return List;
+    case "/summarize":
+      return FileText;
+    case "@selection":
+      return Paperclip;
+    case "@document":
+      return FileText;
+    case "@hermes":
+      return Bot;
+    case "@ollama":
+      return Sparkles;
+    default:
+      return Sparkles;
+  }
+};
+
+interface TriggerInfo {
+  trigger: "/" | "@";
+  query: string;
+  triggerIndex: number;
+}
+
+function getTriggerInfo(text: string, cursor: number | null): TriggerInfo | null {
+  const activeCursor = cursor !== null && cursor !== undefined ? cursor : text.length;
+  const textBeforeCursor = text.slice(0, activeCursor);
+  const match = textBeforeCursor.match(/(?:^|\s)([/@])([^\s]*)$/);
+  if (!match) return null;
+
+  const trigger = match[1] as "/" | "@";
+  const query = match[2];
+  const matchStart = match.index ?? 0;
+  const isLeadingSpace = /\s/.test(textBeforeCursor[matchStart]);
+  const triggerIndex = isLeadingSpace ? matchStart + 1 : matchStart;
+
+  return { trigger, query, triggerIndex };
+}
+
 export const AIChatSidebar = memo(function AIChatSidebar({
   backend,
   onSelectBackend,
@@ -274,8 +326,16 @@ export const AIChatSidebar = memo(function AIChatSidebar({
   const [streamingContent, setStreamingContent] = useState<string>("");
   const [isLocalGenerating, setIsLocalGenerating] = useState(false);
 
+  // Autocomplete popover state
+  const [cursorPos, setCursorPos] = useState<number | null>(null);
+  const [isAutocompleteDismissed, setIsAutocompleteDismissed] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const highlightedItemRef = useRef<HTMLButtonElement>(null);
 
   const effectiveIsGenerating = isGenerating || isLocalGenerating;
   const activeStatus = backend === "ollama" ? ollamaStatus : hermesStatus;
@@ -295,13 +355,34 @@ export const AIChatSidebar = memo(function AIChatSidebar({
     messagesEndRef.current?.scrollIntoView?.({ behavior: "smooth" });
   }, [messages, streamingContent]);
 
-  // Adjust textarea height dynamically
+  // Close autocomplete on click outside composer
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (composerRef.current && !composerRef.current.contains(e.target as Node)) {
+        setIsAutocompleteDismissed(true);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  // Adjust textarea height dynamically & track cursor for autocomplete
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setInput(e.target.value);
+    setCursorPos(e.target.selectionStart);
+    setIsAutocompleteDismissed(false);
+    setHighlightedIndex(0);
+
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
       textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 160)}px`;
     }
+  };
+
+  const handleSelectionChange = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
+    setCursorPos(e.currentTarget.selectionStart);
   };
 
   const handleCopy = useCallback(async (id: string, text: string) => {
@@ -455,7 +536,141 @@ export const AIChatSidebar = memo(function AIChatSidebar({
     [effectiveIsGenerating, selectedText, handleSend],
   );
 
+  const currentCursor =
+    cursorPos !== null ? cursorPos : (textareaRef.current ? textareaRef.current.selectionStart : input.length);
+  const triggerInfo = getTriggerInfo(input, currentCursor);
+
+  const filteredItems: (SlashCommand | MentionCommand)[] = useMemo(() => {
+    if (!triggerInfo) return [];
+    const q = triggerInfo.query.toLowerCase().trim();
+
+    if (triggerInfo.trigger === "/") {
+      if (!q) return SLASH_COMMANDS;
+      return SLASH_COMMANDS.filter((cmd) => {
+        const id = cmd.command.replace(/^\//, "").toLowerCase();
+        const command = cmd.command.toLowerCase();
+        const label = cmd.label.toLowerCase();
+        const desc = cmd.description.toLowerCase();
+        return id.includes(q) || command.includes(q) || label.includes(q) || desc.includes(q);
+      });
+    } else {
+      if (!q) return MENTION_COMMANDS;
+      return MENTION_COMMANDS.filter((cmd) => {
+        const id = cmd.command.replace(/^@/, "").toLowerCase();
+        const command = cmd.command.toLowerCase();
+        const label = cmd.label.toLowerCase();
+        const desc = cmd.description.toLowerCase();
+        return id.includes(q) || command.includes(q) || label.includes(q) || desc.includes(q);
+      });
+    }
+  }, [triggerInfo]);
+
+  const isPopoverOpen = Boolean(
+    triggerInfo && !isAutocompleteDismissed && filteredItems.length > 0
+  );
+
+  const safeHighlightedIndex =
+    filteredItems.length > 0 ? Math.min(Math.max(0, highlightedIndex), filteredItems.length - 1) : 0;
+
+  useEffect(() => {
+    setHighlightedIndex(0);
+  }, [triggerInfo?.trigger, triggerInfo?.query]);
+
+  useEffect(() => {
+    if (highlightedItemRef.current) {
+      highlightedItemRef.current.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [safeHighlightedIndex]);
+
+  const handleSelectAutocomplete = useCallback(
+    (item: SlashCommand | MentionCommand) => {
+      if (!triggerInfo) return;
+      const { trigger, query, triggerIndex } = triggerInfo;
+      setIsAutocompleteDismissed(true);
+
+      if (trigger === "/") {
+        const slashCmd = item as SlashCommand;
+        if (selectedText && selectedText.trim()) {
+          setInput("");
+          if (textareaRef.current) textareaRef.current.style.height = "auto";
+          handleSend(slashCmd.prompt, true);
+        } else {
+          const before = input.slice(0, triggerIndex);
+          const after = input.slice(triggerIndex + 1 + query.length);
+          const newInput = before + slashCmd.prompt + after;
+          setInput(newInput);
+          if (textareaRef.current) {
+            textareaRef.current.focus();
+            textareaRef.current.style.height = "auto";
+            textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 160)}px`;
+          }
+        }
+      } else {
+        const mentionCmd = item as MentionCommand;
+        if (mentionCmd.command === "@selection") {
+          setIncludeSelection(true);
+        } else if (mentionCmd.command === "@document") {
+          setIncludeDoc(true);
+        } else if (mentionCmd.command === "@hermes") {
+          onSelectBackend("hermes");
+        } else if (mentionCmd.command === "@ollama") {
+          onSelectBackend("ollama");
+        }
+
+        const before = input.slice(0, triggerIndex);
+        let after = input.slice(triggerIndex + 1 + query.length);
+        if (before.endsWith(" ") && after.startsWith(" ")) {
+          after = after.slice(1);
+        } else if (!before && after.startsWith(" ")) {
+          after = after.slice(1);
+        }
+        const newInput = before + after;
+        setInput(newInput);
+        if (textareaRef.current) {
+          textareaRef.current.focus();
+          textareaRef.current.style.height = "auto";
+          textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 160)}px`;
+        }
+      }
+    },
+    [
+      triggerInfo,
+      selectedText,
+      input,
+      handleSend,
+      setIncludeSelection,
+      setIncludeDoc,
+      onSelectBackend,
+    ],
+  );
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isPopoverOpen && filteredItems.length > 0) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setHighlightedIndex((prev) => (prev + 1) % filteredItems.length);
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setHighlightedIndex((prev) => (prev - 1 + filteredItems.length) % filteredItems.length);
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        const itemToSelect = filteredItems[safeHighlightedIndex] ?? filteredItems[0];
+        if (itemToSelect) {
+          handleSelectAutocomplete(itemToSelect);
+        }
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setIsAutocompleteDismissed(true);
+        return;
+      }
+    }
+
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSend();
@@ -697,7 +912,59 @@ export const AIChatSidebar = memo(function AIChatSidebar({
       </div>
 
       {/* Input Composer */}
-      <div className="p-3 border-t border-border bg-bg-primary space-y-2">
+      <div ref={composerRef} className="p-3 border-t border-border bg-bg-primary space-y-2 relative">
+        {/* Autocomplete Popover */}
+        {isPopoverOpen && (
+          <div
+            ref={popoverRef}
+            data-testid="autocomplete-popover"
+            role="listbox"
+            className="absolute bottom-full left-3 right-3 mb-1.5 max-h-60 overflow-y-auto rounded-xl border border-border bg-bg-sidebar shadow-xl z-30 py-1"
+          >
+            <div className="px-2.5 py-1 text-[10px] font-semibold tracking-wider text-text-muted uppercase border-b border-border/50 mb-1">
+              {triggerInfo?.trigger === "/" ? "Slash Commands" : "Mentions & Context"}
+            </div>
+            {filteredItems.map((item, index) => {
+              const isHighlighted = index === safeHighlightedIndex;
+              const Icon = getCommandIcon(item.command);
+              const itemKey = item.command.replace(/^[/@]/, "");
+              return (
+                <button
+                  key={item.command}
+                  ref={isHighlighted ? highlightedItemRef : undefined}
+                  data-testid={`autocomplete-item-${itemKey}`}
+                  role="option"
+                  aria-selected={isHighlighted}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => handleSelectAutocomplete(item)}
+                  onMouseEnter={() => setHighlightedIndex(index)}
+                  className={`w-full text-left px-2.5 py-1.5 flex items-center justify-between gap-2 transition-colors cursor-pointer rounded-lg mx-auto ${
+                    isHighlighted
+                      ? "bg-accent/15 text-accent font-medium"
+                      : "text-text-primary hover:bg-black/5 dark:hover:bg-white/5"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`p-1 rounded-md shrink-0 ${
+                        isHighlighted ? "bg-accent/20 text-accent" : "bg-black/5 dark:bg-white/5 text-text-muted"
+                      }`}
+                    >
+                      <Icon size={12} />
+                    </span>
+                    <span className="font-semibold text-xs shrink-0">{item.command}</span>
+                    <span className="text-[11px] text-text-muted truncate">{item.label}</span>
+                  </div>
+                  <span className="text-[10px] text-text-muted truncate text-right shrink-0 max-w-[130px]">
+                    {item.description}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Quick Action Transform Pills */}
         <div
           data-testid="quick-transform-pills"
@@ -727,6 +994,9 @@ export const AIChatSidebar = memo(function AIChatSidebar({
             value={input}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
+            onClick={handleSelectionChange}
+            onKeyUp={handleSelectionChange}
+            onSelect={handleSelectionChange}
             placeholder={
               backend === "ollama"
                 ? "Ask AI or give instructions… (Enter to send)"

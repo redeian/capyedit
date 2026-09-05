@@ -519,5 +519,239 @@ describe("AIChatSidebar", () => {
       expect(translateBtn).toBeDisabled();
     });
   });
+
+  describe("Slash and Mention Autocomplete Popover", () => {
+    it("opens slash command autocomplete popover when typing '/' and lists all slash commands", () => {
+      render(<AIChatSidebar {...defaultProps} />);
+      const textarea = screen.getByPlaceholderText(/Ask AI/i);
+      fireEvent.change(textarea, { target: { value: "/" } });
+
+      const popover = screen.getByTestId("autocomplete-popover");
+      expect(popover).toBeInTheDocument();
+      expect(within(popover).getByText("/mermaid")).toBeInTheDocument();
+      expect(within(popover).getByText("/translate")).toBeInTheDocument();
+      expect(within(popover).getByText("/improve")).toBeInTheDocument();
+      expect(within(popover).getByText("/fix")).toBeInTheDocument();
+      expect(within(popover).getByText("/concise")).toBeInTheDocument();
+      expect(within(popover).getByText("/expand")).toBeInTheDocument();
+      expect(within(popover).getByText("/organize")).toBeInTheDocument();
+      expect(within(popover).getByText("/summarize")).toBeInTheDocument();
+    });
+
+    it("opens mention autocomplete popover when typing '@' and lists all mention items", () => {
+      render(<AIChatSidebar {...defaultProps} />);
+      const textarea = screen.getByPlaceholderText(/Ask AI/i);
+      fireEvent.change(textarea, { target: { value: "@" } });
+
+      const popover = screen.getByTestId("autocomplete-popover");
+      expect(popover).toBeInTheDocument();
+      expect(within(popover).getByText("@selection")).toBeInTheDocument();
+      expect(within(popover).getByText("@document")).toBeInTheDocument();
+      expect(within(popover).getByText("@hermes")).toBeInTheDocument();
+      expect(within(popover).getByText("@ollama")).toBeInTheDocument();
+    });
+
+    it("dynamically filters slash commands based on query", () => {
+      render(<AIChatSidebar {...defaultProps} />);
+      const textarea = screen.getByPlaceholderText(/Ask AI/i);
+      fireEvent.change(textarea, { target: { value: "/tra" } });
+
+      const popover = screen.getByTestId("autocomplete-popover");
+      expect(within(popover).getByText("/translate")).toBeInTheDocument();
+      expect(within(popover).queryByText("/mermaid")).not.toBeInTheDocument();
+    });
+
+    it("dynamically filters mentions based on query", () => {
+      render(<AIChatSidebar {...defaultProps} />);
+      const textarea = screen.getByPlaceholderText(/Ask AI/i);
+      fireEvent.change(textarea, { target: { value: "@her" } });
+
+      const popover = screen.getByTestId("autocomplete-popover");
+      expect(within(popover).getByText("@hermes")).toBeInTheDocument();
+      expect(within(popover).queryByText("@ollama")).not.toBeInTheDocument();
+    });
+
+    it("navigates commands with ArrowDown and ArrowUp and circular wraps", () => {
+      render(<AIChatSidebar {...defaultProps} />);
+      const textarea = screen.getByPlaceholderText(/Ask AI/i);
+      fireEvent.change(textarea, { target: { value: "/" } });
+
+      const popover = screen.getByTestId("autocomplete-popover");
+      const items = within(popover).getAllByRole("option");
+      expect(items[0]).toHaveAttribute("aria-selected", "true");
+      expect(items[1]).toHaveAttribute("aria-selected", "false");
+
+      fireEvent.keyDown(textarea, { key: "ArrowDown" });
+      const itemsAfterDown = within(popover).getAllByRole("option");
+      expect(itemsAfterDown[0]).toHaveAttribute("aria-selected", "false");
+      expect(itemsAfterDown[1]).toHaveAttribute("aria-selected", "true");
+
+      fireEvent.keyDown(textarea, { key: "ArrowUp" });
+      const itemsAfterUp = within(popover).getAllByRole("option");
+      expect(itemsAfterUp[0]).toHaveAttribute("aria-selected", "true");
+      expect(itemsAfterUp[1]).toHaveAttribute("aria-selected", "false");
+
+      // Circular wrap backwards
+      fireEvent.keyDown(textarea, { key: "ArrowUp" });
+      const itemsAfterWrapUp = within(popover).getAllByRole("option");
+      expect(itemsAfterWrapUp[itemsAfterWrapUp.length - 1]).toHaveAttribute("aria-selected", "true");
+
+      // Circular wrap forwards
+      fireEvent.keyDown(textarea, { key: "ArrowDown" });
+      const itemsAfterWrapDown = within(popover).getAllByRole("option");
+      expect(itemsAfterWrapDown[0]).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("closes popover when pressing Escape", () => {
+      render(<AIChatSidebar {...defaultProps} />);
+      const textarea = screen.getByPlaceholderText(/Ask AI/i);
+      fireEvent.change(textarea, { target: { value: "/" } });
+      expect(screen.getByTestId("autocomplete-popover")).toBeInTheDocument();
+
+      fireEvent.keyDown(textarea, { key: "Escape" });
+      expect(screen.queryByTestId("autocomplete-popover")).not.toBeInTheDocument();
+    });
+
+    it("closes popover when space is pressed after command", () => {
+      render(<AIChatSidebar {...defaultProps} />);
+      const textarea = screen.getByPlaceholderText(/Ask AI/i);
+      fireEvent.change(textarea, { target: { value: "/mermaid" } });
+      expect(screen.getByTestId("autocomplete-popover")).toBeInTheDocument();
+
+      fireEvent.change(textarea, { target: { value: "/mermaid " } });
+      expect(screen.queryByTestId("autocomplete-popover")).not.toBeInTheDocument();
+    });
+
+    it("executes slash command immediately when text is selected in editor (Enter key)", async () => {
+      const onOllamaGenerate = vi.fn().mockResolvedValue("Mermaid graph result");
+      render(
+        <AIChatSidebar
+          {...defaultProps}
+          selectedText="User workflow steps"
+          onOllamaGenerate={onOllamaGenerate}
+        />,
+      );
+      const textarea = screen.getByPlaceholderText(/Ask AI/i);
+      fireEvent.change(textarea, { target: { value: "/mer" } });
+      fireEvent.keyDown(textarea, { key: "Enter" });
+
+      expect(screen.queryByTestId("autocomplete-popover")).not.toBeInTheDocument();
+      expect(onOllamaGenerate).toHaveBeenCalledTimes(1);
+      const callArgs = onOllamaGenerate.mock.calls[0][0];
+      expect(callArgs.prompt).toContain("User workflow steps");
+      expect(callArgs.prompt).toContain("Mermaid flowchart");
+
+      await waitFor(() => {
+        expect(screen.getByText("Mermaid graph result")).toBeInTheDocument();
+      });
+    });
+
+    it("executes slash command immediately when clicked with selected text", async () => {
+      const onOllamaGenerate = vi.fn().mockResolvedValue("Mermaid graph result");
+      render(
+        <AIChatSidebar
+          {...defaultProps}
+          selectedText="User workflow steps"
+          onOllamaGenerate={onOllamaGenerate}
+        />,
+      );
+      const textarea = screen.getByPlaceholderText(/Ask AI/i);
+      fireEvent.change(textarea, { target: { value: "/" } });
+
+      const mermaidItem = screen.getByTestId("autocomplete-item-mermaid");
+      fireEvent.click(mermaidItem);
+
+      expect(screen.queryByTestId("autocomplete-popover")).not.toBeInTheDocument();
+      expect(onOllamaGenerate).toHaveBeenCalledTimes(1);
+
+      await waitFor(() => {
+        expect(screen.getByText("Mermaid graph result")).toBeInTheDocument();
+      });
+    });
+
+    it("populates input with command prompt and focuses textarea when no text is selected", () => {
+      render(
+        <AIChatSidebar
+          {...defaultProps}
+          selectedText=""
+        />,
+      );
+      const textarea = screen.getByPlaceholderText(/Ask AI/i) as HTMLTextAreaElement;
+      fireEvent.change(textarea, { target: { value: "/trans" } });
+      fireEvent.keyDown(textarea, { key: "Enter" });
+
+      expect(screen.queryByTestId("autocomplete-popover")).not.toBeInTheDocument();
+      const translatePrompt = SLASH_COMMANDS.find((c) => c.command === "/translate")!.prompt;
+      expect(textarea.value).toBe(translatePrompt);
+      expect(document.activeElement).toBe(textarea);
+    });
+
+    it("handles @selection mention: enables selection chip, removes @query from input, and closes popover", () => {
+      render(<AIChatSidebar {...defaultProps} selectedText="Selected content" />);
+      const selectionChip = screen.getByTitle(/Attach highlighted editor text/i);
+      fireEvent.click(selectionChip);
+      expect(selectionChip.className).not.toContain("bg-accent/10");
+
+      const textarea = screen.getByPlaceholderText(/Ask AI/i) as HTMLTextAreaElement;
+      fireEvent.change(textarea, { target: { value: "@sel" } });
+      fireEvent.keyDown(textarea, { key: "Enter" });
+
+      expect(screen.queryByTestId("autocomplete-popover")).not.toBeInTheDocument();
+      expect(textarea.value).toBe("");
+      expect(document.activeElement).toBe(textarea);
+      expect(selectionChip.className).toContain("bg-accent/10");
+    });
+
+    it("handles @document mention: enables document context chip, removes @query from input, and closes popover", () => {
+      render(<AIChatSidebar {...defaultProps} />);
+      const docChip = screen.getByTitle(/Attach entire document/i);
+      expect(docChip.className).not.toContain("bg-accent/10");
+
+      const textarea = screen.getByPlaceholderText(/Ask AI/i) as HTMLTextAreaElement;
+      fireEvent.change(textarea, { target: { value: "@doc" } });
+      fireEvent.keyDown(textarea, { key: "Tab" });
+
+      expect(screen.queryByTestId("autocomplete-popover")).not.toBeInTheDocument();
+      expect(textarea.value).toBe("");
+      expect(document.activeElement).toBe(textarea);
+      expect(docChip.className).toContain("bg-accent/10");
+    });
+
+    it("handles @hermes mention: switches backend to hermes, removes @query from input, and closes popover", () => {
+      const onSelectBackend = vi.fn();
+      render(<AIChatSidebar {...defaultProps} backend="ollama" onSelectBackend={onSelectBackend} />);
+      const textarea = screen.getByPlaceholderText(/Ask AI/i) as HTMLTextAreaElement;
+      fireEvent.change(textarea, { target: { value: "@her" } });
+      fireEvent.keyDown(textarea, { key: "Enter" });
+
+      expect(screen.queryByTestId("autocomplete-popover")).not.toBeInTheDocument();
+      expect(onSelectBackend).toHaveBeenCalledWith("hermes");
+      expect(textarea.value).toBe("");
+      expect(document.activeElement).toBe(textarea);
+    });
+
+    it("handles @ollama mention: switches backend to ollama, removes @query from input, and closes popover", () => {
+      const onSelectBackend = vi.fn();
+      render(<AIChatSidebar {...defaultProps} backend="hermes" onSelectBackend={onSelectBackend} />);
+      const textarea = screen.getByPlaceholderText(/Give Hermes/i) as HTMLTextAreaElement;
+      fireEvent.change(textarea, { target: { value: "@oll" } });
+      fireEvent.keyDown(textarea, { key: "Enter" });
+
+      expect(screen.queryByTestId("autocomplete-popover")).not.toBeInTheDocument();
+      expect(onSelectBackend).toHaveBeenCalledWith("ollama");
+      expect(textarea.value).toBe("");
+      expect(document.activeElement).toBe(textarea);
+    });
+
+    it("closes popover on outside click", () => {
+      render(<AIChatSidebar {...defaultProps} />);
+      const textarea = screen.getByPlaceholderText(/Ask AI/i);
+      fireEvent.change(textarea, { target: { value: "/" } });
+      expect(screen.getByTestId("autocomplete-popover")).toBeInTheDocument();
+
+      fireEvent.mouseDown(document.body);
+      expect(screen.queryByTestId("autocomplete-popover")).not.toBeInTheDocument();
+    });
+  });
 });
 
