@@ -137,18 +137,6 @@ describe("TitleBar", () => {
     expect(onToggleRawMode).toHaveBeenCalledTimes(1);
   });
 
-  it("shows Hermes button with connected styling", () => {
-    render(<TitleBar {...defaultProps} hermesConnected={true} />);
-    const btn = screen.getByTitle("Hermes connected — click to open");
-    expect(btn).toBeInTheDocument();
-  });
-
-  it("shows Hermes button with disconnected styling", () => {
-    render(<TitleBar {...defaultProps} hermesConnected={false} />);
-    const btn = screen.getByTitle("Hermes — click to open");
-    expect(btn).toBeInTheDocument();
-  });
-
   describe("settings menu", () => {
     it("opens menu when settings button is clicked", async () => {
       render(<TitleBar {...defaultProps} />);

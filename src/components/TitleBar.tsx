@@ -1,5 +1,18 @@
 import { useState, useRef, useEffect, memo } from "react";
-import { FileText, Save, FolderOpen, Plus, FileDown, PanelRightOpen, HelpCircle, Bot, Settings, Presentation, FileType2, Focus, Sparkles } from "lucide-react";
+import {
+  FileText,
+  Save,
+  FolderOpen,
+  Plus,
+  FileDown,
+  PanelLeft,
+  HelpCircle,
+  Settings,
+  Presentation,
+  FileType2,
+  Focus,
+  Sparkles,
+} from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
 
 interface TitleBarProps {
@@ -22,8 +35,8 @@ interface TitleBarProps {
   exporting?: "pdf" | "word" | "pptx" | null;
   onOpenSettings: () => void;
   onOpenShortcutsHelp: () => void;
-  hermesConnected: boolean;
-  onOpenHermes: () => void;
+  hermesConnected?: boolean;
+  onOpenHermes?: () => void;
   onPresent: () => void;
   onToggleZenMode?: () => void;
 }
@@ -47,8 +60,6 @@ export const TitleBar = memo(function TitleBar({
   exporting = null,
   onOpenSettings,
   onOpenShortcutsHelp,
-  hermesConnected,
-  onOpenHermes,
   onPresent,
   onToggleZenMode,
 }: TitleBarProps) {
@@ -90,7 +101,7 @@ export const TitleBar = memo(function TitleBar({
 
   return (
     <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-bg-primary select-none">
-      {/* Left: file operations */}
+      {/* Left: file operations & view layout triggers */}
       <div className="flex items-center gap-1">
         <button onClick={onNew} className="p-1.5 rounded hover:bg-black/5 transition-colors" title="New file (Cmd+N)">
           <Plus size={16} />
@@ -101,7 +112,6 @@ export const TitleBar = memo(function TitleBar({
         <button onClick={onSave} className="p-1.5 rounded hover:bg-black/5 transition-colors" title="Save (Cmd+S)">
           <Save size={16} />
         </button>
-        <div className="w-px h-4 bg-border mx-1" />
         <div className="relative" ref={exportMenuRef}>
           <button
             onClick={() => setExportMenuOpen((v) => !v)}
@@ -147,25 +157,26 @@ export const TitleBar = memo(function TitleBar({
             </div>
           </AnimatedPresence>
         </div>
+
         <div className="w-px h-4 bg-border mx-1" />
+
         <button
           onClick={onToggleSidebar}
-          className={`p-1.5 rounded hover:bg-black/5 transition-colors ${sidebarVisible ? "bg-black/5" : ""}`}
+          className={`p-1.5 rounded hover:bg-black/5 transition-colors ${sidebarVisible ? "bg-black/5 text-text-primary" : "text-text-muted"}`}
           title="Toggle outline (Cmd+\)"
         >
-          <PanelRightOpen size={16} />
+          <PanelLeft size={16} />
         </button>
-        <div className="w-px h-4 bg-border mx-1" />
         <button
           onClick={onPresent}
-          className="p-1.5 rounded hover:bg-black/5 transition-colors"
+          className="p-1.5 rounded hover:bg-black/5 transition-colors text-text-muted hover:text-text-primary"
           title="Present (Cmd+Shift+P)"
         >
           <Presentation size={16} />
         </button>
         <button
           onClick={onToggleZenMode}
-          className="p-1.5 rounded hover:bg-black/5 transition-colors"
+          className="p-1.5 rounded hover:bg-black/5 transition-colors text-text-muted hover:text-text-primary"
           title="Zen mode"
         >
           <Focus size={16} />
@@ -173,64 +184,56 @@ export const TitleBar = memo(function TitleBar({
       </div>
 
       {/* Center: file name */}
-      <div className="flex items-center gap-2 text-sm text-text-muted">
+      <div className="flex items-center gap-2 text-sm text-text-muted font-medium">
         <FileText size={14} />
         <span>{fileName}</span>
         {isDirty && <span className="text-accent font-bold">●</span>}
       </div>
 
-      {/* Right: Visual/Source toggle + Hermes + settings menu */}
-      <div className="flex items-center gap-1">
+      {/* Right: Visual/Source toggle + AI Assistant + Settings */}
+      <div className="flex items-center gap-1.5">
         {canToggleSource && (
-        <div className="flex items-center bg-black/5 rounded-md p-0.5">
-          <button
-            onClick={onToggleRawMode}
-            className={`text-[11px] px-2 py-1 rounded transition-colors active:scale-[0.97] ${
-              !rawMode
-                ? "bg-surface text-text-primary shadow-sm font-medium"
-                : "text-text-muted hover:text-text-primary"
-            }`}
-            title="WYSIWYG view (Cmd+Shift+M)"
-          >
-            Visual
-          </button>
-          <button
-            onClick={onToggleRawMode}
-            className={`text-[11px] px-2 py-1 rounded transition-colors active:scale-[0.97] ${
-              rawMode
-                ? "bg-surface text-text-primary shadow-sm font-medium"
-                : "text-text-muted hover:text-text-primary"
-            }`}
-            title="Raw markdown view (Cmd+Shift+M)"
-          >
-            Source
-          </button>
-        </div>
+          <div className="flex items-center bg-black/5 rounded-md p-0.5">
+            <button
+              onClick={onToggleRawMode}
+              className={`text-[11px] px-2 py-1 rounded transition-colors active:scale-[0.97] ${
+                !rawMode
+                  ? "bg-surface text-text-primary shadow-sm font-medium"
+                  : "text-text-muted hover:text-text-primary"
+              }`}
+              title="WYSIWYG view (Cmd+Shift+M)"
+            >
+              Visual
+            </button>
+            <button
+              onClick={onToggleRawMode}
+              className={`text-[11px] px-2 py-1 rounded transition-colors active:scale-[0.97] ${
+                rawMode
+                  ? "bg-surface text-text-primary shadow-sm font-medium"
+                  : "text-text-muted hover:text-text-primary"
+              }`}
+              title="Raw markdown view (Cmd+Shift+M)"
+            >
+              Source
+            </button>
+          </div>
         )}
 
         <button
           onClick={onToggleAiPanel}
-          className={`p-1.5 rounded hover:bg-black/5 transition-colors ${aiPanelOpen ? "bg-black/5 text-accent" : "text-text-muted"}`}
+          className={`p-1.5 rounded hover:bg-black/5 transition-colors ${aiPanelOpen ? "bg-accent/15 text-accent" : "text-text-muted hover:text-text-primary"}`}
           title="AI Assistant (Cmd+J)"
         >
           <Sparkles size={16} />
         </button>
 
-        <button
-          onClick={onOpenHermes}
-          className={`p-1.5 rounded hover:bg-black/5 transition-colors ${hermesConnected ? "text-hermes" : "text-text-muted"}`}
-          title={hermesConnected ? "Hermes connected — click to open" : "Hermes — click to open"}
-        >
-          <Bot size={16} />
-        </button>
-
         <div className="relative" ref={menuRef}>
           <button
             onClick={() => setMenuOpen(!menuOpen)}
-            className="p-1.5 rounded hover:bg-black/5 transition-colors"
+            className="p-1.5 rounded hover:bg-black/5 transition-colors text-text-muted hover:text-text-primary"
             title="Settings"
           >
-            <Settings size={16} className="text-text-muted" />
+            <Settings size={16} />
           </button>
 
           <AnimatedPresence open={menuOpen} origin="top right">
