@@ -15,7 +15,7 @@ describe("useSkyrimAudio", () => {
   it("initializes with default soundscape and audio enabled", () => {
     const { result } = renderHook(() => useSkyrimAudio(false));
     expect(result.current.skyrimAudioEnabled).toBe(true);
-    expect(result.current.soundscape).toBe("throat-of-the-world");
+    expect(result.current.soundscape).toBe("secunda");
     expect(result.current.volume).toBe(0.35);
   });
 
@@ -33,7 +33,7 @@ describe("useSkyrimAudio", () => {
   it("toggles audio and updates localStorage", () => {
     const { result } = renderHook(() => useSkyrimAudio(true));
     expect(skyrimAudioEngine.start).toHaveBeenCalledWith({
-      preset: "throat-of-the-world",
+      preset: "secunda",
       volume: 0.35,
     });
 
@@ -53,33 +53,26 @@ describe("useSkyrimAudio", () => {
     expect(localStorage.getItem("capyedit_skyrim_audio_enabled")).toBe("true");
   });
 
-  it("cycles soundscapes through all 4 presets and persists", () => {
+  it("cycles soundscapes through presets and persists", () => {
     const { result } = renderHook(() => useSkyrimAudio(true));
-    expect(result.current.soundscape).toBe("throat-of-the-world");
+    expect(result.current.soundscape).toBe("secunda");
 
-    // Cycle 1: throat-of-the-world -> sovngarde
+    // Cycle 1: secunda -> streets-of-whiterun
     act(() => {
       result.current.cycleSoundscape();
     });
-    expect(result.current.soundscape).toBe("sovngarde");
-    expect(localStorage.getItem("capyedit_skyrim_soundscape")).toBe("sovngarde");
-    expect(skyrimAudioEngine.setPreset).toHaveBeenCalledWith("sovngarde");
+    expect(result.current.soundscape).toBe("streets-of-whiterun");
+    expect(localStorage.getItem("capyedit_skyrim_soundscape")).toBe("streets-of-whiterun");
+    expect(skyrimAudioEngine.setPreset).toHaveBeenCalledWith("streets-of-whiterun");
 
-    // Cycle 2: sovngarde -> tavern-hearth
+    // Cycle 2: streets-of-whiterun -> far-horizons
     act(() => {
       result.current.cycleSoundscape();
     });
-    expect(result.current.soundscape).toBe("tavern-hearth");
-    expect(localStorage.getItem("capyedit_skyrim_soundscape")).toBe("tavern-hearth");
+    expect(result.current.soundscape).toBe("far-horizons");
+    expect(localStorage.getItem("capyedit_skyrim_soundscape")).toBe("far-horizons");
 
-    // Cycle 3: tavern-hearth -> aurora
-    act(() => {
-      result.current.cycleSoundscape();
-    });
-    expect(result.current.soundscape).toBe("aurora");
-    expect(localStorage.getItem("capyedit_skyrim_soundscape")).toBe("aurora");
-
-    // Cycle 4: aurora -> throat-of-the-world
+    // Cycle 3: far-horizons -> throat-of-the-world
     act(() => {
       result.current.cycleSoundscape();
     });

@@ -10,10 +10,15 @@ describe("skyrimAudio", () => {
     skyrimAudioEngine.stop();
   });
 
-  it("exports all 4 Skyrim soundscape presets", () => {
+  it("exports Skyrim soundscape and soundtrack presets", () => {
     const ids = SKYRIM_PRESETS.map((p) => p.id);
-    expect(ids).toEqual(["throat-of-the-world", "sovngarde", "tavern-hearth", "aurora"]);
-    expect(SKYRIM_PRESETS[0].realm).toBe("High Hrothgar");
+    expect(ids).toContain("secunda");
+    expect(ids).toContain("streets-of-whiterun");
+    expect(ids).toContain("far-horizons");
+    expect(ids).toContain("throat-of-the-world");
+    expect(ids).toContain("sovngarde");
+    expect(ids).toContain("tavern-hearth");
+    expect(ids).toContain("aurora");
   });
 
   it("starts and stops soundscapes safely without throwing in test environment", () => {

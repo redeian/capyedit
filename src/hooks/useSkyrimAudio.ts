@@ -20,7 +20,7 @@ export function useSkyrimAudio(zenActive: boolean) {
     if (saved && SKYRIM_PRESETS.some((p) => p.id === saved)) {
       return saved;
     }
-    return "throat-of-the-world";
+    return "secunda";
   });
 
   const [volume, setVolume] = useState<number>(() => {

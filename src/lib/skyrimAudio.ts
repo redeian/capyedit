@@ -14,6 +14,9 @@
  */
 
 export type SkyrimSoundscapePreset =
+  | "secunda"
+  | "streets-of-whiterun"
+  | "far-horizons"
   | "throat-of-the-world"
   | "sovngarde"
   | "tavern-hearth"
@@ -29,7 +32,29 @@ export const SKYRIM_PRESETS: Array<{
   name: string;
   realm: string;
   description: string;
+  audioSrc?: string;
 }> = [
+  {
+    id: "secunda",
+    name: "Secunda (OST)",
+    realm: "Skyrim Night",
+    description: "The iconic nocturnal Skyrim piano & orchestra under the moons",
+    audioSrc: "/assets/skyrim/secunda.mp3",
+  },
+  {
+    id: "streets-of-whiterun",
+    name: "Streets of Whiterun (OST)",
+    realm: "Whiterun Hold",
+    description: "Peaceful pastoral strings and flute reflecting the heart of Skyrim",
+    audioSrc: "/assets/skyrim/the-streets-of-whiterun.mp3",
+  },
+  {
+    id: "far-horizons",
+    name: "Far Horizons (OST)",
+    realm: "Skyrim Wilderness",
+    description: "Grand sweeping brass and strings across ancient Nordic valleys",
+    audioSrc: "/assets/skyrim/far-horizons.mp3",
+  },
   {
     id: "throat-of-the-world",
     name: "Throat of the World",
@@ -79,20 +104,36 @@ export class SkyrimAudioEngine {
   private activeNodes: AudioNode[] = [];
   private activeIntervals: Array<ReturnType<typeof setInterval>> = [];
   private crackleTimer: ReturnType<typeof setTimeout> | null = null;
-  private currentPreset: SkyrimSoundscapePreset = "throat-of-the-world";
+  private audioElement: HTMLAudioElement | null = null;
+  private currentPreset: SkyrimSoundscapePreset = "secunda";
   private targetVolume = 0.35;
 
   public start(options: SkyrimAudioOptions = {}): void {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-
-    this.currentPreset = options.preset || "throat-of-the-world";
+    this.currentPreset = options.preset || "secunda";
     this.targetVolume = Math.max(0, Math.min(1, options.volume ?? 0.35));
 
     if (this.isRunning) {
       this.setVolume(this.targetVolume);
       return;
     }
+
+    const presetDef = SKYRIM_PRESETS.find((p) => p.id === this.currentPreset);
+    if (presetDef?.audioSrc && typeof Audio !== "undefined") {
+      this.isRunning = true;
+      try {
+        if (!this.audioElement) {
+          this.audioElement = new Audio();
+          this.audioElement.loop = true;
+        }
+        this.audioElement.src = presetDef.audioSrc;
+        this.audioElement.volume = this.targetVolume;
+        this.audioElement.play().catch(() => {});
+      } catch {}
+      return;
+    }
+
+    const ctx = getAudioContext();
+    if (!ctx) return;
 
     this.masterGain = ctx.createGain();
     this.masterGain.gain.setValueAtTime(0.001, ctx.currentTime);
@@ -104,9 +145,17 @@ export class SkyrimAudioEngine {
   }
 
   public stop(): void {
-    if (!this.isRunning || !this.masterGain) return;
+    if (!this.isRunning) return;
+
+    if (this.audioElement) {
+      try {
+        this.audioElement.pause();
+        this.audioElement.currentTime = 0;
+      } catch {}
+    }
+
     const ctx = getAudioContext();
-    if (ctx) {
+    if (ctx && this.masterGain) {
       const now = ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
       this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
@@ -122,6 +171,9 @@ export class SkyrimAudioEngine {
 
   public setVolume(volume: number): void {
     this.targetVolume = Math.max(0, Math.min(1, volume));
+    if (this.audioElement) {
+      this.audioElement.volume = this.targetVolume;
+    }
     const ctx = getAudioContext();
     if (this.masterGain && ctx) {
       this.masterGain.gain.linearRampToValueAtTime(this.targetVolume, ctx.currentTime + 0.3);

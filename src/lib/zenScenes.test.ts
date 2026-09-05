@@ -20,31 +20,31 @@ describe("Skyrim Zen Scenes", () => {
         id: "throat-of-the-world",
         name: "Throat of the World",
         realm: "High Hrothgar",
-        imageSrc: "/assets/wallpaper-mist-peaks.jpg",
+        imageSrc: "/assets/skyrim/throat-of-the-world.png",
       },
       {
         id: "sovngarde",
         name: "Sovngarde",
         realm: "Aetherius",
-        imageSrc: "/assets/wallpaper-starry-mountains.jpg",
+        imageSrc: "/assets/skyrim/sovngarde.png",
       },
       {
         id: "skyrim-aurora",
         name: "Skyrim Aurora",
         realm: "Winterhold",
-        imageSrc: "/assets/wallpaper-forest.jpg",
+        imageSrc: "/assets/skyrim/skyrim-aurora.png",
       },
       {
         id: "whiterun-tundra",
         name: "Whiterun Tundra",
         realm: "Whiterun Hold",
-        imageSrc: "/assets/wallpaper-meadow.jpg",
+        imageSrc: "/assets/skyrim/whiterun-tundra.png",
       },
       {
         id: "bleak-falls",
         name: "Bleak Falls",
         realm: "Falkreath",
-        imageSrc: "/assets/wallpaper-mountain-lake.jpg",
+        imageSrc: "/assets/skyrim/bleak-falls.png",
       },
     ];
 
