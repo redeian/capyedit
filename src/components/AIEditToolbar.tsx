@@ -51,6 +51,7 @@ interface AIEditToolbarProps {
   onCancel: () => void;
   onClose: () => void;
   onOpenSidebar?: () => void;
+  isZenMode?: boolean;
 }
 
 interface QuickAction {
@@ -92,11 +93,13 @@ const FormatButton = memo(function FormatButton({
   isActive,
   title,
   children,
+  isZenMode,
 }: {
   onClick: () => void;
   isActive: boolean;
   title: string;
   children: React.ReactNode;
+  isZenMode?: boolean;
 }) {
   return (
     <button
@@ -106,11 +109,15 @@ const FormatButton = memo(function FormatButton({
       }}
       onMouseDown={(e) => e.preventDefault()}
       title={title}
-      className={`flex items-center justify-center w-7 h-7 rounded-md transition-colors active:scale-[0.97] ${
-        isActive
-          ? "bg-accent/15 text-accent"
-          : "text-text-muted hover:bg-black/8 hover:text-text-primary"
-      }`}
+      className={
+        isZenMode
+          ? `zen-edit-btn active:scale-[0.97] ${isActive ? "active" : ""}`
+          : `flex items-center justify-center w-7 h-7 rounded-md transition-colors active:scale-[0.97] ${
+              isActive
+                ? "bg-accent/15 text-accent"
+                : "text-text-muted hover:bg-black/8 hover:text-text-primary"
+            }`
+      }
     >
       {children}
     </button>
@@ -136,6 +143,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
   onCancel,
   onClose,
   onOpenSidebar,
+  isZenMode,
 }: AIEditToolbarProps) {
   const [instruction, setInstruction] = useState("");
   const [iconPos, setIconPos] = useState<{ top: number; left: number } | null>(null);
@@ -151,6 +159,9 @@ export const AIEditToolbar = memo(function AIEditToolbar({
   const [resultMode, setResultMode] = useState<"text" | "mermaid">("text");
   const [copied, setCopied] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const collapsedToolbarRef = useRef<HTMLDivElement>(null);
+  const [isHovered, setIsHovered] = useState(false);
+  const [proximityOpacity, setProximityOpacity] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const headingMenuRef = useRef<HTMLDivElement>(null);
   const linkMenuRef = useRef<HTMLDivElement>(null);
@@ -255,6 +266,52 @@ export const AIEditToolbar = memo(function AIEditToolbar({
       window.removeEventListener("resize", handler);
     };
   }, [editor, updatePosition]);
+
+  // Track mouse proximity to the collapsed formatting toolbar
+  useEffect(() => {
+    if (!isVisible || expanded || !iconPos) {
+      setProximityOpacity(0);
+      setIsHovered(false);
+      return;
+    }
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isHovered || headingMenuOpen || linkMenuOpen) {
+        setProximityOpacity(1);
+        return;
+      }
+
+      const el = collapsedToolbarRef.current;
+      if (!el) {
+        setProximityOpacity(0);
+        return;
+      }
+
+      const rect = el.getBoundingClientRect();
+      // Distance from point (e.clientX, e.clientY) to rect
+      const dx = Math.max(rect.left - e.clientX, 0, e.clientX - rect.right);
+      const dy = Math.max(rect.top - e.clientY, 0, e.clientY - rect.bottom);
+      const dist = Math.sqrt(dx * dx + dy * dy);
+
+      const MAX_DIST = 10;
+      const MIN_DIST = 0;
+
+      if (dist <= MIN_DIST) {
+        setProximityOpacity(1);
+      } else if (dist >= MAX_DIST) {
+        setProximityOpacity(0);
+      } else {
+        // Linear fade between MAX_DIST and MIN_DIST
+        const factor = 1 - (dist - MIN_DIST) / (MAX_DIST - MIN_DIST);
+        setProximityOpacity(Math.max(0, Math.min(1, factor)));
+      }
+    };
+
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    return () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+    };
+  }, [isVisible, expanded, iconPos, isHovered, headingMenuOpen, linkMenuOpen]);
 
   // Focus input when dialog expands
   useEffect(() => {
@@ -567,7 +624,11 @@ export const AIEditToolbar = memo(function AIEditToolbar({
       <AnimatedPresence open={expanded && !!dialogPos} origin="top center">
         <div
           ref={toolbarRef}
-          className="fixed z-50 bg-bg-primary border border-border shadow-2xl rounded-2xl w-[600px] max-w-[calc(100vw-24px)] flex flex-col overflow-hidden"
+          className={`fixed z-50 shadow-2xl rounded-2xl w-[600px] max-w-[calc(100vw-24px)] flex flex-col overflow-hidden ${
+            isZenMode
+              ? "zen-edit-dialog border border-amber-200/35"
+              : "bg-bg-primary border border-border"
+          }`}
           style={{
             top: dialogPos.top,
             left: dialogPos.left,
@@ -576,16 +637,36 @@ export const AIEditToolbar = memo(function AIEditToolbar({
           onMouseDown={(e) => e.preventDefault()}
         >
           {/* Header */}
-          <div className="shrink-0 px-4 py-3 border-b border-border flex items-center justify-between gap-3 bg-surface/40">
+          <div
+            className={`shrink-0 px-4 py-3 border-b flex items-center justify-between gap-3 ${
+              isZenMode
+                ? "border-amber-200/20 bg-black/40"
+                : "border-border bg-surface/40"
+            }`}
+          >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center shrink-0">
-                <Wand2 size={16} className="text-accent" />
+              <div
+                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  isZenMode
+                    ? "bg-amber-200/15 text-[#dfcfb0]"
+                    : "bg-accent/10 text-accent"
+                }`}
+              >
+                <Wand2 size={16} />
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-text-primary leading-tight truncate">
+                <div
+                  className={`text-sm font-semibold leading-tight truncate ${
+                    isZenMode ? "text-[#fff8e7]" : "text-text-primary"
+                  }`}
+                >
                   {hasSelection ? "AI Edit" : "AI Generate"}
                 </div>
-                <div className="text-[10px] text-text-muted leading-tight truncate">
+                <div
+                  className={`text-[10px] leading-tight truncate ${
+                    isZenMode ? "text-[#dfcfb0]/70" : "text-text-muted"
+                  }`}
+                >
                   {hasSelection ? "Revise the selected text" : "Write new text at the cursor"}
                 </div>
               </div>
@@ -848,18 +929,32 @@ export const AIEditToolbar = memo(function AIEditToolbar({
     );
   }
 
-  // ── Collapsed: formatting toolbar popup (with selection) ──
-
   if (isVisible && iconPos && editor) {
+    const isInteracting = isHovered || headingMenuOpen || linkMenuOpen;
+    const effectiveOpacity = isInteracting ? 1 : proximityOpacity;
+    const pointerEvents = effectiveOpacity > 0.05 ? "auto" : "none";
+
     return (
-      <AnimatedPresence open={isVisible && !!iconPos && !!editor} origin="top center">
-        <div
-          className="fixed z-50"
-          style={{ top: iconPos.top, left: iconPos.left }}
+      <div
+        ref={collapsedToolbarRef}
+          data-testid="ai-edit-collapsed-toolbar"
+          className="fixed z-50 transition-opacity duration-150 ease-out"
+          style={{
+            top: iconPos.top,
+            left: iconPos.left,
+            opacity: effectiveOpacity,
+            pointerEvents,
+          }}
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
           onMouseDown={(e) => e.preventDefault()}
         >
           <div
-            className="glass-pop-toolbar bg-bg-primary border border-border shadow-lg"
+            className={
+              isZenMode
+                ? "zen-edit-toolbar"
+                : "glass-pop-toolbar bg-bg-primary border border-border shadow-lg"
+            }
             style={{ width: "fit-content" }}
           >
           {/* Heading / paragraph dropdown */}
@@ -871,11 +966,17 @@ export const AIEditToolbar = memo(function AIEditToolbar({
               }}
               onMouseDown={(e) => e.preventDefault()}
               title="Text style"
-              className={`flex items-center gap-0.5 px-1.5 h-7 rounded-md transition-colors active:scale-[0.97] ${
-                activeHeadingLevel > 0
-                  ? "bg-accent/15 text-accent"
-                  : "text-text-muted hover:bg-black/8 hover:text-text-primary"
-              }`}
+              className={
+                isZenMode
+                  ? `zen-edit-btn !w-auto px-1.5 gap-0.5 text-xs active:scale-[0.97] ${
+                      activeHeadingLevel > 0 ? "active" : ""
+                    }`
+                  : `flex items-center gap-0.5 px-1.5 h-7 rounded-md transition-colors active:scale-[0.97] ${
+                      activeHeadingLevel > 0
+                        ? "bg-accent/15 text-accent"
+                        : "text-text-muted hover:bg-black/8 hover:text-text-primary"
+                    }`
+              }
             >
               {activeHeadingLevel === 1 && <Heading1 size={14} />}
               {activeHeadingLevel === 2 && <Heading2 size={14} />}
@@ -886,21 +987,33 @@ export const AIEditToolbar = memo(function AIEditToolbar({
 
             {/* Heading dropdown menu */}
             {headingMenuOpen && (
-              <div className="absolute top-full left-0 mt-1 glass-pop rounded-lg py-1 min-w-[120px] z-50">
+              <div
+                className={`absolute top-full left-0 mt-1 rounded-lg py-1 min-w-[120px] z-50 ${
+                  isZenMode ? "zen-edit-dropdown" : "glass-pop"
+                }`}
+              >
                 <button
                   onClick={(e) => { e.preventDefault(); runCommand(() => editor.chain().focus().setParagraph().run()); setHeadingMenuOpen(false); }}
                   onMouseDown={(e) => e.preventDefault()}
-                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors active:scale-[0.97] ${activeHeadingLevel === 0 ? "text-accent" : "text-text-muted"}`}
+                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs transition-colors active:scale-[0.97] ${
+                    isZenMode
+                      ? activeHeadingLevel === 0 ? "text-[#fff8e7] bg-amber-200/15" : "text-[#dfcfb0]/80 hover:bg-amber-200/10 hover:text-[#dfcfb0]"
+                      : activeHeadingLevel === 0 ? "text-accent hover:bg-black/8" : "text-text-muted hover:bg-black/8"
+                  }`}
                 >
                   <Type size={13} />
                   <span>Paragraph</span>
-                  <span className="ml-auto text-[10px] text-text-muted/60 font-mono">⌘0</span>
+                  <span className={`ml-auto text-[10px] font-mono ${isZenMode ? "text-[#dfcfb0]/50" : "text-text-muted/60"}`}>⌘0</span>
                 </button>
-                <div className="h-px bg-border my-0.5" />
+                <div className={`h-px my-0.5 ${isZenMode ? "bg-amber-200/20" : "bg-border"}`} />
                 <button
                   onClick={(e) => { e.preventDefault(); toggleHeading(1); }}
                   onMouseDown={(e) => e.preventDefault()}
-                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors active:scale-[0.97] ${isHeadingActive(1) ? "text-accent" : "text-text-muted"}`}
+                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs transition-colors active:scale-[0.97] ${
+                    isZenMode
+                      ? isHeadingActive(1) ? "text-[#fff8e7] bg-amber-200/15" : "text-[#dfcfb0]/80 hover:bg-amber-200/10 hover:text-[#dfcfb0]"
+                      : isHeadingActive(1) ? "text-accent hover:bg-black/8" : "text-text-muted hover:bg-black/8"
+                  }`}
                 >
                   <Heading1 size={13} />
                   <span>Heading 1</span>
@@ -908,7 +1021,11 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                 <button
                   onClick={(e) => { e.preventDefault(); toggleHeading(2); }}
                   onMouseDown={(e) => e.preventDefault()}
-                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors active:scale-[0.97] ${isHeadingActive(2) ? "text-accent" : "text-text-muted"}`}
+                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs transition-colors active:scale-[0.97] ${
+                    isZenMode
+                      ? isHeadingActive(2) ? "text-[#fff8e7] bg-amber-200/15" : "text-[#dfcfb0]/80 hover:bg-amber-200/10 hover:text-[#dfcfb0]"
+                      : isHeadingActive(2) ? "text-accent hover:bg-black/8" : "text-text-muted hover:bg-black/8"
+                  }`}
                 >
                   <Heading2 size={13} />
                   <span>Heading 2</span>
@@ -916,7 +1033,11 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                 <button
                   onClick={(e) => { e.preventDefault(); toggleHeading(3); }}
                   onMouseDown={(e) => e.preventDefault()}
-                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs hover:bg-black/8 transition-colors active:scale-[0.97] ${isHeadingActive(3) ? "text-accent" : "text-text-muted"}`}
+                  className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs transition-colors active:scale-[0.97] ${
+                    isZenMode
+                      ? isHeadingActive(3) ? "text-[#fff8e7] bg-amber-200/15" : "text-[#dfcfb0]/80 hover:bg-amber-200/10 hover:text-[#dfcfb0]"
+                      : isHeadingActive(3) ? "text-accent hover:bg-black/8" : "text-text-muted hover:bg-black/8"
+                  }`}
                 >
                   <Heading3 size={13} />
                   <span>Heading 3</span>
@@ -926,13 +1047,14 @@ export const AIEditToolbar = memo(function AIEditToolbar({
           </div>
 
           {/* Divider */}
-          <div className="w-px h-5 bg-border mx-0.5" />
+          <div className={isZenMode ? "zen-edit-divider" : "w-px h-5 bg-border mx-0.5"} />
 
           {/* Bold */}
           <FormatButton
             onClick={() => runCommand(() => editor.chain().focus().toggleBold().run())}
             isActive={editor.isActive("bold")}
             title="Bold (⌘B)"
+            isZenMode={isZenMode}
           >
             <Bold size={14} />
           </FormatButton>
@@ -942,6 +1064,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             onClick={() => runCommand(() => editor.chain().focus().toggleItalic().run())}
             isActive={editor.isActive("italic")}
             title="Italic (⌘I)"
+            isZenMode={isZenMode}
           >
             <Italic size={14} />
           </FormatButton>
@@ -951,6 +1074,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             onClick={() => runCommand(() => editor.chain().focus().toggleStrike().run())}
             isActive={editor.isActive("strike")}
             title="Strikethrough"
+            isZenMode={isZenMode}
           >
             <Strikethrough size={14} />
           </FormatButton>
@@ -960,18 +1084,20 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             onClick={() => runCommand(() => editor.chain().focus().toggleCode().run())}
             isActive={editor.isActive("code")}
             title="Inline code"
+            isZenMode={isZenMode}
           >
             <Code size={14} />
           </FormatButton>
 
           {/* Divider */}
-          <div className="w-px h-5 bg-border mx-0.5" />
+          <div className={isZenMode ? "zen-edit-divider" : "w-px h-5 bg-border mx-0.5"} />
 
           {/* Bullet list */}
           <FormatButton
             onClick={() => runCommand(() => editor.chain().focus().toggleBulletList().run())}
             isActive={editor.isActive("bulletList")}
             title="Bullet list"
+            isZenMode={isZenMode}
           >
             <List size={14} />
           </FormatButton>
@@ -981,6 +1107,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             onClick={() => runCommand(() => editor.chain().focus().toggleTaskList().run())}
             isActive={editor.isActive("taskList")}
             title="Task list"
+            isZenMode={isZenMode}
           >
             <CheckSquare size={14} />
           </FormatButton>
@@ -990,6 +1117,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             onClick={() => runCommand(() => editor.chain().focus().toggleOrderedList().run())}
             isActive={editor.isActive("orderedList")}
             title="Numbered list"
+            isZenMode={isZenMode}
           >
             <ListOrdered size={14} />
           </FormatButton>
@@ -999,6 +1127,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             onClick={() => runCommand(() => editor.chain().focus().toggleBlockquote().run())}
             isActive={editor.isActive("blockquote")}
             title="Quote"
+            isZenMode={isZenMode}
           >
             <Quote size={14} />
           </FormatButton>
@@ -1008,6 +1137,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             onClick={() => runCommand(() => editor.chain().focus().toggleCodeBlock().run())}
             isActive={editor.isActive("codeBlock")}
             title="Code block"
+            isZenMode={isZenMode}
           >
             <Braces size={14} />
           </FormatButton>
@@ -1032,6 +1162,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             }}
             isActive={editor.isActive("mermaidBlock")}
             title="Mermaid diagram"
+            isZenMode={isZenMode}
           >
             <Workflow size={14} />
           </FormatButton>
@@ -1042,18 +1173,19 @@ export const AIEditToolbar = memo(function AIEditToolbar({
               onClick={() => setLinkMenuOpen((v) => !v)}
               isActive={editor.isActive("link")}
               title="Link (⌘K)"
+              isZenMode={isZenMode}
             >
               <Link2 size={14} />
             </FormatButton>
             {linkMenuOpen && (
               <div className="absolute top-full right-0 mt-1">
-                <LinkMenu editor={editor} onClose={() => setLinkMenuOpen(false)} />
+                <LinkMenu editor={editor} onClose={() => setLinkMenuOpen(false)} isZenMode={isZenMode} />
               </div>
             )}
           </div>
 
           {/* Divider */}
-          <div className="w-px h-5 bg-border mx-0.5" />
+          <div className={isZenMode ? "zen-edit-divider" : "w-px h-5 bg-border mx-0.5"} />
 
           {/* AI button */}
           <button
@@ -1066,13 +1198,16 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             }}
             onMouseDown={(e) => e.preventDefault()}
             title="Ask AI in Sidebar"
-            className="flex items-center justify-center w-7 h-7 rounded-md text-accent hover:bg-accent hover:text-white transition-all active:scale-[0.97]"
+            className={
+              isZenMode
+                ? "zen-edit-btn text-[#dfcfb0] hover:text-[#fff8e7] hover:border-amber-200/40 active:scale-[0.97]"
+                : "flex items-center justify-center w-7 h-7 rounded-md text-accent hover:bg-accent hover:text-white transition-all active:scale-[0.97]"
+            }
           >
             <Sparkles size={14} />
           </button>
         </div>
       </div>
-      </AnimatedPresence>
     );
   }
 

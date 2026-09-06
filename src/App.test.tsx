@@ -166,6 +166,19 @@ describe("Zen Mode", () => {
     fireEvent.click(sceneBtn);
     expect(sceneBtn.textContent).not.toEqual(initialText);
   });
+
+  it("does not play wind-like ambient noise in Zen mode when music is disabled", async () => {
+    const { ambientEngine } = await import("./lib/ambientSound");
+    const ambientStartSpy = vi.spyOn(ambientEngine, "start");
+
+    render(<App />);
+
+    const zenBtn = screen.getByTitle(/Zen mode/i);
+    fireEvent.click(zenBtn);
+
+    // Entering Zen mode should never trigger procedural ambient noise
+    expect(ambientStartSpy).not.toHaveBeenCalled();
+  });
 });
 
 describe("AI Chat Sidebar integration", () => {

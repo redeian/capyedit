@@ -6,6 +6,7 @@ import { slugify } from "../lib/slug";
 interface LinkMenuProps {
   editor: Editor;
   onClose: () => void;
+  isZenMode?: boolean;
 }
 
 interface HeadingItem {
@@ -34,7 +35,7 @@ function normalizeUrl(raw: string): string {
   return /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`;
 }
 
-export const LinkMenu = memo(function LinkMenu({ editor, onClose }: LinkMenuProps) {
+export const LinkMenu = memo(function LinkMenu({ editor, onClose, isZenMode }: LinkMenuProps) {
   const [mode, setMode] = useState<"external" | "internal">("external");
   const [url, setUrl] = useState("");
   const [headings, setHeadings] = useState<HeadingItem[]>([]);
@@ -58,13 +59,14 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose }: LinkMenuProp
     const { from, to } = editor.state.selection;
     if (from === to) {
       // No selection: insert a link whose text is the target.
-      const text = href.startsWith("#")
-        ? headings.find((h) => h.slug === href.slice(1))?.text || href
-        : href;
       editor
         .chain()
         .focus()
-        .insertContent(`<a href="${href}">${text}</a>`)
+        .insertContent({
+          type: "text",
+          text: href,
+          marks: [{ type: "link", attrs: { href } }],
+        })
         .run();
     } else {
       editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
@@ -73,12 +75,12 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose }: LinkMenuProp
   };
 
   const applyExternal = () => {
-    const href = normalizeUrl(url);
-    if (!href) {
-      setError("Enter a URL");
+    const normalised = normalizeUrl(url);
+    if (!normalised) {
+      setError("Please enter a URL");
       return;
     }
-    applyLink(href);
+    applyLink(normalised);
   };
 
   const applyInternal = (slug: string) => {
@@ -93,16 +95,30 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose }: LinkMenuProp
 
   return (
     <div
-      className="glass-pop rounded-xl py-1.5 w-64 z-50"
+      className={
+        isZenMode
+          ? "zen-edit-dropdown rounded py-1.5 w-64 z-50"
+          : "glass-pop rounded-xl py-1.5 w-64 z-50"
+      }
       onMouseDown={(e) => e.preventDefault()}
     >
       {/* Header */}
-      <div className="flex items-center gap-1 px-2 pb-1.5 border-b border-border">
-        <Link2 size={13} className="text-accent" />
-        <span className="text-xs font-medium text-text-primary">Insert link</span>
+      <div
+        className={`flex items-center gap-1 px-2 pb-1.5 border-b ${
+          isZenMode ? "border-amber-200/20 text-[#dfcfb0]" : "border-border"
+        }`}
+      >
+        <Link2 size={13} className={isZenMode ? "text-[#dfcfb0]" : "text-accent"} />
+        <span className={`text-xs font-medium ${isZenMode ? "text-[#dfcfb0]" : "text-text-primary"}`}>
+          Insert link
+        </span>
         <button
           onClick={onClose}
-          className="ml-auto p-0.5 rounded hover:bg-black/5 text-text-muted transition-colors"
+          className={`ml-auto p-0.5 rounded transition-colors ${
+            isZenMode
+              ? "hover:bg-amber-200/10 text-[#dfcfb0]/70 hover:text-[#dfcfb0]"
+              : "hover:bg-black/5 text-text-muted"
+          }`}
           title="Close (Esc)"
         >
           <X size={13} />
@@ -114,7 +130,13 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose }: LinkMenuProp
         <button
           onClick={() => setMode("external")}
           className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
-            mode === "external" ? "bg-accent/15 text-accent" : "text-text-muted hover:bg-black/5"
+            mode === "external"
+              ? isZenMode
+                ? "bg-amber-200/20 text-[#fff8e7] border border-amber-200/40"
+                : "bg-accent/15 text-accent"
+              : isZenMode
+              ? "text-[#dfcfb0]/70 hover:bg-amber-200/10 hover:text-[#dfcfb0]"
+              : "text-text-muted hover:bg-black/5"
           }`}
         >
           <Globe size={11} />
@@ -123,7 +145,13 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose }: LinkMenuProp
         <button
           onClick={() => setMode("internal")}
           className={`flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
-            mode === "internal" ? "bg-accent/15 text-accent" : "text-text-muted hover:bg-black/5"
+            mode === "internal"
+              ? isZenMode
+                ? "bg-amber-200/20 text-[#fff8e7] border border-amber-200/40"
+                : "bg-accent/15 text-accent"
+              : isZenMode
+              ? "text-[#dfcfb0]/70 hover:bg-amber-200/10 hover:text-[#dfcfb0]"
+              : "text-text-muted hover:bg-black/5"
           }`}
         >
           <Heading size={11} />
@@ -145,11 +173,19 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose }: LinkMenuProp
                 else if (e.key === "Escape") onClose();
               }}
               placeholder="https://example.com"
-              className="flex-1 px-2 py-1 rounded-md border border-border bg-surface text-text-primary text-xs outline-none focus:border-accent"
+              className={`flex-1 px-2 py-1 rounded-md text-xs outline-none ${
+                isZenMode
+                  ? "bg-black/60 border border-amber-200/30 text-[#dfcfb0] placeholder:text-[#dfcfb0]/40 focus:border-amber-200/70"
+                  : "border border-border bg-surface text-text-primary focus:border-accent"
+              }`}
             />
             <button
               onClick={applyExternal}
-              className="px-2 py-1 rounded-md bg-accent text-white text-[11px] font-medium hover:opacity-90 transition-opacity flex items-center gap-1 active:scale-[0.97]"
+              className={`px-2 py-1 rounded-md text-[11px] font-medium transition-all flex items-center gap-1 active:scale-[0.97] ${
+                isZenMode
+                  ? "bg-amber-200/20 hover:bg-amber-200/30 text-[#fff8e7] border border-amber-200/50"
+                  : "bg-accent text-white hover:opacity-90"
+              }`}
               title="Apply link"
             >
               <Check size={12} />
@@ -158,7 +194,7 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose }: LinkMenuProp
         ) : (
           <div className="max-h-40 overflow-y-auto">
             {headings.length === 0 ? (
-              <p className="text-[11px] text-text-muted px-1 py-2">
+              <p className={`text-[11px] px-1 py-2 ${isZenMode ? "text-[#dfcfb0]/60" : "text-text-muted"}`}>
                 No headings in this document yet.
               </p>
             ) : (
@@ -166,10 +202,14 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose }: LinkMenuProp
                 <button
                   key={h.slug}
                   onClick={() => applyInternal(h.slug)}
-                  className="flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-left text-xs text-text-primary hover:bg-black/5 transition-colors active:scale-[0.99]"
+                  className={`flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-left text-xs transition-colors active:scale-[0.99] ${
+                    isZenMode
+                      ? "text-[#dfcfb0] hover:bg-amber-200/10 hover:text-white"
+                      : "text-text-primary hover:bg-black/5"
+                  }`}
                   title={`Link to "${h.text}"`}
                 >
-                  <span className="text-text-muted/60 text-[10px] font-mono shrink-0">
+                  <span className={`text-[10px] font-mono shrink-0 ${isZenMode ? "text-[#dfcfb0]/50" : "text-text-muted/60"}`}>
                     H{h.level}
                   </span>
                   <span className="truncate">{h.text}</span>
@@ -184,10 +224,10 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose }: LinkMenuProp
 
       {/* Footer: remove link when one exists */}
       {existingHref && (
-        <div className="px-2 pb-1 pt-1 border-t border-border">
+        <div className={`px-2 pb-1 pt-1 border-t ${isZenMode ? "border-amber-200/20" : "border-border"}`}>
           <button
             onClick={removeLink}
-            className="flex items-center gap-1.5 w-full px-2 py-1 rounded-md text-[11px] text-red-500 hover:bg-red-500/10 transition-colors"
+            className="flex items-center gap-1.5 w-full px-2 py-1 rounded-md text-[11px] text-red-400 hover:bg-red-500/10 transition-colors"
           >
             <Trash2 size={11} />
             <span>Remove link</span>

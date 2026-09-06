@@ -101,14 +101,20 @@ function App() {
   const [aiBackend, setAiBackend] = useState<AIBackend>(() => {
     return (localStorage.getItem("capyedit_ai_panel_backend") as AIBackend) || "ollama";
   });
+  const [aiPanelFocusTrigger, setAiPanelFocusTrigger] = useState<number>(0);
 
   const handleToggleAiPanel = useCallback(() => {
     setAiPanelVisible((prev) => {
       const next = !prev;
       localStorage.setItem("capyedit_ai_panel_visible", String(next));
+      if (next) {
+        setAiPanelFocusTrigger((c) => c + 1);
+      }
       return next;
     });
   }, []);
+
+
 
   const handleCloseAiPanel = useCallback(() => {
     setAiPanelVisible(false);
@@ -119,6 +125,7 @@ function App() {
     setAiBackend("hermes");
     localStorage.setItem("capyedit_ai_panel_backend", "hermes");
     setAiPanelVisible(true);
+    setAiPanelFocusTrigger((c) => c + 1);
     localStorage.setItem("capyedit_ai_panel_visible", "true");
   }, []);
 
@@ -138,7 +145,7 @@ function App() {
     toggleAmbient,
     ambientPreset,
     updateAmbientPreset,
-  } = useAmbientSound(zenMode);
+  } = useAmbientSound(false); // Ambience in Zen mode is handled by useSkyrimAudio
 
   const handleSelectZenScene = useCallback((sceneId: string) => {
     setZenSceneId(sceneId);
@@ -157,6 +164,14 @@ function App() {
   const currentZenScene = useMemo(() => {
     return getZenScene(zenSceneId);
   }, [zenSceneId]);
+
+  // Preload all Zen wallpapers so switching scenes is instant with zero paint lag
+  useEffect(() => {
+    ZEN_SCENES.forEach((scene) => {
+      const img = new Image();
+      img.src = scene.imageSrc;
+    });
+  }, []);
 
   const [zenOverlayDim, setZenOverlayDim] = useState<number>(() => {
     const saved = localStorage.getItem("capyedit_zen_overlay_dim");
@@ -690,7 +705,7 @@ function App() {
       else if (mod && e.key === "f") { e.preventDefault(); setFindReplaceVisible((v) => !v); }
       else if (mod && e.shiftKey && e.key === "M") { e.preventDefault(); handleToggleRawMode(); }
       else if (mod && (e.key === "j" || e.key === "J")) { e.preventDefault(); handleToggleAiPanel(); }
-      else if (mod && e.shiftKey && e.key === "/") {
+      else if (mod && e.shiftKey && (e.key === "/" || e.key === "?")) {
         e.preventDefault();
         handleToggleAiPanel();
       }
@@ -896,6 +911,8 @@ function App() {
               src={currentZenScene.imageSrc}
               alt={currentZenScene.name}
               className="zen-bg-image"
+              loading="eager"
+              decoding="sync"
             />
             <div className="zen-bg-overlay" />
 
@@ -1184,6 +1201,7 @@ function App() {
                 setSettingsCategory(aiBackend === "hermes" ? "hermes" : "ollama");
                 setAiSettingsOpen(true);
               }}
+              focusTrigger={aiPanelFocusTrigger}
               onClose={handleCloseAiPanel}
             />
           </aside>
@@ -1211,7 +1229,7 @@ function App() {
       {isMarkdown && !rawMode && (
         <AIEditToolbar
           editor={editor}
-          isVisible={aiToolbarVisible && (!zenMode || zenSettingsOpen)}
+          isVisible={aiToolbarVisible}
           expanded={aiExpanded}
           onSetExpanded={setAiExpanded}
           selectedText={selectedText}
@@ -1228,6 +1246,7 @@ function App() {
           onCancel={ollama.cancel}
           onClose={() => setAiExpanded(false)}
           onOpenSidebar={handleToggleAiPanel}
+          isZenMode={zenMode}
         />
       )}
 

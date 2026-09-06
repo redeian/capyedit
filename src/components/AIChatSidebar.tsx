@@ -70,6 +70,7 @@ export interface AIChatSidebarProps {
   onReplaceSelection: (text: string) => void;
   onOpenSettings: () => void;
   onClose: () => void;
+  focusTrigger?: number;
 }
 
 export interface SlashCommand {
@@ -310,6 +311,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
   onReplaceSelection,
   onOpenSettings,
   onClose,
+  focusTrigger,
 }: AIChatSidebarProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     if (typeof window === "undefined") return [];
@@ -341,6 +343,14 @@ export const AIChatSidebar = memo(function AIChatSidebar({
   const effectiveIsGenerating = isGenerating || isLocalGenerating;
   const activeStatus = backend === "ollama" ? ollamaStatus : hermesStatus;
   const activeError = backend === "ollama" ? ollamaError : hermesError;
+
+  // Focus textarea when opened or when focusTrigger changes
+  useEffect(() => {
+    const focusTimer = setTimeout(() => {
+      textareaRef.current?.focus();
+    }, 50);
+    return () => clearTimeout(focusTimer);
+  }, [focusTrigger]);
 
   // Persist chat history to localStorage
   useEffect(() => {

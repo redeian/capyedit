@@ -44,7 +44,21 @@ export const AnimatedPresence = forwardRef<HTMLElement, AnimatedPresenceProps>(
     const animatedClass = exiting ? "animate-pop-exit" : "animate-pop-enter";
 
     return cloneElement(child, {
-      ref,
+      ref: (node: any) => {
+        // Assign to AnimatedPresence ref if provided
+        if (typeof ref === "function") {
+          ref(node);
+        } else if (ref && "current" in ref) {
+          (ref as any).current = node;
+        }
+        // Assign to child's own ref if provided
+        const childRef = child.props.ref ?? (child as any).ref;
+        if (typeof childRef === "function") {
+          childRef(node);
+        } else if (childRef && "current" in childRef) {
+          (childRef as any).current = node;
+        }
+      },
       className: [animatedClass, className, child.props.className].filter(Boolean).join(" "),
       style: { ...child.props.style, ...style, transformOrigin: origin },
       ...rest,
