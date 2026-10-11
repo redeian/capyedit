@@ -49,6 +49,7 @@ export const StatusBar = memo(function StatusBar({
         <button
           type="button"
           data-testid="zoom-out-btn"
+          aria-label="Zoom out"
           onClick={onZoomOut}
           disabled={zoom <= 50}
           className="p-0.5 rounded text-text-muted hover:text-text-primary hover:bg-black/5 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
@@ -60,6 +61,7 @@ export const StatusBar = memo(function StatusBar({
         <input
           type="range"
           data-testid="zoom-slider"
+          aria-label="Editor zoom level"
           min={50}
           max={200}
           step={5}
@@ -72,6 +74,7 @@ export const StatusBar = memo(function StatusBar({
         <button
           type="button"
           data-testid="zoom-in-btn"
+          aria-label="Zoom in"
           onClick={onZoomIn}
           disabled={zoom >= 200}
           className="p-0.5 rounded text-text-muted hover:text-text-primary hover:bg-black/5 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
