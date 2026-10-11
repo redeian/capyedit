@@ -15,6 +15,7 @@ import { useOllama } from "./hooks/useOllama";
 import { useHermes } from "./hooks/useHermes";
 import { usePdfTheme } from "./hooks/usePdfTheme";
 import { useGeneralSettings } from "./hooks/useGeneralSettings";
+import { useEditorZoom } from "./hooks/useEditorZoom";
 import { useTypingSound } from "./hooks/useTypingSound";
 import { type TypingSoundStyle } from "./lib/typingSound";
 import { useAmbientSound } from "./hooks/useAmbientSound";
@@ -35,6 +36,7 @@ import { FindReplaceBar } from "./components/FindReplaceBar";
 import { AISettingsPanel } from "./components/AISettingsPanel";
 import { AIEditToolbar } from "./components/AIEditToolbar";
 import { ShortcutsHelp } from "./components/ShortcutsHelp";
+import { StatusBar } from "./components/StatusBar";
 import { AboutDialog } from "./components/AboutDialog";
 import { PresentMode } from "./components/PresentMode";
 import { AnimatedPresence } from "./components/AnimatedPresence";
@@ -293,7 +295,8 @@ function App() {
 
   const ollama = useOllama();
   const hermes = useHermes();
-  const { recentFilesCount, setRecentFilesCount } = useGeneralSettings();
+  const { recentFilesCount, setRecentFilesCount, showStatusBar, setShowStatusBar } = useGeneralSettings();
+  const { zoom, setZoom, zoomIn, zoomOut, resetZoom } = useEditorZoom();
   const { pdfTheme, applyPdfTheme, pdfCustomSettings, updatePdfCustomSetting, resetPdfCustomSettings, clearPdfCustomSettings } = usePdfTheme();
 
   // Compute file directory for image path resolution (memoized)
@@ -685,6 +688,24 @@ function App() {
         handleExitZenMode();
         return;
       }
+      // Zoom controls (Cmd/Ctrl + '=', '-', '0')
+      if (e.metaKey || e.ctrlKey) {
+        if (e.key === "=" || e.key === "+") {
+          e.preventDefault();
+          zoomIn();
+          return;
+        }
+        if (e.key === "-") {
+          e.preventDefault();
+          zoomOut();
+          return;
+        }
+        if (e.key === "0") {
+          e.preventDefault();
+          resetZoom();
+          return;
+        }
+      }
       if (!inFormField && mod && !e.shiftKey && (e.key === "z" || e.key === "Z")) {
         e.preventDefault();
         handleUndo();
@@ -763,7 +784,7 @@ function App() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleUndo, handleRedo, handleCloseWindow, handleCloseAllWindows, zenMode, handleToggleZenMode, handleExitZenMode, handleToggleAiPanel]);
+  }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleUndo, handleRedo, handleCloseWindow, handleCloseAllWindows, zenMode, handleToggleZenMode, handleExitZenMode, handleToggleAiPanel, zoomIn, zoomOut, resetZoom]);
 
   // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
   const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo, handleRedo, handleToggleZenMode });
@@ -1133,6 +1154,7 @@ function App() {
                 initialScrollTop={savedScrollTop}
                 initialAnchor={modeAnchor}
                 onAnchorApplied={handleAnchorApplied}
+                zoom={zoom}
               />
             ) : (
               <TipTapEditor
@@ -1148,6 +1170,7 @@ function App() {
                 onOpenHermes={handleOpenHermesInSidebar}
                 initialAnchor={modeAnchor}
                 onAnchorApplied={handleAnchorApplied}
+                zoom={zoom}
               />
             )
           ) : (
@@ -1160,6 +1183,7 @@ function App() {
               language={sourceLanguage}
               findMatches={findMatches}
               findCurrentIndex={findCurrentIndex}
+              zoom={zoom}
             />
           )}
         </main>
@@ -1207,6 +1231,17 @@ function App() {
           </aside>
         )}
       </div>
+      {!zenMode && showStatusBar && (
+        <StatusBar
+          content={fileState.content}
+          isMarkdown={isMarkdown}
+          zoom={zoom}
+          onZoomChange={setZoom}
+          onZoomIn={zoomIn}
+          onZoomOut={zoomOut}
+          onResetZoom={resetZoom}
+        />
+      )}
       {isDragOver && (
         <div className="fixed inset-0 z-40 pointer-events-none flex items-center justify-center">
           <div className="absolute inset-0 bg-accent/10 backdrop-blur-[2px]" />
@@ -1290,6 +1325,8 @@ function App() {
         onClearPdfCustomSettings={clearPdfCustomSettings}
         recentFilesCount={recentFilesCount}
         onSetRecentFilesCount={setRecentFilesCount}
+        showStatusBar={showStatusBar}
+        onToggleShowStatusBar={() => setShowStatusBar(!showStatusBar)}
         theme={theme}
         onToggleTheme={toggleTheme}
         onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}

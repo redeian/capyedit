@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import App from "./App";
 import { skyrimAudioEngine } from "./lib/skyrimAudio";
@@ -289,6 +289,74 @@ describe("AI Chat Sidebar integration", () => {
     expect(editable).toBeInTheDocument();
     expect(editable?.querySelector("h2")).toHaveTextContent("Generated Heading");
     expect(editable?.querySelectorAll("li").length).toBe(2);
+  });
+});
+
+describe("StatusBar and Zoom Integration", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("renders status bar in normal mode with document stats and zoom controls", () => {
+    render(<App />);
+
+    expect(screen.getByTestId("status-bar")).toBeInTheDocument();
+    expect(screen.getByTestId("status-bar-stats")).toBeInTheDocument();
+    expect(screen.getByTestId("zoom-slider")).toBeInTheDocument();
+    expect(screen.getByTestId("zoom-reset-btn")).toHaveTextContent("100%");
+  });
+
+  it("hides status bar in Zen mode and restores it on exit", () => {
+    render(<App />);
+
+    expect(screen.getByTestId("status-bar")).toBeInTheDocument();
+
+    // Enter Zen Mode
+    const zenBtn = screen.getByTitle(/Zen mode/i);
+    fireEvent.click(zenBtn);
+
+    expect(screen.queryByTestId("status-bar")).not.toBeInTheDocument();
+
+    // Exit Zen Mode
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.getByTestId("status-bar")).toBeInTheDocument();
+  });
+
+  it("zooms in, out, and resets via keyboard shortcuts", () => {
+    render(<App />);
+
+    const resetBtn = screen.getByTestId("zoom-reset-btn");
+    expect(resetBtn).toHaveTextContent("100%");
+
+    // Cmd + = zooms in
+    fireEvent.keyDown(window, { key: "=", metaKey: true });
+    expect(resetBtn).toHaveTextContent("110%");
+
+    // Cmd + + also zooms in
+    fireEvent.keyDown(window, { key: "+", metaKey: true });
+    expect(resetBtn).toHaveTextContent("120%");
+
+    // TipTap wrapper receives scaled zoom style
+    const zoomWrapper = screen.getByTestId("tiptap-zoom-wrapper");
+    expect(zoomWrapper.style.zoom).toBe("1.2");
+
+    // Cmd + - zooms out
+    fireEvent.keyDown(window, { key: "-", metaKey: true });
+    expect(resetBtn).toHaveTextContent("110%");
+    expect(zoomWrapper.style.zoom).toBe("1.1");
+
+    // Cmd + 0 resets zoom to 100%
+    fireEvent.keyDown(window, { key: "0", metaKey: true });
+    expect(resetBtn).toHaveTextContent("100%");
+    expect(zoomWrapper.style.zoom).toBe("1");
+  });
+
+  it("respects showStatusBar setting from localStorage", () => {
+    localStorage.setItem("capyedit-show-status-bar", "false");
+    render(<App />);
+
+    // Hidden initially due to stored setting
+    expect(screen.queryByTestId("status-bar")).not.toBeInTheDocument();
   });
 });
 

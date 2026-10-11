@@ -138,4 +138,44 @@ describe("AISettingsPanel General section", () => {
     fireEvent.click(screen.getByText("light"));
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
+
+  it("renders the status bar toggle and reflects showStatusBar", () => {
+    const { rerender } = render(
+      <AISettingsPanel
+        {...baseProps}
+        initialCategory="general"
+        showStatusBar={true}
+      />,
+    );
+    expect(screen.getByText("Status bar")).toBeInTheDocument();
+    expect(
+      screen.getByText("Display word count and zoom slider at the bottom of the window."),
+    ).toBeInTheDocument();
+    const toggle = screen.getByTestId("toggle-status-bar-btn");
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+
+    rerender(
+      <AISettingsPanel
+        {...baseProps}
+        initialCategory="general"
+        showStatusBar={false}
+      />,
+    );
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("calls onToggleShowStatusBar when status bar toggle is clicked", () => {
+    const onToggleShowStatusBar = vi.fn();
+    render(
+      <AISettingsPanel
+        {...baseProps}
+        initialCategory="general"
+        showStatusBar={true}
+        onToggleShowStatusBar={onToggleShowStatusBar}
+      />,
+    );
+    const toggle = screen.getByTestId("toggle-status-bar-btn");
+    fireEvent.click(toggle);
+    expect(onToggleShowStatusBar).toHaveBeenCalledTimes(1);
+  });
 });
