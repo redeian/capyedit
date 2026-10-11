@@ -1,30 +1,46 @@
 import { useState, useEffect, useCallback } from "react";
 
-const STORAGE_KEY = "capyedit-recent-files-count";
+const RECENT_FILES_KEY = "capyedit-recent-files-count";
+const STATUS_BAR_KEY = "capyedit-show-status-bar";
 const DEFAULT_COUNT = 5;
 const MIN_COUNT = 1;
 const MAX_COUNT = 20;
 
 /**
  * General app settings persisted to localStorage.
- * Currently: how many recent files to show in the sidebar panel.
+ * - recentFilesCount: how many recent files to show in the sidebar panel.
+ * - showStatusBar: whether to display the bottom status bar.
  */
 export function useGeneralSettings() {
   const [recentFilesCount, setRecentFilesCountState] = useState<number>(() => {
     if (typeof window === "undefined") return DEFAULT_COUNT;
-    const stored = parseInt(localStorage.getItem(STORAGE_KEY) || "", 10);
+    const stored = parseInt(localStorage.getItem(RECENT_FILES_KEY) || "", 10);
     return Number.isFinite(stored) && stored >= MIN_COUNT && stored <= MAX_COUNT
       ? stored
       : DEFAULT_COUNT;
   });
 
+  const [showStatusBar, setShowStatusBarState] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    const stored = localStorage.getItem(STATUS_BAR_KEY);
+    return stored === null ? true : stored === "true";
+  });
+
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, String(recentFilesCount));
+      localStorage.setItem(RECENT_FILES_KEY, String(recentFilesCount));
     } catch {
       // Ignore quota / privacy-mode write failures.
     }
   }, [recentFilesCount]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STATUS_BAR_KEY, String(showStatusBar));
+    } catch {
+      // Ignore quota / privacy-mode write failures.
+    }
+  }, [showStatusBar]);
 
   const setRecentFilesCount = useCallback((n: number) => {
     setRecentFilesCountState(
@@ -32,5 +48,9 @@ export function useGeneralSettings() {
     );
   }, []);
 
-  return { recentFilesCount, setRecentFilesCount };
+  const setShowStatusBar = useCallback((show: boolean) => {
+    setShowStatusBarState(Boolean(show));
+  }, []);
+
+  return { recentFilesCount, setRecentFilesCount, showStatusBar, setShowStatusBar };
 }

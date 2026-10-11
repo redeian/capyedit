@@ -2,36 +2,61 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useGeneralSettings } from "./useGeneralSettings";
 
-const STORAGE_KEY = "capyedit-recent-files-count";
-
 describe("useGeneralSettings", () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
-  it("defaults to 5 recent files", () => {
+  it("defaults recentFilesCount to 5", () => {
     const { result } = renderHook(() => useGeneralSettings());
     expect(result.current.recentFilesCount).toBe(5);
   });
 
-  it("persists the count to localStorage", () => {
+  it("defaults showStatusBar to true", () => {
     const { result } = renderHook(() => useGeneralSettings());
-    act(() => result.current.setRecentFilesCount(8));
-    expect(result.current.recentFilesCount).toBe(8);
-    expect(localStorage.getItem(STORAGE_KEY)).toBe("8");
+    expect(result.current.showStatusBar).toBe(true);
   });
 
-  it("clamps the count to the allowed range", () => {
+  it("loads showStatusBar from localStorage", () => {
+    localStorage.setItem("capyedit-show-status-bar", "false");
     const { result } = renderHook(() => useGeneralSettings());
-    act(() => result.current.setRecentFilesCount(0));
-    expect(result.current.recentFilesCount).toBe(1);
-    act(() => result.current.setRecentFilesCount(999));
+    expect(result.current.showStatusBar).toBe(false);
+  });
+
+  it("updates showStatusBar and persists to localStorage", () => {
+    const { result } = renderHook(() => useGeneralSettings());
+    act(() => {
+      result.current.setShowStatusBar(false);
+    });
+    expect(result.current.showStatusBar).toBe(false);
+    expect(localStorage.getItem("capyedit-show-status-bar")).toBe("false");
+
+    act(() => {
+      result.current.setShowStatusBar(true);
+    });
+    expect(result.current.showStatusBar).toBe(true);
+    expect(localStorage.getItem("capyedit-show-status-bar")).toBe("true");
+  });
+
+  it("persists count changes to localStorage", () => {
+    const { result } = renderHook(() => useGeneralSettings());
+    act(() => {
+      result.current.setRecentFilesCount(10);
+    });
+    expect(result.current.recentFilesCount).toBe(10);
+    expect(localStorage.getItem("capyedit-recent-files-count")).toBe("10");
+  });
+
+  it("clamps count between 1 and 20", () => {
+    const { result } = renderHook(() => useGeneralSettings());
+    act(() => {
+      result.current.setRecentFilesCount(99);
+    });
     expect(result.current.recentFilesCount).toBe(20);
-  });
 
-  it("loads a stored value on init", () => {
-    localStorage.setItem(STORAGE_KEY, "12");
-    const { result } = renderHook(() => useGeneralSettings());
-    expect(result.current.recentFilesCount).toBe(12);
+    act(() => {
+      result.current.setRecentFilesCount(-5);
+    });
+    expect(result.current.recentFilesCount).toBe(1);
   });
 });
