@@ -36,6 +36,8 @@ interface EditorProps {
   /** Cursor anchor to restore after a mode switch. */
   initialAnchor?: CursorAnchor | null;
   onAnchorApplied?: () => void;
+  /** Editor zoom percentage (50 - 200). Defaults to 100. */
+  zoom?: number;
 }
 
 // Load content into the editor WITHOUT adding to the undo history, and apply
@@ -88,6 +90,7 @@ export function TipTapEditor({
   onOpenHermes,
   initialAnchor,
   onAnchorApplied,
+  zoom = 100,
 }: EditorProps) {
   const lastResolvedFileDirRef = useRef<string | null>(null);
   // Track whether the latest content prop change originated from the
@@ -398,7 +401,15 @@ export function TipTapEditor({
       className="flex-1 overflow-y-auto bg-bg-editor relative"
     >
       <TableContextMenu editor={editor} />
-      <EditorContent editor={editor} />
+      <div
+        data-testid="tiptap-zoom-wrapper"
+        style={{
+          zoom: zoom / 100,
+          minHeight: "100%",
+        }}
+      >
+        <EditorContent editor={editor} />
+      </div>
 
       {/* Slash command menu */}
       {slashMenuPos && (

@@ -27,6 +27,7 @@ interface SourceCodeEditorProps {
   findMatches?: FindMatch[];
   /** Index into findMatches for the current match (highlighted stronger). */
   findCurrentIndex?: number;
+  zoom?: number;
 }
 
 const MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
@@ -48,7 +49,7 @@ function escapeHtml(s: string): string {
  */
 export const SourceCodeEditor = forwardRef<SourceCodeHandle, SourceCodeEditorProps>(
   function SourceCodeEditor(
-    { content, onUpdate, onUndo, onRedo, language, findMatches, findCurrentIndex },
+    { content, onUpdate, onUndo, onRedo, language, findMatches, findCurrentIndex, zoom = 100 },
     ref,
   ) {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -219,42 +220,48 @@ export const SourceCodeEditor = forwardRef<SourceCodeHandle, SourceCodeEditorPro
     return (
       <div className="flex-1 overflow-hidden bg-bg-editor relative">
         <div
-          ref={highlightRef}
-          aria-hidden
-          className={`${sharedClasses} overflow-hidden pointer-events-none`}
+          data-testid="source-zoom-wrapper"
+          className="absolute inset-0 w-full h-full"
+          style={{ zoom: zoom / 100 }}
         >
-          <code
-            className="hljs block"
-            style={{ fontFamily: MONO }}
-            dangerouslySetInnerHTML={{ __html: html + "\n" }}
-          />
-        </div>
-        {matchHtml && (
           <div
-            ref={matchHighlightRef}
+            ref={highlightRef}
             aria-hidden
             className={`${sharedClasses} overflow-hidden pointer-events-none`}
           >
             <code
-              className="find-highlight-layer block"
+              className="hljs block"
               style={{ fontFamily: MONO }}
-              dangerouslySetInnerHTML={{ __html: matchHtml + "\n" }}
+              dangerouslySetInnerHTML={{ __html: html + "\n" }}
             />
           </div>
-        )}
-        <textarea
-          ref={textareaRef}
-          value={content}
-          onChange={(e) => onUpdate(e.target.value)}
-          onScroll={handleScroll}
-          onKeyDown={handleKeyDown}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
-          className={`${sharedClasses} source-code-textarea resize-none bg-transparent text-transparent caret-[color:var(--text-primary)] outline-none overflow-auto`}
-          style={{ fontFamily: MONO }}
-        />
+          {matchHtml && (
+            <div
+              ref={matchHighlightRef}
+              aria-hidden
+              className={`${sharedClasses} overflow-hidden pointer-events-none`}
+            >
+              <code
+                className="find-highlight-layer block"
+                style={{ fontFamily: MONO }}
+                dangerouslySetInnerHTML={{ __html: matchHtml + "\n" }}
+              />
+            </div>
+          )}
+          <textarea
+            ref={textareaRef}
+            value={content}
+            onChange={(e) => onUpdate(e.target.value)}
+            onScroll={handleScroll}
+            onKeyDown={handleKeyDown}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            className={`${sharedClasses} source-code-textarea resize-none bg-transparent text-transparent caret-[color:var(--text-primary)] outline-none overflow-auto`}
+            style={{ fontFamily: MONO }}
+          />
+        </div>
       </div>
     );
   },

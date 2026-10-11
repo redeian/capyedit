@@ -15,6 +15,7 @@ interface RawProseMirrorEditorProps {
   /** Cursor anchor to restore after a mode switch. */
   initialAnchor?: CursorAnchor | null;
   onAnchorApplied?: () => void;
+  zoom?: number;
 }
 
 function textToDoc(text: string): object {
@@ -33,7 +34,19 @@ function docToText(editor: Editor): string {
 }
 
 export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEditorProps>(
-  function RawProseMirrorEditor({ content, onUpdate, onEditorReady, scrollRef, initialScrollTop, initialAnchor, onAnchorApplied }, editorRef) {
+  function RawProseMirrorEditor(
+    {
+      content,
+      onUpdate,
+      onEditorReady,
+      scrollRef,
+      initialScrollTop,
+      initialAnchor,
+      onAnchorApplied,
+      zoom = 100,
+    },
+    editorRef,
+  ) {
     const isExternalChange = useRef(false);
 
     const editor = useEditor({
@@ -134,8 +147,19 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
     }, [editor, initialScrollTop, scrollRef, initialAnchor]);
 
     return (
-      <div ref={scrollRef} className="flex-1 overflow-auto bg-bg-editor relative">
-        <EditorContent editor={editor} />
+      <div
+        ref={scrollRef}
+        className="flex-1 overflow-y-auto bg-bg-editor relative"
+      >
+        <div
+          data-testid="raw-zoom-wrapper"
+          style={{
+            zoom: zoom / 100,
+            minHeight: "100%",
+          }}
+        >
+          <EditorContent editor={editor} />
+        </div>
       </div>
     );
   },
