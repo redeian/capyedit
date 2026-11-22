@@ -271,6 +271,55 @@ describe("AI Chat Sidebar integration", () => {
     expect(leftSidebarAside).toHaveClass("relative", "z-20");
   });
 
+  it("animates left and right panels through opening and closing phases cleanly", () => {
+    vi.useFakeTimers();
+    try {
+      render(<App />);
+
+      const leftShell = screen.getByTestId("left-sidebar-shell");
+      expect(leftShell).toHaveAttribute("data-phase", "open");
+      expect(screen.queryByTestId("right-sidebar-shell")).not.toBeInTheDocument();
+
+      // Close left sidebar -> enters closing phase, then unmounts after 260ms
+      fireEvent.click(screen.getByTitle("Toggle outline (Cmd+\\)"));
+      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "closing");
+
+      act(() => {
+        vi.advanceTimersByTime(260);
+      });
+      expect(screen.queryByTestId("left-sidebar-shell")).not.toBeInTheDocument();
+
+      // Re-open left sidebar -> opening -> open
+      fireEvent.click(screen.getByTitle("Toggle outline (Cmd+\\)"));
+      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "opening");
+
+      act(() => {
+        vi.advanceTimersByTime(260);
+      });
+      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "open");
+
+      // Open right AI chat panel -> opening -> open -> closing -> closed
+      fireEvent.click(screen.getByTitle("AI Assistant (Cmd+J)"));
+      expect(screen.getByTestId("right-sidebar-shell")).toHaveAttribute("data-phase", "opening");
+
+      act(() => {
+        vi.advanceTimersByTime(260);
+      });
+      expect(screen.getByTestId("right-sidebar-shell")).toHaveAttribute("data-phase", "open");
+
+      fireEvent.click(screen.getByTitle("AI Assistant (Cmd+J)"));
+      expect(screen.getByTestId("right-sidebar-shell")).toHaveAttribute("data-phase", "closing");
+      expect(screen.queryByTestId("ai-chat-sidebar-container")).not.toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(260);
+      });
+      expect(screen.queryByTestId("right-sidebar-shell")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hides AIChatSidebar when Zen Mode is entered and restores it when exiting Zen Mode", async () => {
     localStorage.setItem("capyedit_ai_panel_visible", "true");
     render(<App />);

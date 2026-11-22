@@ -169,7 +169,7 @@ export function ProfileBar({
           onClick={openManagePopover}
           aria-label={`Manage profile ${activeProfile.name}`}
           title={`Manage ${activeProfile.name}`}
-          className="flex items-center gap-1.5 min-w-0 max-w-[116px] px-2 py-1 rounded-full bg-accent-soft text-accent text-xs font-medium hover:opacity-90 transition-opacity shrink-0"
+          className="flex items-center gap-1.5 min-w-0 max-w-[116px] px-2 py-1 rounded-full bg-accent-soft text-accent text-xs font-medium hover:opacity-90 hover:scale-[1.03] active:scale-95 transition-all duration-150 shrink-0"
         >
           <span className="leading-none shrink-0">{activeProfile.emoji}</span>
           <span className="truncate">{activeProfile.name}</span>
@@ -187,7 +187,7 @@ export function ProfileBar({
               onClick={() => onSwitchProfile(profile.id)}
               title={profile.name}
               aria-label={`Switch to ${profile.name}`}
-              className="w-6 h-6 rounded-full flex items-center justify-center text-xs border border-border hover:bg-hover-bg transition-colors shrink-0"
+              className="w-6 h-6 rounded-full flex items-center justify-center text-xs border border-border hover:bg-hover-bg hover:scale-110 hover:-translate-y-0.5 active:scale-95 transition-all duration-150 ease-[var(--ease-bounce)] shrink-0"
               style={{
                 boxShadow: `inset 0 0 0 1.5px color-mix(in srgb, ${swatch} 27%, transparent)`,
               }}
@@ -207,7 +207,7 @@ export function ProfileBar({
         onClick={openCreatePopover}
         aria-label="Create profile"
         title="Create profile"
-        className="w-6 h-6 rounded-full flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-hover-bg transition-colors shrink-0"
+        className="w-6 h-6 rounded-full flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-hover-bg hover:rotate-90 active:scale-90 transition-all duration-200 ease-[var(--ease-spring)] shrink-0"
       >
         <Plus size={14} />
       </button>
@@ -220,7 +220,9 @@ export function ProfileBar({
         aria-label="Customize profile tint"
         title="Customize profile tint"
         aria-expanded={dialOpen}
-        className="w-6 h-6 rounded-full shrink-0 border border-white/70 transition-transform hover:scale-105"
+        className={`w-6 h-6 rounded-full shrink-0 border border-white/70 transition-all duration-200 ease-[var(--ease-bounce)] hover:scale-110 active:scale-95 ${
+          dialOpen ? "scale-110 rotate-45 ring-2 ring-accent/40" : ""
+        }`}
         style={{
           background:
             activeTint.intensity > 0
@@ -276,9 +278,9 @@ export function ProfileBar({
                     type="button"
                     onClick={() => setDraftEmoji(emoji)}
                     aria-pressed={selected}
-                    className={`h-7 rounded-lg flex items-center justify-center text-sm border transition-colors ${
+                    className={`h-7 rounded-lg flex items-center justify-center text-sm border transition-all duration-150 hover:scale-110 active:scale-95 ${
                       selected
-                        ? "bg-accent-soft border-accent/40"
+                        ? "bg-accent-soft border-accent/40 scale-105"
                         : "border-border hover:bg-hover-bg"
                     }`}
                   >
@@ -306,8 +308,8 @@ export function ProfileBar({
                     onClick={() => setDraftTint(preset.tint)}
                     aria-label={`Select ${preset.name} tint`}
                     title={preset.name}
-                    className={`w-5 h-5 rounded-full transition-transform ${
-                      selected ? "scale-115 ring-2 ring-accent ring-offset-1" : "hover:scale-105"
+                    className={`w-5 h-5 rounded-full transition-transform duration-150 ease-[var(--ease-bounce)] ${
+                      selected ? "scale-115 ring-2 ring-accent ring-offset-1" : "hover:scale-110 active:scale-95"
                     }`}
                     style={{ background: dotColor }}
                   />

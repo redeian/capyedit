@@ -10,6 +10,7 @@ import { WebviewWindow, getCurrentWebviewWindow, getAllWebviewWindows } from "@t
 import { useTheme } from "./hooks/useTheme";
 import { useFileOps } from "./hooks/useFileOps";
 import { useWorkspace } from "./hooks/useWorkspace";
+import { usePanelPresence } from "./hooks/usePanelPresence";
 import { applyProfileTint, clearProfileTint, type ProfileTint } from "./lib/diaTint";
 import { isPathInsideDir, joinPath, stripMdExtension, type WorkspaceNote } from "./lib/workspaceFs";
 import { useWysiwygEditor, type WysiwygEditorUIHandlers } from "./hooks/useWysiwygEditor";
@@ -216,6 +217,11 @@ function App() {
     return (localStorage.getItem("capyedit_ai_panel_backend") as AIBackend) || "ollama";
   });
   const [aiPanelFocusTrigger, setAiPanelFocusTrigger] = useState<number>(0);
+
+  const leftSidebarOpen = !zenMode && sidebarVisible;
+  const leftPanel = usePanelPresence(leftSidebarOpen, { durationMs: 260, immediate: zenMode });
+  const rightPanelOpen = !zenMode && aiPanelVisible;
+  const rightPanel = usePanelPresence(rightPanelOpen, { durationMs: 260, immediate: zenMode });
 
   const handleToggleAiPanel = useCallback(() => {
     setAiPanelVisible((prev) => {
@@ -2003,19 +2009,28 @@ function App() {
             </div>
           </>
         )}
-        {!zenMode && sidebarVisible && (
-          <aside className="relative z-20 w-[244px] ml-2.5 mb-2 rounded-[16px] liquid-glass-panel flex flex-col shrink-0">
-            <Sidebar
-              editor={editor}
-              recentFiles={externalRecentFiles}
-              onOpenRecent={handleLoadFile}
-              onRemoveRecent={removeRecentFile}
-              onClearRecent={clearRecentFiles}
-              maxVisibleRecent={recentFilesCount}
-              currentFilePath={fileState.path}
-              workspace={sidebarWorkspaceProps}
-            />
-          </aside>
+        {leftPanel.mounted && (
+          <div
+            data-testid="left-sidebar-shell"
+            data-phase={leftPanel.phase}
+            className="dia-panel-shell dia-panel-shell-left relative z-20"
+          >
+            <aside
+              aria-hidden={!leftSidebarOpen || undefined}
+              className="relative z-20 w-[244px] ml-2.5 mb-2 rounded-[16px] liquid-glass-panel flex flex-col shrink-0"
+            >
+              <Sidebar
+                editor={editor}
+                recentFiles={externalRecentFiles}
+                onOpenRecent={handleLoadFile}
+                onRemoveRecent={removeRecentFile}
+                onClearRecent={clearRecentFiles}
+                maxVisibleRecent={recentFilesCount}
+                currentFilePath={fileState.path}
+                workspace={sidebarWorkspaceProps}
+              />
+            </aside>
+          </div>
         )}
         <main className={zenMode ? "editor-container w-full" : "flex-1 flex overflow-hidden min-w-0 mx-2.5 mb-2 rounded-[16px] editor-sheet relative"}>
           {zenMode && (
@@ -2071,48 +2086,55 @@ function App() {
             />
           )}
         </main>
-        {!zenMode && aiPanelVisible && (
-          <aside
-            data-testid="ai-chat-sidebar-container"
-            className="w-80 lg:w-96 mr-2.5 mb-2 rounded-[16px] liquid-glass-panel border-l animate-chat-panel-in flex flex-col shrink-0 overflow-hidden"
+        {rightPanel.mounted && (
+          <div
+            data-testid="right-sidebar-shell"
+            data-phase={rightPanel.phase}
+            className="dia-panel-shell dia-panel-shell-right"
           >
-            <AIChatSidebar
-              backend={aiBackend}
-              onSelectBackend={(b) => {
-                setAiBackend(b);
-                localStorage.setItem("capyedit_ai_panel_backend", b);
-              }}
-              ollamaModel={ollama.settings.model}
-              ollamaModels={ollama.models}
-              onSelectOllamaModel={ollama.selectModel}
-              ollamaStatus={ollama.connectionStatus}
-              ollamaError={ollama.connectionError}
-              webSearchEnabled={ollama.settings.webSearchEnabled}
-              onToggleWebSearch={ollama.toggleWebSearch}
-              onOllamaGenerate={ollama.generate}
-              hermesModel={hermes.settings.model}
-              hermesModels={hermes.models}
-              onSelectHermesModel={hermes.selectModel}
-              hermesStatus={hermes.connectionStatus}
-              hermesError={hermes.connectionError}
-              onHermesGenerate={hermes.generate}
-              isGenerating={ollama.isGenerating || hermes.isGenerating}
-              onCancel={() => {
-                ollama.cancel();
-                hermes.cancel();
-              }}
-              selectedText={selectedText}
-              documentContent={fileState.content}
-              onInsertAtCursor={handleInsertAtCursor}
-              onReplaceSelection={handleReplaceSelection}
-              onOpenSettings={() => {
-                setSettingsCategory(aiBackend === "hermes" ? "hermes" : "ollama");
-                setAiSettingsOpen(true);
-              }}
-              focusTrigger={aiPanelFocusTrigger}
-              onClose={handleCloseAiPanel}
-            />
-          </aside>
+            <aside
+              data-testid={rightPanelOpen ? "ai-chat-sidebar-container" : undefined}
+              aria-hidden={!rightPanelOpen || undefined}
+              className="w-80 lg:w-96 mr-2.5 mb-2 rounded-[16px] liquid-glass-panel border-l animate-chat-panel-in flex flex-col shrink-0 overflow-hidden"
+            >
+              <AIChatSidebar
+                backend={aiBackend}
+                onSelectBackend={(b) => {
+                  setAiBackend(b);
+                  localStorage.setItem("capyedit_ai_panel_backend", b);
+                }}
+                ollamaModel={ollama.settings.model}
+                ollamaModels={ollama.models}
+                onSelectOllamaModel={ollama.selectModel}
+                ollamaStatus={ollama.connectionStatus}
+                ollamaError={ollama.connectionError}
+                webSearchEnabled={ollama.settings.webSearchEnabled}
+                onToggleWebSearch={ollama.toggleWebSearch}
+                onOllamaGenerate={ollama.generate}
+                hermesModel={hermes.settings.model}
+                hermesModels={hermes.models}
+                onSelectHermesModel={hermes.selectModel}
+                hermesStatus={hermes.connectionStatus}
+                hermesError={hermes.connectionError}
+                onHermesGenerate={hermes.generate}
+                isGenerating={ollama.isGenerating || hermes.isGenerating}
+                onCancel={() => {
+                  ollama.cancel();
+                  hermes.cancel();
+                }}
+                selectedText={selectedText}
+                documentContent={fileState.content}
+                onInsertAtCursor={handleInsertAtCursor}
+                onReplaceSelection={handleReplaceSelection}
+                onOpenSettings={() => {
+                  setSettingsCategory(aiBackend === "hermes" ? "hermes" : "ollama");
+                  setAiSettingsOpen(true);
+                }}
+                focusTrigger={aiPanelFocusTrigger}
+                onClose={handleCloseAiPanel}
+              />
+            </aside>
+          </div>
         )}
       </div>
       {!zenMode && showStatusBar && (

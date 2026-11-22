@@ -137,7 +137,7 @@ export const Sidebar = memo(function Sidebar({
     return (
       <div
         key={file.path}
-        className={`group relative flex items-center gap-2.5 mx-2 px-2.5 py-2 rounded-[10px] cursor-pointer transition-colors active:scale-[0.99] ${
+        className={`group relative flex items-center gap-2.5 mx-2 px-2.5 py-2 rounded-[10px] cursor-pointer transition-all duration-150 ease-[var(--ease-spring)] hover:translate-x-[2px] active:scale-[0.98] ${
           isActive
             ? "bg-accent-soft text-accent"
             : "hover:bg-hover-bg active:bg-active-bg"
@@ -282,9 +282,9 @@ export const Sidebar = memo(function Sidebar({
         }
       }}
       onBlur={() => setConfirmClear(false)}
-      className={`text-[10px] transition-opacity px-1.5 py-0.5 rounded-[5px] ${
+      className={`text-[10px] transition-all duration-150 active:scale-90 px-1.5 py-0.5 rounded-[5px] ${
         confirmClear
-          ? "opacity-100 text-red-500 bg-red-500/10 hover:bg-red-500/20"
+          ? "animate-confirm-pop opacity-100 text-red-500 bg-red-500/10 hover:bg-red-500/20 font-medium"
           : "opacity-0 group-hover:opacity-100 text-text-muted hover:text-red-500 hover:bg-hover-bg"
       }`}
       title={confirmClear ? "Click again to confirm" : "Clear all recent files"}
@@ -304,7 +304,7 @@ export const Sidebar = memo(function Sidebar({
           <button
             key={`${h.pos}-${i}`}
             onClick={() => scrollToHeading(h.pos)}
-            className={`w-full text-left px-2.5 py-1.5 rounded-[8px] hover:text-text-primary hover:bg-hover-bg active:bg-active-bg transition-colors active:scale-[0.99] flex items-center ${
+            className={`w-full text-left px-2.5 py-1.5 rounded-[8px] hover:text-text-primary hover:bg-hover-bg hover:translate-x-[2px] active:bg-active-bg transition-all duration-150 ease-[var(--ease-spring)] active:scale-[0.98] flex items-center ${
               h.level === 1
                 ? "text-[13px] font-semibold text-text-primary"
                 : h.level === 2
@@ -375,7 +375,7 @@ export const Sidebar = memo(function Sidebar({
                   }
                 }}
                 aria-expanded={drawerOpen && activeDrawerTab === "outline"}
-                className={`flex items-center gap-1.5 px-2 py-1 rounded-[7px] text-[11px] font-medium transition-colors ${
+                className={`flex items-center gap-1.5 px-2 py-1 rounded-[7px] text-[11px] font-medium transition-all duration-150 active:scale-95 ${
                   drawerOpen && activeDrawerTab === "outline"
                     ? "bg-surface-subtle text-text-primary"
                     : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
@@ -383,7 +383,7 @@ export const Sidebar = memo(function Sidebar({
               >
                 <ChevronRight
                   size={12}
-                  className={`transition-transform duration-150 ${
+                  className={`transition-transform duration-200 ease-[var(--ease-spring)] ${
                     drawerOpen && activeDrawerTab === "outline" ? "rotate-90" : ""
                   }`}
                 />
@@ -405,7 +405,7 @@ export const Sidebar = memo(function Sidebar({
                     }
                   }}
                   aria-expanded={drawerOpen && activeDrawerTab === "recent"}
-                  className={`flex items-center gap-1 px-2 py-1 rounded-[7px] text-[11px] font-medium transition-colors ${
+                  className={`flex items-center gap-1 px-2 py-1 rounded-[7px] text-[11px] font-medium transition-all duration-150 active:scale-95 ${
                     drawerOpen && activeDrawerTab === "recent"
                       ? "bg-surface-subtle text-text-primary"
                       : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
@@ -426,9 +426,11 @@ export const Sidebar = memo(function Sidebar({
 
           {drawerOpen && (
             <div className="min-h-0 overflow-y-auto px-2 pb-2">
-              {activeDrawerTab === "recent" && recentFiles.length > 0
-                ? renderRecentList()
-                : renderOutlineContent()}
+              <div key={activeDrawerTab} className="animate-drawer-in">
+                {activeDrawerTab === "recent" && recentFiles.length > 0
+                  ? renderRecentList()
+                  : renderOutlineContent()}
+              </div>
             </div>
           )}
         </div>

@@ -52,7 +52,7 @@ export const StatusBar = memo(function StatusBar({
           aria-label="Zoom out"
           onClick={onZoomOut}
           disabled={zoom <= 50}
-          className="p-1 rounded-full text-text-muted hover:text-text-primary hover:bg-hover-bg disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+          className="p-1 rounded-full text-text-muted hover:text-text-primary hover:bg-hover-bg hover:scale-110 active:scale-90 disabled:hover:scale-100 disabled:opacity-30 disabled:hover:bg-transparent transition-all duration-150"
           title="Zoom out (⌘-)"
         >
           <Minus size={11} strokeWidth={2.5} />
@@ -77,7 +77,7 @@ export const StatusBar = memo(function StatusBar({
           aria-label="Zoom in"
           onClick={onZoomIn}
           disabled={zoom >= 200}
-          className="p-1 rounded-full text-text-muted hover:text-text-primary hover:bg-hover-bg disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+          className="p-1 rounded-full text-text-muted hover:text-text-primary hover:bg-hover-bg hover:scale-110 active:scale-90 disabled:hover:scale-100 disabled:opacity-30 disabled:hover:bg-transparent transition-all duration-150"
           title="Zoom in (⌘+)"
         >
           <Plus size={11} strokeWidth={2.5} />
@@ -87,7 +87,7 @@ export const StatusBar = memo(function StatusBar({
           type="button"
           data-testid="zoom-reset-btn"
           onClick={onResetZoom}
-          className="min-w-[2.75rem] px-1.5 py-0.5 rounded-full text-center font-mono tabular-nums hover:text-text-primary hover:bg-hover-bg transition-colors cursor-pointer"
+          className="min-w-[2.75rem] px-1.5 py-0.5 rounded-full text-center font-mono tabular-nums hover:text-text-primary hover:bg-hover-bg active:scale-90 transition-all duration-150 cursor-pointer"
           title="Reset zoom to 100% (⌘0)"
         >
           {zoom}%

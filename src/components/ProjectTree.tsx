@@ -578,7 +578,7 @@ export function ProjectTree({
             onClick={() => void handleCreateNoteInProject(activeProjectName || undefined)}
             title="New note in active project"
             aria-label="New note in active project"
-            className="p-1 rounded-[7px] text-text-muted hover:text-text-primary hover:bg-hover-bg transition-colors"
+            className="p-1 rounded-[7px] text-text-muted hover:text-text-primary hover:bg-hover-bg hover:scale-105 active:scale-90 transition-all duration-150"
           >
             <Plus size={14} />
           </button>
@@ -587,7 +587,7 @@ export function ProjectTree({
             onClick={openCreateProject}
             title="New project"
             aria-label="New project"
-            className="p-1 rounded-[7px] text-text-muted hover:text-text-primary hover:bg-hover-bg transition-colors"
+            className="p-1 rounded-[7px] text-text-muted hover:text-text-primary hover:bg-hover-bg hover:scale-105 active:scale-90 transition-all duration-150"
           >
             <FolderPlus size={14} />
           </button>
@@ -598,7 +598,7 @@ export function ProjectTree({
       {creatingProject && (
         <form
           onSubmit={handleSubmitCreateProject}
-          className="flex items-center gap-1 px-1.5 pb-2"
+          className="animate-pop-enter flex items-center gap-1 px-1.5 pb-2"
         >
           <input
             ref={newProjectInputRef}
@@ -678,11 +678,11 @@ export function ProjectTree({
                     }
                     aria-expanded={!isCollapsed}
                     onClick={() => void onToggleProjectCollapsed(project.name)}
-                    className="p-0.5 rounded-[5px] text-text-muted hover:text-text-primary transition-colors shrink-0"
+                    className="p-0.5 rounded-[5px] text-text-muted hover:text-text-primary active:scale-90 transition-all duration-150 shrink-0"
                   >
                     <ChevronRight
                       size={13}
-                      className={`transition-transform duration-150 ${
+                      className={`transition-transform duration-200 ease-[var(--ease-spring)] ${
                         isCollapsed ? "" : "rotate-90"
                       }`}
                     />
@@ -694,7 +694,7 @@ export function ProjectTree({
                         e.preventDefault();
                         commitRenameProject();
                       }}
-                      className="flex-1 min-w-0"
+                      className="animate-pop-enter flex-1 min-w-0"
                     >
                       <input
                         ref={renameProjectInputRef}
@@ -722,8 +722,10 @@ export function ProjectTree({
                     >
                       <span
                         aria-hidden="true"
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 transition-colors ${
-                          isActiveProject ? "bg-accent" : "bg-text-muted/35"
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 transition-all duration-200 ${
+                          isActiveProject
+                            ? "bg-accent scale-125 shadow-[0_0_0_3px_var(--accent-soft)]"
+                            : "bg-text-muted/35"
                         }`}
                       />
                       <span
@@ -752,7 +754,7 @@ export function ProjectTree({
                         onClick={() => void handleCreateNoteInProject(project.name)}
                         title={`New note in ${project.name}`}
                         aria-label={`New note in ${project.name}`}
-                        className="p-1 rounded-[5px] text-text-muted hover:text-text-primary hover:bg-hover-bg transition-colors"
+                        className="p-1 rounded-[5px] text-text-muted hover:text-text-primary hover:bg-hover-bg hover:scale-105 active:scale-90 transition-all duration-150"
                       >
                         <Plus size={12} />
                       </button>
@@ -761,7 +763,7 @@ export function ProjectTree({
                         onClick={() => startRenameProject(project.name)}
                         title={`Rename project ${project.name}`}
                         aria-label={`Rename project ${project.name}`}
-                        className="p-1 rounded-[5px] text-text-muted hover:text-text-primary hover:bg-hover-bg transition-colors"
+                        className="p-1 rounded-[5px] text-text-muted hover:text-text-primary hover:bg-hover-bg hover:scale-105 active:scale-90 transition-all duration-150"
                       >
                         <Pencil size={11} />
                       </button>
@@ -788,9 +790,9 @@ export function ProjectTree({
                             ? `Confirm delete project ${project.name}`
                             : `Delete project ${project.name}`
                         }
-                        className={`px-1 py-0.5 rounded-[5px] text-[10px] transition-colors ${
+                        className={`px-1 py-0.5 rounded-[5px] text-[10px] transition-all duration-150 active:scale-90 ${
                           isConfirmingDeleteProject
-                            ? "text-red-500 bg-red-500/10 hover:bg-red-500/20 font-medium"
+                            ? "animate-confirm-pop text-red-500 bg-red-500/10 hover:bg-red-500/20 font-medium"
                             : "text-text-muted hover:text-red-500 hover:bg-hover-bg"
                         }`}
                       >
@@ -800,114 +802,120 @@ export function ProjectTree({
                   )}
                 </div>
 
-                {/* Notes list */}
-                {!isCollapsed && (
-                  <div className="mt-0.5 pl-3 space-y-0.5">
-                    {project.notes.length === 0 ? (
-                      <div className="px-2 py-1 text-[11px] text-text-muted/55 italic">
-                        No notes
-                      </div>
-                    ) : (
-                      project.notes.map((note) => {
-                        const displayTitle = stripMdExtension(note.title || note.name);
-                        const isActiveNote = Boolean(
-                          currentFilePath && note.path === currentFilePath,
-                        );
-                        const isRenamingNote = renamingNotePath === note.path;
-                        const isConfirmingDeleteNote = confirmDeleteNotePath === note.path;
-                        const isDraggingThisNote = dragPreview?.note.path === note.path;
+                {/* Notes list (smooth CSS grid accordion) */}
+                <div
+                  className={`dia-accordion ${isCollapsed ? "pointer-events-none" : ""}`}
+                  data-open={!isCollapsed ? "true" : "false"}
+                  aria-hidden={isCollapsed || undefined}
+                >
+                  <div className="dia-accordion-inner">
+                    <div className="mt-0.5 pl-3 space-y-0.5">
+                      {project.notes.length === 0 ? (
+                        <div className="px-2 py-1 text-[11px] text-text-muted/55 italic">
+                          No notes
+                        </div>
+                      ) : (
+                        project.notes.map((note) => {
+                          const displayTitle = stripMdExtension(note.title || note.name);
+                          const isActiveNote = Boolean(
+                            currentFilePath && note.path === currentFilePath,
+                          );
+                          const isRenamingNote = renamingNotePath === note.path;
+                          const isConfirmingDeleteNote = confirmDeleteNotePath === note.path;
+                          const isDraggingThisNote = dragPreview?.note.path === note.path;
 
-                        if (isRenamingNote) {
+                          if (isRenamingNote) {
+                            return (
+                              <form
+                                key={note.path}
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  commitRenameNote(note);
+                                }}
+                                onPointerDown={(e) => e.stopPropagation()}
+                                className="animate-pop-enter px-1 py-0.5"
+                              >
+                                <input
+                                  ref={renameNoteInputRef}
+                                  type="text"
+                                  aria-label={`Rename note ${displayTitle}`}
+                                  value={renameNoteDraft}
+                                  onChange={(e) => setRenameNoteDraft(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Escape") {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      cancelRenameNote();
+                                    }
+                                  }}
+                                  onBlur={() => commitRenameNote(note)}
+                                  className="glass-pop-input py-0.5 text-[12px]"
+                                />
+                              </form>
+                            );
+                          }
+
                           return (
-                            <form
+                            <div
                               key={note.path}
-                              onSubmit={(e) => {
-                                e.preventDefault();
-                                commitRenameNote(note);
-                              }}
-                              onPointerDown={(e) => e.stopPropagation()}
-                              className="px-1 py-0.5"
+                              className="group relative flex items-center"
                             >
-                              <input
-                                ref={renameNoteInputRef}
-                                type="text"
-                                aria-label={`Rename note ${displayTitle}`}
-                                value={renameNoteDraft}
-                                onChange={(e) => setRenameNoteDraft(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Escape") {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    cancelRenameNote();
+                              <button
+                                type="button"
+                                onClick={() => handleNoteClick(note)}
+                                onDoubleClick={() => startRenameNote(note)}
+                                onPointerDown={(e) => handleNotePointerDown(e, note)}
+                                aria-current={isActiveNote ? "page" : undefined}
+                                title={displayTitle}
+                                className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1.5 pr-7 rounded-[8px] text-left text-[12.5px] transition-all duration-150 ease-[var(--ease-spring)] hover:translate-x-[2px] active:scale-[0.98] cursor-grab active:cursor-grabbing ${
+                                  isActiveNote
+                                    ? "bg-accent-soft text-accent font-medium"
+                                    : "text-text-secondary hover:text-text-primary hover:bg-hover-bg active:bg-active-bg"
+                                } ${isDraggingThisNote ? "opacity-45" : ""}`}
+                              >
+                                <FileText size={13} className="shrink-0 opacity-75" />
+                                <span className="truncate">{displayTitle}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                data-note-action="true"
+                                data-delete-confirm="true"
+                                onClick={() => {
+                                  if (isConfirmingDeleteNote) {
+                                    setConfirmDeleteNotePath(null);
+                                    void onDeleteNote(note.path);
+                                  } else {
+                                    setConfirmDeleteProject(null);
+                                    setConfirmDeleteNotePath(note.path);
                                   }
                                 }}
-                                onBlur={() => commitRenameNote(note)}
-                                className="glass-pop-input py-0.5 text-[12px]"
-                              />
-                            </form>
-                          );
-                        }
-
-                        return (
-                          <div
-                            key={note.path}
-                            className="group relative flex items-center"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleNoteClick(note)}
-                              onDoubleClick={() => startRenameNote(note)}
-                              onPointerDown={(e) => handleNotePointerDown(e, note)}
-                              aria-current={isActiveNote ? "page" : undefined}
-                              title={displayTitle}
-                              className={`flex-1 min-w-0 flex items-center gap-2 px-2 py-1.5 pr-7 rounded-[8px] text-left text-[12.5px] transition-colors cursor-grab active:cursor-grabbing ${
-                                isActiveNote
-                                  ? "bg-accent-soft text-accent font-medium"
-                                  : "text-text-secondary hover:text-text-primary hover:bg-hover-bg active:bg-active-bg"
-                              } ${isDraggingThisNote ? "opacity-45" : ""}`}
-                            >
-                              <FileText size={13} className="shrink-0 opacity-75" />
-                              <span className="truncate">{displayTitle}</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              data-note-action="true"
-                              data-delete-confirm="true"
-                              onClick={() => {
-                                if (isConfirmingDeleteNote) {
-                                  setConfirmDeleteNotePath(null);
-                                  void onDeleteNote(note.path);
-                                } else {
-                                  setConfirmDeleteProject(null);
-                                  setConfirmDeleteNotePath(note.path);
+                                onBlur={() => setConfirmDeleteNotePath(null)}
+                                title={
+                                  isConfirmingDeleteNote
+                                    ? "Click again to confirm"
+                                    : `Delete ${displayTitle}`
                                 }
-                              }}
-                              onBlur={() => setConfirmDeleteNotePath(null)}
-                              title={
-                                isConfirmingDeleteNote
-                                  ? "Click again to confirm"
-                                  : `Delete ${displayTitle}`
-                              }
-                              aria-label={
-                                isConfirmingDeleteNote
-                                  ? `Confirm delete ${displayTitle}`
-                                  : `Delete ${displayTitle}`
-                              }
-                              className={`absolute right-1 top-1/2 -translate-y-1/2 px-1 py-0.5 rounded-[5px] text-[10px] transition-opacity ${
-                                isConfirmingDeleteNote
-                                  ? "opacity-100 text-red-500 bg-red-500/10 hover:bg-red-500/20 font-medium"
-                                  : "opacity-0 group-hover:opacity-100 focus:opacity-100 text-text-muted hover:text-red-500 hover:bg-hover-bg"
-                              }`}
-                            >
-                              {isConfirmingDeleteNote ? "Delete?" : <Trash2 size={11} />}
-                            </button>
-                          </div>
-                        );
-                      })
-                    )}
+                                aria-label={
+                                  isConfirmingDeleteNote
+                                    ? `Confirm delete ${displayTitle}`
+                                    : `Delete ${displayTitle}`
+                                }
+                                className={`absolute right-1 top-1/2 -translate-y-1/2 px-1 py-0.5 rounded-[5px] text-[10px] transition-all duration-150 active:scale-90 ${
+                                  isConfirmingDeleteNote
+                                    ? "animate-confirm-pop opacity-100 text-red-500 bg-red-500/10 hover:bg-red-500/20 font-medium"
+                                    : "opacity-0 group-hover:opacity-100 focus:opacity-100 text-text-muted hover:text-red-500 hover:bg-hover-bg"
+                                }`}
+                              >
+                                {isConfirmingDeleteNote ? "Delete?" : <Trash2 size={11} />}
+                              </button>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
                   </div>
-                )}
+                </div>
               </div>
             );
           })}

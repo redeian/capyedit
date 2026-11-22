@@ -279,9 +279,9 @@ export function ThemeDialPopover({
                 type="button"
                 onClick={() => onChangeTint(preset.tint)}
                 aria-pressed={isActive}
-                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-medium border transition-all duration-150 hover:-translate-y-px active:scale-95 ${
                   isActive
-                    ? "bg-accent-soft text-accent border-accent/30"
+                    ? "bg-accent-soft text-accent border-accent/30 shadow-2xs"
                     : "border-border text-text-secondary hover:bg-hover-bg"
                 }`}
               >
@@ -311,7 +311,7 @@ export function ThemeDialPopover({
                 type="button"
                 onClick={() => onSelectTheme(value)}
                 aria-pressed={active}
-                className={`flex items-center justify-center gap-1 py-1.5 rounded-[10px] text-[11px] font-medium transition-colors ${
+                className={`flex items-center justify-center gap-1 py-1.5 rounded-[10px] text-[11px] font-medium transition-all duration-150 active:scale-95 ${
                   active
                     ? "bg-surface text-text-primary shadow-xs"
                     : "text-text-muted hover:text-text-primary"

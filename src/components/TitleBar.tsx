@@ -54,7 +54,7 @@ const THEME_OPTIONS: ReadonlyArray<{ id: Theme; label: string; Icon: typeof Sun 
 ];
 
 const iconBtnClass =
-  "w-7 h-7 rounded-full flex items-center justify-center transition-colors text-text-muted hover:text-text-primary hover:bg-hover-bg";
+  "w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 ease-[var(--ease-spring)] hover:scale-[1.06] active:scale-[0.92] text-text-muted hover:text-text-primary hover:bg-hover-bg";
 
 export const TitleBar = memo(function TitleBar({
   fileName,
@@ -133,7 +133,7 @@ export const TitleBar = memo(function TitleBar({
         >
           <button
             onClick={onToggleSidebar}
-            className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
+            className={`w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 ease-[var(--ease-spring)] hover:scale-[1.06] active:scale-[0.92] ${
               sidebarVisible
                 ? "bg-accent-soft text-accent"
                 : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
@@ -162,7 +162,7 @@ export const TitleBar = memo(function TitleBar({
                 setExportMenuOpen((v) => !v);
               }}
               disabled={!!exporting}
-              className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
+              className={`w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 ease-[var(--ease-spring)] hover:scale-[1.06] active:scale-[0.92] ${
                 exporting
                   ? "opacity-40 cursor-not-allowed text-text-muted"
                   : exportMenuOpen
@@ -240,7 +240,7 @@ export const TitleBar = memo(function TitleBar({
           <div className="liquid-glass-capsule h-8 rounded-full p-0.5 flex items-center">
             <button
               onClick={onToggleRawMode}
-              className={`text-[11px] h-full px-2.5 rounded-full transition-colors active:scale-[0.97] ${
+              className={`text-[11px] h-full px-2.5 rounded-full transition-all duration-200 ease-[var(--ease-spring)] active:scale-[0.95] ${
                 !rawMode
                   ? "bg-surface text-text-primary shadow-xs font-medium"
                   : "text-text-muted hover:text-text-primary"
@@ -251,7 +251,7 @@ export const TitleBar = memo(function TitleBar({
             </button>
             <button
               onClick={onToggleRawMode}
-              className={`text-[11px] h-full px-2.5 rounded-full transition-colors active:scale-[0.97] ${
+              className={`text-[11px] h-full px-2.5 rounded-full transition-all duration-200 ease-[var(--ease-spring)] active:scale-[0.95] ${
                 rawMode
                   ? "bg-surface text-text-primary shadow-xs font-medium"
                   : "text-text-muted hover:text-text-primary"
@@ -268,14 +268,19 @@ export const TitleBar = memo(function TitleBar({
         >
           <button
             onClick={onToggleAiPanel}
-            className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
+            className={`group w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 ease-[var(--ease-spring)] hover:scale-[1.06] active:scale-[0.92] ${
               aiPanelOpen
                 ? "bg-accent-soft text-accent"
                 : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
             }`}
             title="AI Assistant (Cmd+J)"
           >
-            <Sparkles size={15} />
+            <Sparkles
+              size={15}
+              className={`transition-transform duration-200 ease-[var(--ease-spring)] ${
+                aiPanelOpen ? "scale-110" : "group-hover:scale-110"
+              }`}
+            />
           </button>
 
           <div className="w-px h-3.5 bg-border mx-0.5" />
@@ -286,14 +291,19 @@ export const TitleBar = memo(function TitleBar({
                 setExportMenuOpen(false);
                 setMenuOpen((v) => !v);
               }}
-              className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
+              className={`group w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 ease-[var(--ease-spring)] hover:scale-[1.06] active:scale-[0.92] ${
                 menuOpen
                   ? "bg-hover-bg text-text-primary"
                   : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
               }`}
               title="Settings"
             >
-              <Settings size={15} />
+              <Settings
+                size={15}
+                className={`transition-transform duration-200 ease-[var(--ease-spring)] ${
+                  menuOpen ? "rotate-45" : "group-hover:rotate-[30deg]"
+                }`}
+              />
             </button>
 
             <AnimatedPresence open={menuOpen} origin="top right">
@@ -313,7 +323,7 @@ export const TitleBar = memo(function TitleBar({
                               type="button"
                               aria-pressed={active}
                               onClick={() => onSelectTheme(id)}
-                              className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[11px] transition-colors ${
+                              className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[11px] transition-all duration-150 active:scale-[0.96] ${
                                 active
                                   ? "bg-surface text-text-primary shadow-xs font-medium"
                                   : "text-text-muted hover:text-text-primary"
