@@ -2,52 +2,197 @@
 @import "tailwindcss";
 
 @theme {
+  --color-bg-chrome: var(--bg-chrome);
   --color-bg-primary: var(--bg-primary);
   --color-bg-editor: var(--bg-editor);
   --color-bg-sidebar: var(--bg-sidebar);
   --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
   --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-hover-bg: var(--hover-bg);
+  --color-active-bg: var(--active-bg);
   --color-hermes: var(--hermes);
 }
 
-/* Light theme (default) */
+/* Light theme (default) — macOS Monochrome + System Blue */
 :root,
 .theme-light {
-  --bg-primary: #ffffff;
-  --bg-editor: #fafafa;
-  --bg-sidebar: #f5f5f5;
-  --text-primary: #1a1a1a;
-  --text-muted: #6b7280;
-  --accent: #3b82f6;
-  --border: #e5e7eb;
-  --surface: #ffffff;
-  --hermes: #8B5CF6;
+  --bg-chrome: #ECEEF1;
+  --bg-primary: #F5F6F8;
+  --bg-editor: #FFFFFF;
+  --bg-sidebar: rgba(255, 255, 255, 0.78);
+  --surface: #FFFFFF;
+  --surface-subtle: #F2F4F7;
+  --text-primary: #1D1D1F;
+  --text-secondary: #48484D;
+  --text-muted: #6E6E73;
+  --accent: #007AFF;
+  --accent-soft: rgba(0, 122, 255, 0.12);
+  --border: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.15);
+  --hover-bg: rgba(15, 23, 42, 0.045);
+  --active-bg: rgba(15, 23, 42, 0.085);
+  --hermes: #7C3AED;
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-bg-strong: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(15, 23, 42, 0.10);
+  --glass-specular: rgba(255, 255, 255, 0.90);
+  --glass-shadow: 0 2px 6px rgba(15, 23, 42, 0.05), 0 12px 32px rgba(15, 23, 42, 0.08);
+  --glass-capsule-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.04);
+  --sheet-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.04);
+  --selection-bg: rgba(0, 122, 255, 0.20);
+  --scrollbar-thumb: rgba(15, 23, 42, 0.16);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.30);
 }
 
-/* Green theme */
-.theme-green {
-  --bg-primary: #f0f7f0;
-  --bg-editor: #e8f5e9;
-  --bg-sidebar: #eef6ee;
-  --text-primary: #2e3b2e;
-  --text-muted: #5a6b5a;
-  --accent: #4caf50;
-  --border: #c8e6c9;
-  --surface: #f5faf5;
+/* Dark theme — Obsidian Graphite + macOS Dark System Blue */
+.theme-dark {
+  --bg-chrome: #141416;
+  --bg-primary: #1C1C1F;
+  --bg-editor: #1C1C1F;
+  --bg-sidebar: rgba(36, 36, 40, 0.76);
+  --surface: #28282D;
+  --surface-subtle: #232327;
+  --text-primary: #F2F2F5;
+  --text-secondary: #C7C7CE;
+  --text-muted: #92929A;
+  --accent: #0A84FF;
+  --accent-soft: rgba(10, 132, 255, 0.20);
+  --border: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.17);
+  --hover-bg: rgba(255, 255, 255, 0.07);
+  --active-bg: rgba(255, 255, 255, 0.12);
   --hermes: #A78BFA;
+  --glass-bg: rgba(36, 36, 40, 0.76);
+  --glass-bg-strong: rgba(34, 34, 38, 0.90);
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-specular: rgba(255, 255, 255, 0.09);
+  --glass-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), 0 18px 42px rgba(0, 0, 0, 0.45);
+  --glass-capsule-shadow: 0 1px 2px rgba(0, 0, 0, 0.30), 0 4px 12px rgba(0, 0, 0, 0.20);
+  --sheet-shadow: 0 1px 3px rgba(0, 0, 0, 0.30), 0 8px 24px rgba(0, 0, 0, 0.25);
+  --selection-bg: rgba(10, 132, 255, 0.30);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+}
+
+/* Sage Green theme — Botanical Architectural Glass */
+.theme-green {
+  --bg-chrome: #E4EDE5;
+  --bg-primary: #EDF4EE;
+  --bg-editor: #F7FBF7;
+  --bg-sidebar: rgba(247, 252, 247, 0.80);
+  --surface: #FFFFFF;
+  --surface-subtle: #EAF2EB;
+  --text-primary: #1B2A1E;
+  --text-secondary: #394D3E;
+  --text-muted: #536857;
+  --accent: #2D8A4E;
+  --accent-soft: rgba(45, 138, 78, 0.13);
+  --border: rgba(27, 42, 30, 0.11);
+  --border-strong: rgba(27, 42, 30, 0.18);
+  --hover-bg: rgba(27, 42, 30, 0.055);
+  --active-bg: rgba(27, 42, 30, 0.095);
+  --hermes: #7C3AED;
+  --glass-bg: rgba(247, 252, 247, 0.80);
+  --glass-bg-strong: rgba(247, 252, 247, 0.90);
+  --glass-border: rgba(27, 42, 30, 0.11);
+  --glass-specular: rgba(255, 255, 255, 0.88);
+  --glass-shadow: 0 2px 6px rgba(27, 42, 30, 0.06), 0 12px 32px rgba(27, 42, 30, 0.09);
+  --glass-capsule-shadow: 0 1px 2px rgba(27, 42, 30, 0.06), 0 4px 12px rgba(27, 42, 30, 0.04);
+  --sheet-shadow: 0 1px 3px rgba(27, 42, 30, 0.04), 0 4px 16px rgba(27, 42, 30, 0.04);
+  --selection-bg: rgba(45, 138, 78, 0.22);
+  --scrollbar-thumb: rgba(27, 42, 30, 0.18);
+  --scrollbar-thumb-hover: rgba(27, 42, 30, 0.32);
 }
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background-color: var(--bg-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  background-color: var(--bg-chrome);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-synthesis: none;
+}
+
+/* macOS traffic-light clearance only when running inside native macOS Tauri */
+[data-platform="macos-tauri"] .macos-traffic-inset {
+  padding-left: 82px;
+}
+
+::selection {
+  background: var(--selection-bg);
+}
+
+/* Slim native macOS scrollbars (overridden inside Present Mode & Skyrim Zen Mode) */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+/* ── Liquid Glass materials & elevated surfaces ── */
+.liquid-glass-capsule {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-capsule-shadow);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+}
+
+.liquid-glass-panel {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-shadow);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+}
+
+.editor-sheet {
+  background: var(--bg-editor);
+  border: 1px solid var(--border);
+  box-shadow: var(--sheet-shadow);
+}
+
+/* Native macOS slim slider */
+.macos-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--border-strong);
+  outline: none;
+  cursor: pointer;
+}
+.macos-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.macos-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+  border-color: var(--accent);
 }
 
 /* Active state: subtle scale-down for tactile feedback */
@@ -60,25 +205,86 @@ a:active {
   transform: scale(0.97);
 }
 
-/* TipTap editor styles */
+/* TipTap editor & Bear editorial prose styles */
 .ProseMirror {
   min-height: 100%;
   outline: none;
 }
 
-.ProseMirror h1 { font-size: 1.875rem; font-weight: 700; margin: 1.5rem 0 0.5rem; line-height: 1.2; text-wrap: balance; }
-.ProseMirror h2 { font-size: 1.5rem; font-weight: 600; margin: 1.25rem 0 0.5rem; line-height: 1.3; text-wrap: balance; }
-.ProseMirror h3 { font-size: 1.25rem; font-weight: 600; margin: 1rem 0 0.5rem; line-height: 1.4; text-wrap: balance; }
-.ProseMirror h4 { font-size: 1.125rem; font-weight: 600; margin: 0.75rem 0 0.5rem; text-wrap: balance; }
-.ProseMirror h5 { font-size: 1rem; font-weight: 600; margin: 0.75rem 0 0.5rem; text-wrap: balance; }
-.ProseMirror h6 { font-size: 0.875rem; font-weight: 600; margin: 0.75rem 0 0.5rem; text-transform: uppercase; letter-spacing: 0.05em; text-wrap: balance; }
+.ProseMirror:not(.whitespace-pre) {
+  font-size: 0.96875rem;
+  line-height: 1.75;
+  color: var(--text-primary);
+}
 
-.ProseMirror p { margin: 0.5rem 0; line-height: 1.7; text-wrap: pretty; }
+.ProseMirror h1,
+.ProseMirror h2,
+.ProseMirror h3,
+.ProseMirror h4,
+.ProseMirror h5,
+.ProseMirror h6 {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+.ProseMirror h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; margin: 1.75rem 0 0.75rem; line-height: 1.2; }
+.ProseMirror h2 { font-size: 1.45rem; font-weight: 650; letter-spacing: -0.02em; margin: 1.5rem 0 0.6rem; line-height: 1.28; }
+.ProseMirror h3 { font-size: 1.18rem; font-weight: 600; letter-spacing: -0.015em; margin: 1.25rem 0 0.5rem; line-height: 1.35; }
+.ProseMirror h4 { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; margin: 1rem 0 0.45rem; line-height: 1.4; }
+.ProseMirror h5 { font-size: 0.96875rem; font-weight: 600; margin: 0.85rem 0 0.4rem; line-height: 1.45; }
+.ProseMirror h6 { font-size: 0.8125rem; font-weight: 650; margin: 0.85rem 0 0.4rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); line-height: 1.45; }
+
+.ProseMirror p { margin: 0.55rem 0; line-height: 1.75; text-wrap: pretty; }
 
 /* Raw/source mode must never soft-wrap long lines. */
 .ProseMirror.whitespace-pre p {
+  line-height: inherit;
   text-wrap: nowrap;
   white-space: pre;
+}
+
+/* Bear-inspired subtle margin heading markers */
+.bear-prose h1,
+.bear-prose h2,
+.bear-prose h3 {
+  position: relative;
+}
+
+@media (min-width: 760px) {
+  .bear-prose h1::before,
+  .bear-prose h2::before,
+  .bear-prose h3::before {
+    position: absolute;
+    left: -2.15rem;
+    top: 50%;
+    transform: translateY(-48%);
+    font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--text-muted);
+    opacity: 0.32;
+    pointer-events: none;
+    user-select: none;
+    transition: opacity 0.15s ease, color 0.15s ease;
+  }
+  .bear-prose h1::before { content: "H1"; }
+  .bear-prose h2::before { content: "H2"; }
+  .bear-prose h3::before { content: "H3"; }
+  .bear-prose h1:hover::before,
+  .bear-prose h2:hover::before,
+  .bear-prose h3:hover::before {
+    opacity: 0.8;
+    color: var(--accent);
+  }
+}
+
+.zen-mode-layout .bear-prose h1::before,
+.zen-mode-layout .bear-prose h2::before,
+.zen-mode-layout .bear-prose h3::before {
+  display: none;
+  content: none;
 }
 
 .ProseMirror ul { margin: 0.5rem 0; padding-left: 1.5rem; list-style-type: disc; }
@@ -122,11 +328,29 @@ a:active {
 }
 
 .ProseMirror ul[data-type="taskList"] > li[data-checked] > label > input[type="checkbox"] {
-  width: 1rem;
-  height: 1rem;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 1.05rem;
+  height: 1.05rem;
   margin: 0;
-  accent-color: var(--accent);
+  border-radius: 5px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-editor);
   cursor: pointer;
+  display: inline-grid;
+  place-content: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.ProseMirror ul[data-type="taskList"] > li[data-checked] > label > input[type="checkbox"]:hover {
+  border-color: var(--accent);
+}
+.ProseMirror ul[data-type="taskList"] > li[data-checked] > label > input[type="checkbox"]:checked {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.3 5 8.8 9.5 3.4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 11px 11px;
 }
 
 .ProseMirror ul[data-type="taskList"] > li[data-checked] > div {
@@ -146,43 +370,57 @@ a:active {
 
 .ProseMirror blockquote {
   border-left: 3px solid var(--accent);
-  margin: 0.75rem 0;
-  padding: 0.25rem 1rem;
-  color: var(--text-muted);
+  background: var(--surface-subtle);
+  border-radius: 0 10px 10px 0;
+  margin: 0.9rem 0;
+  padding: 0.6rem 1rem;
+  color: var(--text-secondary);
   font-style: italic;
 }
 
+/* Preserve Skyrim parchment blockquote styling inside Zen Mode */
+.zen-mode-layout .ProseMirror blockquote {
+  background: transparent;
+  border-radius: 0;
+  padding: 0.25rem 1rem 0.25rem 1.25rem;
+}
+
 .ProseMirror pre {
-  background: #1a1a2e;
-  color: #e0e0e0;
-  border-radius: 8px;
-  padding: 1rem;
-  margin: 0.75rem 0;
+  background: #141519;
+  color: #e6e8ee;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 1rem 1.125rem;
+  margin: 0.9rem 0;
   overflow-x: auto;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  font-size: 0.86rem;
+  line-height: 1.55;
 }
 
 .ProseMirror code {
-  background: rgba(0, 0, 0, 0.08);
-  border-radius: 4px;
-  padding: 0.125rem 0.375rem;
-  font-size: 0.875em;
-  font-family: "SF Mono", "Fira Code", "Fira Mono", monospace;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.1rem 0.38rem;
+  font-size: 0.86em;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .ProseMirror pre code {
   background: none;
+  border: none;
   padding: 0;
   border-radius: 0;
+  font-size: inherit;
 }
 
 /* ── Code block with copy button ── */
 .ProseMirror .code-block-wrapper {
   position: relative;
-  margin: 0.75rem 0;
-  border-radius: 8px;
-  background: #1a1a2e;
+  margin: 0.9rem 0;
+  border-radius: 12px;
+  background: #141519;
+  border: 1px solid rgba(255, 255, 255, 0.08);
   overflow: hidden;
 }
 
@@ -191,16 +429,16 @@ a:active {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.375rem 0.5rem;
-  background: rgba(255, 255, 255, 0.04);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  min-height: 2rem;
+  padding: 0.4rem 0.65rem;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  min-height: 2.125rem;
 }
 
 .ProseMirror .code-block-language {
   font-size: 0.75rem;
   color: rgba(255, 255, 255, 0.55);
-  font-family: "SF Mono", "Fira Code", "Fira Mono", monospace;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   padding-left: 0.375rem;
@@ -213,7 +451,7 @@ a:active {
   width: 1.75rem;
   height: 1.75rem;
   color: rgba(255, 255, 255, 0.75);
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 6px;
   padding: 0;
@@ -223,7 +461,7 @@ a:active {
 }
 
 .ProseMirror .code-block-copy-btn:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.16);
   color: #fff;
   border-color: rgba(255, 255, 255, 0.2);
 }
@@ -234,26 +472,27 @@ a:active {
 
 .ProseMirror .code-block-wrapper pre {
   margin: 0;
+  border: none;
   border-radius: 0;
 }
 
 /* ── Glassmorphic popup / floating panel standard ── */
 
 .glass-pop {
-  background: color-mix(in srgb, var(--surface) 58%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-shadow);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
 }
 
 /* Fainter glass for overlays that sit on top of content such as images */
 .glass-pop-faint {
-  background: color-mix(in srgb, var(--surface) 30%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-capsule-shadow);
+  backdrop-filter: blur(18px) saturate(170%);
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
 }
 
 /* Standard menu / list item inside a glass popover */
@@ -271,7 +510,7 @@ a:active {
 }
 
 .glass-pop-item:hover {
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--hover-bg);
 }
 
 .glass-pop-item-danger {
@@ -279,7 +518,7 @@ a:active {
 }
 
 .glass-pop-item-danger:hover {
-  background: rgba(239, 68, 68, 0.08);
+  background: rgba(239, 68, 68, 0.10);
 }
 
 /* Section label (e.g. "Row", "Column") inside a glass menu */
@@ -332,7 +571,7 @@ a:active {
 }
 
 .glass-pop-close:hover {
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--hover-bg);
 }
 
 /* Standard floating toolbar (table toolbar, formatting toolbar) */
@@ -355,7 +594,7 @@ a:active {
 }
 
 .glass-pop-toolbtn:hover {
-  background: rgba(0, 0, 0, 0.05);
+  background: var(--hover-bg);
 }
 
 /* ── Apple-style popover animations ── */
@@ -455,11 +694,15 @@ a:active {
   padding: 0.375rem 0.625rem;
   border-radius: 0.5rem;
   border: 1px solid var(--border);
-  background-color: var(--bg-primary);
+  background-color: var(--surface-subtle);
   color: var(--text-primary);
   font-size: 0.75rem;
   outline: none;
   transition: border-color 0.15s ease;
+}
+
+.glass-pop-input::placeholder {
+  color: var(--text-muted);
 }
 
 .glass-pop-input:focus {
@@ -478,7 +721,8 @@ a:active {
 .image-node-view img {
   max-width: 100%;
   height: auto;
-  border-radius: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
   display: block;
 }
 
@@ -487,9 +731,9 @@ a:active {
   top: 8px;
   right: 8px;
   display: flex;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 8px;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9999px;
   z-index: 10;
   user-select: none;
 }
@@ -498,9 +742,9 @@ a:active {
   padding: 4px 10px;
   font-size: 0.75rem;
   font-weight: 600;
-  border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
-  background: color-mix(in srgb, var(--bg-primary) 60%, transparent);
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
   color: var(--text-primary);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
@@ -508,7 +752,8 @@ a:active {
 }
 
 .image-size-btn:hover {
-  background: color-mix(in srgb, var(--bg-primary) 80%, transparent);
+  background: var(--surface);
+  border-color: var(--border-strong);
   color: var(--text-primary);
 }
 
@@ -537,44 +782,54 @@ a:active {
 }
 
 .ProseMirror ::selection {
-  background: rgba(59, 130, 246, 0.2);
-}
-
-.theme-green .ProseMirror ::selection {
-  background: rgba(76, 175, 80, 0.2);
+  background: var(--selection-bg);
 }
 
 /* Table styles */
 .ProseMirror table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
   margin: 1rem 0;
   overflow: hidden;
 }
 
 .ProseMirror th,
 .ProseMirror td {
-  border: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   padding: 0.5rem 0.75rem;
   text-align: left;
   vertical-align: top;
 }
 
+.ProseMirror th:last-child,
+.ProseMirror td:last-child {
+  border-right: none;
+}
+
+.ProseMirror table tbody:last-child > tr:last-child > th,
+.ProseMirror table tbody:last-child > tr:last-child > td,
+.ProseMirror table > tr:last-child > th,
+.ProseMirror table > tr:last-child > td {
+  border-bottom: none;
+}
+
 .ProseMirror th {
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--surface-subtle);
   font-weight: 600;
+  color: var(--text-primary);
 }
 
 .ProseMirror td {
-  background: var(--surface);
+  background: var(--bg-editor);
+  color: var(--text-primary);
 }
 
 .ProseMirror .selectedCell {
-  background: rgba(59, 130, 246, 0.1);
-}
-
-.theme-green .ProseMirror .selectedCell {
-  background: rgba(76, 175, 80, 0.1);
+  background: var(--accent-soft);
 }
 
 /* Find/Replace highlight styles */
@@ -608,12 +863,12 @@ a:active {
   margin: 0 auto;
 }
 
-.mermaid-block .mermaid-source {
-  background: rgba(0, 0, 0, 0.03);
-}
-
-.theme-green .mermaid-block .mermaid-source {
-  background: rgba(0, 0, 0, 0.02);
+.ProseMirror .mermaid-block .mermaid-source {
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  border: none;
+  border-radius: 0;
+  margin: 0;
 }
 
 /* Mermaid error state */
@@ -1049,6 +1304,58 @@ a:active {
   font-weight: 700;
 }
 
+/* Dark-theme token colors (Xcode Dark–inspired) for SourceCodeEditor */
+.theme-dark .hljs-comment,
+.theme-dark .hljs-quote {
+  color: #7f8c98;
+}
+.theme-dark .hljs-keyword,
+.theme-dark .hljs-selector-tag,
+.theme-dark .hljs-literal,
+.theme-dark .hljs-doctag,
+.theme-dark .hljs-tag,
+.theme-dark .hljs-name,
+.theme-dark .hljs-attribute,
+.theme-dark .hljs-meta .hljs-keyword {
+  color: #ff7ab2;
+}
+.theme-dark .hljs-string,
+.theme-dark .hljs-regexp,
+.theme-dark .hljs-addition,
+.theme-dark .hljs-meta .hljs-string {
+  color: #ff8170;
+}
+.theme-dark .hljs-number,
+.theme-dark .hljs-symbol,
+.theme-dark .hljs-bullet,
+.theme-dark .hljs-link {
+  color: #d9c97c;
+}
+.theme-dark .hljs-title,
+.theme-dark .hljs-section,
+.theme-dark .hljs-function .hljs-title,
+.theme-dark .hljs-title.class_,
+.theme-dark .hljs-type {
+  color: #6bdfff;
+}
+.theme-dark .hljs-variable,
+.theme-dark .hljs-template-variable,
+.theme-dark .hljs-property,
+.theme-dark .hljs-attr,
+.theme-dark .hljs-built_in {
+  color: #b281eb;
+}
+.theme-dark .hljs-attr,
+.theme-dark .hljs-variable,
+.theme-dark .hljs-template-variable {
+  color: #78c2b3;
+}
+.theme-dark .hljs-selector-id,
+.theme-dark .hljs-selector-class,
+.theme-dark .hljs-selector-pseudo {
+  color: #ffa14f;
+}
+
 /* Source code editor selection: keep it translucent so the highlighted text
    (rendered in the <pre> behind the transparent textarea) stays readable. */
 .source-code-textarea::selection {
@@ -1083,12 +1390,12 @@ a:active {
   background: rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-family: "SF Mono", "Fira Code", "Fira Mono", monospace;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  padding: 0.15rem 0.4rem;
+  padding: 0.15rem 0.55rem;
   cursor: pointer;
   outline: none;
 }
@@ -1096,8 +1403,8 @@ a:active {
   background: rgba(255, 255, 255, 0.16);
 }
 .ProseMirror .code-block-language-select option {
-  background: #fff;
-  color: #1a1a1a;
+  background: var(--surface);
+  color: var(--text-primary);
   text-transform: none;
 }
 
@@ -1594,26 +1901,29 @@ a:active {
   border-left: 3px solid var(--accent);
   margin: 0.4rem 0;
   padding: 0.15rem 0.65rem;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-style: italic;
 }
 
 .chat-markdown code {
-  background: rgba(0, 0, 0, 0.08);
-  border-radius: 4px;
-  padding: 0.1rem 0.3rem;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.1rem 0.32rem;
   font-size: 0.85em;
-  font-family: "SF Mono", "Fira Code", "Fira Mono", monospace;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-.dark .chat-markdown code {
+.theme-dark .chat-markdown code {
   background: rgba(255, 255, 255, 0.12);
+  border-color: var(--border);
 }
 
 .chat-markdown pre {
-  background: #1a1a2e;
-  color: #e0e0e0;
-  border-radius: 6px;
+  background: #141519;
+  color: #e6e8ee;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
   padding: 0.5rem 0.65rem;
   margin: 0.4rem 0;
   overflow-x: auto;
@@ -1623,6 +1933,7 @@ a:active {
 
 .chat-markdown pre code {
   background: none;
+  border: none;
   padding: 0;
   border-radius: 0;
   color: inherit;
@@ -1643,11 +1954,11 @@ a:active {
 }
 
 .chat-markdown th {
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--surface-subtle);
   font-weight: 600;
 }
 
-.dark .chat-markdown th {
+.theme-dark .chat-markdown th {
   background: rgba(255, 255, 255, 0.06);
 }
 
