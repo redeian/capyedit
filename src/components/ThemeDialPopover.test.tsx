@@ -132,4 +132,75 @@ describe("ThemeDialPopover", () => {
     fireEvent.mouseDown(document.body);
     expect(onClose).toHaveBeenCalledTimes(2);
   });
+
+  it("restores saturation to DEFAULT_PROFILE_TINT.saturation (82) alongside intensity 45 when spinning or arrow-stepping from Neutral", () => {
+    const onChangeTint = vi.fn();
+    renderDial({ tint: { hue: 212, saturation: 0, intensity: 0 }, onChangeTint });
+
+    const hueSlider = screen.getByRole("slider", { name: "Profile tint hue" });
+    fireEvent.keyDown(hueSlider, { key: "ArrowRight" });
+    expect(onChangeTint).toHaveBeenLastCalledWith({
+      hue: 217,
+      saturation: 82,
+      intensity: 45,
+    });
+
+    vi.spyOn(hueSlider, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 144,
+      bottom: 144,
+      width: 144,
+      height: 144,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.pointerDown(hueSlider, { clientX: 130, clientY: 72, pointerId: 1 });
+    expect(onChangeTint).toHaveBeenLastCalledWith({
+      hue: 90,
+      saturation: 82,
+      intensity: 45,
+    });
+
+    cleanup();
+    onChangeTint.mockClear();
+
+    renderDial({ tint: { hue: 212, saturation: 60, intensity: 0 }, onChangeTint });
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Profile tint hue" }), {
+      key: "ArrowRight",
+    });
+    expect(onChangeTint).toHaveBeenLastCalledWith({
+      hue: 217,
+      saturation: 60,
+      intensity: 45,
+    });
+  });
+
+  it("uses valid color-mix(...) instead of hex-alpha concatenation on hsl(...) in inline styles", () => {
+    renderDial({ tint: { hue: 212, saturation: 82, intensity: 48 }, theme: "light" });
+
+    const dialog = screen.getByRole("dialog", { name: "Customize profile tint" });
+    const styledElements = Array.from(dialog.querySelectorAll("[style]"));
+    expect(styledElements.length).toBeGreaterThan(0);
+
+    for (const el of styledElements) {
+      const styleAttr = el.getAttribute("style") ?? "";
+      expect(styleAttr).not.toMatch(/hsl\([^)]+\)[0-9a-f]{2}/i);
+    }
+
+    const skylineButton = screen.getByRole("button", { name: "Skyline" });
+    const skylineDot = skylineButton.querySelector("span[aria-hidden='true']");
+    expect(skylineDot?.getAttribute("style")).toContain("color-mix(in srgb,");
+
+    const hueSlider = screen.getByRole("slider", { name: "Profile tint hue" });
+    const medallion = Array.from(hueSlider.children).find(
+      (el) => el.textContent === "✨",
+    );
+    expect(medallion).toBeDefined();
+    const medallionStyle = medallion?.getAttribute("style") ?? "";
+    expect(medallionStyle).toContain("radial-gradient(circle, color-mix(in srgb,");
+    expect(medallionStyle).toContain("box-shadow: 0 0 22px color-mix(in srgb,");
+  });
 });

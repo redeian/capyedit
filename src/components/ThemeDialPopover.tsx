@@ -2,6 +2,7 @@ import { useEffect, useRef, useCallback } from "react";
 import { Sun, Moon, Leaf, X } from "lucide-react";
 import type { Theme } from "../hooks/useTheme";
 import {
+  DEFAULT_PROFILE_TINT,
   DIA_MOOD_PRESETS,
   tintSwatchColor,
   type ProfileTint,
@@ -81,6 +82,18 @@ export function ThemeDialPopover({
     };
   }, [open, onClose]);
 
+  const commitHue = useCallback(
+    (nextHue: number) => {
+      const fromNeutral = tint.intensity === 0 && tint.saturation === 0;
+      onChangeTint({
+        hue: wrapHue(nextHue),
+        saturation: fromNeutral ? DEFAULT_PROFILE_TINT.saturation : tint.saturation,
+        intensity: tint.intensity === 0 ? 45 : tint.intensity,
+      });
+    },
+    [onChangeTint, tint],
+  );
+
   const updateHueFromClientPoint = useCallback(
     (clientX: number, clientY: number, wheelEl: HTMLElement) => {
       const rect = wheelEl.getBoundingClientRect();
@@ -89,14 +102,9 @@ export function ThemeDialPopover({
       const dx = clientX - cx;
       const dy = clientY - cy;
       const angle = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
-      const nextHue = wrapHue(angle);
-      onChangeTint({
-        ...tint,
-        hue: nextHue,
-        intensity: tint.intensity === 0 ? 45 : tint.intensity,
-      });
+      commitHue(angle);
     },
-    [onChangeTint, tint],
+    [commitHue],
   );
 
   const handleWheelPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -126,11 +134,7 @@ export function ThemeDialPopover({
       return;
     }
     e.preventDefault();
-    onChangeTint({
-      ...tint,
-      hue: wrapHue(tint.hue + delta),
-      intensity: tint.intensity === 0 ? 45 : tint.intensity,
-    });
+    commitHue(tint.hue + delta);
   };
 
   const swatchColor = tintSwatchColor(tint, theme);
@@ -199,11 +203,11 @@ export function ThemeDialPopover({
             style={{
               background:
                 tint.intensity > 0
-                  ? `radial-gradient(circle, ${swatchColor}33 0%, transparent 72%)`
+                  ? `radial-gradient(circle, color-mix(in srgb, ${swatchColor} 20%, transparent) 0%, transparent 72%)`
                   : "var(--surface-subtle)",
               boxShadow:
                 tint.intensity > 0
-                  ? `0 0 22px ${swatchColor}45, inset 0 1px 0 rgba(255,255,255,0.45)`
+                  ? `0 0 22px color-mix(in srgb, ${swatchColor} 27%, transparent), inset 0 1px 0 rgba(255,255,255,0.45)`
                   : "inset 0 1px 0 rgba(255,255,255,0.35)",
             }}
           >
@@ -278,7 +282,9 @@ export function ThemeDialPopover({
                   className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{
                     background: dotBg,
-                    boxShadow: isNeutral ? undefined : `0 0 6px ${dotBg}66`,
+                    boxShadow: isNeutral
+                      ? undefined
+                      : `0 0 6px color-mix(in srgb, ${dotBg} 40%, transparent)`,
                   }}
                 />
                 <span>{preset.name}</span>

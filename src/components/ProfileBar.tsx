@@ -44,6 +44,7 @@ export function ProfileBar({
 }: ProfileBarProps) {
   const [dialOpen, setDialOpen] = useState(false);
   const [profileMode, setProfileMode] = useState<ProfilePopoverMode>("closed");
+  const [displayedProfileMode, setDisplayedProfileMode] = useState<"create" | "manage">("create");
   const [draftName, setDraftName] = useState("");
   const [draftEmoji, setDraftEmoji] = useState<string>(PROFILE_EMOJIS[0]);
   const [draftTint, setDraftTint] = useState<ProfileTint>(DEFAULT_PROFILE_TINT);
@@ -90,6 +91,7 @@ export function ProfileBar({
     setDraftName("");
     setDraftEmoji(PROFILE_EMOJIS[0]);
     setDraftTint(DEFAULT_PROFILE_TINT);
+    setDisplayedProfileMode("create");
     setProfileMode("create");
   };
 
@@ -103,6 +105,7 @@ export function ProfileBar({
     setDraftName(activeProfile.name);
     setDraftEmoji(activeProfile.emoji || PROFILE_EMOJIS[0]);
     setDraftTint(activeProfile.tint);
+    setDisplayedProfileMode("manage");
     setProfileMode("manage");
   };
 
@@ -168,7 +171,7 @@ export function ProfileBar({
               aria-label={`Switch to ${profile.name}`}
               className="w-6 h-6 rounded-full flex items-center justify-center text-xs border border-border hover:bg-hover-bg transition-colors shrink-0"
               style={{
-                boxShadow: `inset 0 0 0 1.5px ${swatch}45`,
+                boxShadow: `inset 0 0 0 1.5px color-mix(in srgb, ${swatch} 27%, transparent)`,
               }}
             >
               <span className="leading-none">{profile.emoji}</span>
@@ -207,7 +210,7 @@ export function ProfileBar({
               : "conic-gradient(from 0deg, hsl(0,82%,64%), hsl(90,82%,60%), hsl(180,82%,58%), hsl(270,82%,64%), hsl(360,82%,64%))",
           boxShadow:
             activeTint.intensity > 0
-              ? `0 0 10px ${activeSwatch}66, inset 0 1px 1px rgba(255,255,255,0.5)`
+              ? `0 0 10px color-mix(in srgb, ${activeSwatch} 40%, transparent), inset 0 1px 1px rgba(255,255,255,0.5)`
               : "0 1px 4px rgba(0,0,0,0.18), inset 0 1px 1px rgba(255,255,255,0.5)",
         }}
       />
@@ -217,12 +220,12 @@ export function ProfileBar({
         <div
           ref={profilePopoverRef}
           role="dialog"
-          aria-label={profileMode === "manage" ? "Manage profile" : "New profile"}
+          aria-label={displayedProfileMode === "manage" ? "Manage profile" : "New profile"}
           className="glass-pop absolute bottom-full left-2 mb-2 z-50 rounded-[20px] p-3.5 w-[240px]"
         >
           <div className="flex items-center justify-between mb-2.5">
             <span className="text-xs font-semibold text-text-primary">
-              {profileMode === "manage" ? "Manage Profile" : "New Profile"}
+              {displayedProfileMode === "manage" ? "Manage Profile" : "New Profile"}
             </span>
             <button
               type="button"
@@ -295,7 +298,7 @@ export function ProfileBar({
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-1">
-              {profileMode === "manage" && profiles.length > 1 ? (
+              {displayedProfileMode === "manage" && profiles.length > 1 ? (
                 <button
                   type="button"
                   onClick={handleDeleteActiveProfile}
@@ -314,7 +317,7 @@ export function ProfileBar({
                 disabled={!draftName.trim()}
                 className="px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-white disabled:opacity-40 transition-opacity"
               >
-                {profileMode === "manage" ? "Save" : "Create"}
+                {displayedProfileMode === "manage" ? "Save" : "Create"}
               </button>
             </div>
           </form>
