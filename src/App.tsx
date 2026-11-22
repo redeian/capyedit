@@ -2,13 +2,16 @@ import { useRef, useEffect, useCallback, useState, useMemo } from "react";
 import { X, Volume2, VolumeX, Trees, Waves, SlidersHorizontal, Settings, Loader2 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { closeHistory, undoNoScroll, redoNoScroll } from "@tiptap/pm/history";
-import { save, confirm } from "@tauri-apps/plugin-dialog";
+import { open, save, confirm } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { WebviewWindow, getCurrentWebviewWindow, getAllWebviewWindows } from "@tauri-apps/api/webviewWindow";
 import { useTheme } from "./hooks/useTheme";
 import { useFileOps } from "./hooks/useFileOps";
+import { useWorkspace } from "./hooks/useWorkspace";
+import { applyProfileTint, clearProfileTint, type ProfileTint } from "./lib/diaTint";
+import { isPathInsideDir, stripMdExtension, type WorkspaceNote } from "./lib/workspaceFs";
 import { useWysiwygEditor, type WysiwygEditorUIHandlers } from "./hooks/useWysiwygEditor";
 import { useRecentFiles } from "./hooks/useRecentFiles";
 import { useImagePaste } from "./hooks/useImagePaste";
@@ -34,7 +37,7 @@ import type { SourceCodeHandle, FindMatch } from "./components/SourceCodeEditor"
 import { isMarkdownFile, highlightLanguage, stripExtension } from "./lib/fileFormat";
 import { captureCursorAnchor, type CursorAnchor } from "./lib/cursor";
 import { TitleBar } from "./components/TitleBar";
-import { Sidebar } from "./components/Sidebar";
+import { Sidebar, type SidebarWorkspaceProps } from "./components/Sidebar";
 import { FindReplaceBar } from "./components/FindReplaceBar";
 import { AISettingsPanel } from "./components/AISettingsPanel";
 import { AIEditToolbar } from "./components/AIEditToolbar";
@@ -48,7 +51,22 @@ import { AIChatSidebar, type AIBackend } from "./components/AIChatSidebar";
 
 function App() {
   const { theme, setTheme, toggleTheme } = useTheme();
-  const { fileState, docSessionId, updateContent, syncContent, undo, redo, openFile, saveFile, saveFileAs, loadFile } = useFileOps();
+  const {
+    fileState,
+    docSessionId,
+    updateContent,
+    syncContent,
+    undo,
+    redo,
+    openFile,
+    saveFile,
+    saveFileAs,
+    newFile,
+    loadFile,
+    openCreatedFile,
+    updateFileLocation,
+    markSaved,
+  } = useFileOps();
   const { recentFiles, addRecentFile, removeRecentFile, clearRecentFiles } = useRecentFiles();
   const editorRef = useRef<Editor | null>(null);
   const wysiwygEditorRef = useRef<Editor | null>(null);
@@ -384,9 +402,135 @@ function App() {
 
   const ollama = useOllama();
   const hermes = useHermes();
-  const { recentFilesCount, setRecentFilesCount, showStatusBar, setShowStatusBar } = useGeneralSettings();
+  const {
+    recentFilesCount,
+    setRecentFilesCount,
+    showStatusBar,
+    setShowStatusBar,
+    homeFolder,
+    setHomeFolder,
+  } = useGeneralSettings();
+  const workspace = useWorkspace({ customHomeFolder: homeFolder });
   const { zoom, setZoom, zoomIn, zoomOut, resetZoom } = useEditorZoom();
   const { pdfTheme, applyPdfTheme, pdfCustomSettings, updatePdfCustomSetting, resetPdfCustomSettings, clearPdfCustomSettings } = usePdfTheme();
+
+  // Sync Dia profile tint via CSS custom properties without altering documentElement.className
+  useEffect(() => {
+    if (workspace.activeProfile) {
+      applyProfileTint(workspace.activeProfile.tint, theme);
+    } else {
+      clearProfileTint();
+    }
+    return () => {
+      clearProfileTint();
+    };
+  }, [workspace.activeProfile, theme]);
+
+  // Keep latest fileState & workspace refs for stale-closure-safe auto-save and flushing
+  const fileStateRef = useRef(fileState);
+  fileStateRef.current = fileState;
+  const workspaceHomePathRef = useRef(workspace.homePath);
+  workspaceHomePathRef.current = workspace.homePath;
+  const writeNoteRef = useRef(workspace.writeNote);
+  writeNoteRef.current = workspace.writeNote;
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shouldFocusEditorRef = useRef(false);
+
+  const isWorkspaceNotePath = useCallback(
+    (
+      targetPath: string | null | undefined,
+      homeDirPath: string | null = workspaceHomePathRef.current,
+    ): boolean => {
+      return Boolean(targetPath && homeDirPath && isPathInsideDir(targetPath, homeDirPath));
+    },
+    [],
+  );
+
+  const clearAutoSaveTimer = useCallback(() => {
+    if (autoSaveTimerRef.current !== null) {
+      clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+  }, []);
+
+  const flushWorkspaceAutoSave = useCallback(async (): Promise<boolean> => {
+    clearAutoSaveTimer();
+    const { path, content, isDirty } = fileStateRef.current;
+    const currentHome = workspaceHomePathRef.current;
+    if (!path || !isDirty || !currentHome || !isPathInsideDir(path, currentHome)) {
+      return true;
+    }
+    try {
+      await writeNoteRef.current(path, content);
+      if (fileStateRef.current.path === path) {
+        markSaved(content);
+      }
+      return true;
+    } catch (err) {
+      setNotification({ message: `Failed to save note: ${err}`, kind: "error" });
+      return false;
+    }
+  }, [clearAutoSaveTimer, markSaved]);
+
+  const prepareForDocumentSwitch = useCallback(
+    async (confirmMessage: string): Promise<boolean> => {
+      const current = fileStateRef.current;
+      if (!current.isDirty) return true;
+      if (isWorkspaceNotePath(current.path)) {
+        return flushWorkspaceAutoSave();
+      }
+      return confirm(confirmMessage, { title: "Unsaved Changes", kind: "warning" });
+    },
+    [flushWorkspaceAutoSave, isWorkspaceNotePath],
+  );
+
+  // Gentle 800ms debounced auto-save for notes inside CapyEditHome
+  useEffect(() => {
+    clearAutoSaveTimer();
+    if (
+      !fileState.path ||
+      !fileState.isDirty ||
+      !workspace.homePath ||
+      !isPathInsideDir(fileState.path, workspace.homePath)
+    ) {
+      return;
+    }
+
+    const targetPath = fileState.path;
+    autoSaveTimerRef.current = setTimeout(() => {
+      autoSaveTimerRef.current = null;
+      const latest = fileStateRef.current;
+      const currentHome = workspaceHomePathRef.current;
+      if (
+        latest.path !== targetPath ||
+        !latest.isDirty ||
+        !currentHome ||
+        !isPathInsideDir(latest.path, currentHome)
+      ) {
+        return;
+      }
+      void writeNoteRef.current(latest.path, latest.content)
+        .then(() => {
+          if (fileStateRef.current.path === latest.path) {
+            markSaved(latest.content);
+          }
+        })
+        .catch((err) => {
+          setNotification({ message: `Failed to auto-save note: ${err}`, kind: "error" });
+        });
+    }, 800);
+
+    return () => {
+      clearAutoSaveTimer();
+    };
+  }, [
+    fileState.path,
+    fileState.content,
+    fileState.isDirty,
+    workspace.homePath,
+    clearAutoSaveTimer,
+    markSaved,
+  ]);
 
   // Compute file directory for image path resolution (memoized)
   const fileDir = useMemo(
@@ -408,6 +552,15 @@ function App() {
   });
   wysiwygEditorRef.current = wysiwygEditor;
 
+  // Focus newly created notes cleanly once the active editor instance for docSessionId mounts
+  useEffect(() => {
+    if (!shouldFocusEditorRef.current) return;
+    if (editor && !editor.isDestroyed) {
+      shouldFocusEditorRef.current = false;
+      editor.commands.focus();
+    }
+  }, [editor, docSessionId]);
+
   // Update window title to show the file name
   useEffect(() => {
     const appWindow = getCurrentWebviewWindow();
@@ -415,11 +568,15 @@ function App() {
     appWindow.setTitle(`${displayName} \u2014 CapyEdit`);
   }, [fileState.name]);
 
-  // Confirm before closing window with unsaved changes
+  // Flush dirty workspace notes or confirm external unsaved changes before closing window
   useEffect(() => {
     const appWindow = getCurrentWebviewWindow();
     const unlisten = appWindow.onCloseRequested(async (event) => {
-      if (fileState.isDirty) {
+      if (!fileStateRef.current.isDirty) return;
+      if (isWorkspaceNotePath(fileStateRef.current.path)) {
+        await flushWorkspaceAutoSave();
+      }
+      if (fileStateRef.current.isDirty) {
         const confirmed = await confirm(
           "You have unsaved changes. Close anyway?",
           { title: "Unsaved Changes", kind: "warning" },
@@ -431,7 +588,7 @@ function App() {
       }
     });
     return () => { unlisten.then((fn) => fn()); };
-  }, [fileState.isDirty]);
+  }, [flushWorkspaceAutoSave, isWorkspaceNotePath]);
 
   // Auto-dismiss notification toasts
   useEffect(() => {
@@ -464,44 +621,32 @@ function App() {
 
   // ── File open/load wrappers (defined before use) ──
 
-  // Keep isDirty in a ref so callbacks don't need it in their dependency
-  // arrays — prevents cascading re-creation of handleLoadFile/handleOpenFile
-  // which would re-trigger effects (e.g. the ?file= URL loader) on every keystroke.
-  const isDirtyRef = useRef(fileState.isDirty);
-  isDirtyRef.current = fileState.isDirty;
-
   const handleLoadFile = useCallback(
     async (path: string) => {
-      if (isDirtyRef.current) {
-        const confirmed = await confirm(
-          "You have unsaved changes. Open another file anyway?",
-          { title: "Unsaved Changes", kind: "warning" },
-        );
-        if (!confirmed) return;
-      }
+      const ok = await prepareForDocumentSwitch(
+        "You have unsaved changes. Open another file anyway?",
+      );
+      if (!ok) return;
       try {
         await loadFile(path);
       } catch (err) {
         setNotification({ message: `Failed to open file: ${err}`, kind: "error" });
       }
     },
-    [loadFile],
+    [loadFile, prepareForDocumentSwitch],
   );
 
   const handleOpenFile = useCallback(async () => {
-    if (isDirtyRef.current) {
-      const confirmed = await confirm(
-        "You have unsaved changes. Open another file anyway?",
-        { title: "Unsaved Changes", kind: "warning" },
-      );
-      if (!confirmed) return;
-    }
+    const ok = await prepareForDocumentSwitch(
+      "You have unsaved changes. Open another file anyway?",
+    );
+    if (!ok) return;
     try {
       await openFile();
     } catch (err) {
       setNotification({ message: `Failed to open file: ${err}`, kind: "error" });
     }
-  }, [openFile]);
+  }, [openFile, prepareForDocumentSwitch]);
 
   // ── Safe save wrappers (skip GC when other windows share the directory) ──
   //
@@ -510,6 +655,26 @@ function App() {
   // with unsaved changes that reference images, those images would be deleted
   // as "orphaned." To prevent this, we skip GC when multiple windows are open.
   const handleSaveFile = useCallback(async () => {
+    clearAutoSaveTimer();
+    const latest = fileStateRef.current;
+    const currentHome = workspaceHomePathRef.current;
+    const inWorkspace = Boolean(
+      latest.path && currentHome && isPathInsideDir(latest.path, currentHome),
+    );
+    const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+    if (inWorkspace && latest.path && !isTauri) {
+      try {
+        await writeNoteRef.current(latest.path, latest.content);
+        if (fileStateRef.current.path === latest.path) {
+          markSaved(latest.content);
+        }
+      } catch (err) {
+        setNotification({ message: `Failed to save note: ${err}`, kind: "error" });
+      }
+      return;
+    }
+
     let skipGC = false;
     try {
       const windows = await getAllWebviewWindows();
@@ -519,7 +684,7 @@ function App() {
       skipGC = true;
     }
     await saveFile({ skipGC });
-  }, [saveFile]);
+  }, [clearAutoSaveTimer, markSaved, saveFile]);
 
   const handleSaveFileAs = useCallback(async () => {
     let skipGC = false;
@@ -532,12 +697,22 @@ function App() {
     await saveFileAs({ skipGC });
   }, [saveFileAs]);
 
-  // Track file in recent files whenever fileState.path changes (file opened/loaded)
+  const externalRecentFiles = useMemo(() => {
+    if (!workspace.homePath) return recentFiles;
+    return recentFiles.filter((file) => !isPathInsideDir(file.path, workspace.homePath!));
+  }, [recentFiles, workspace.homePath]);
+
+  // Track external files in recent files whenever fileState.path changes (excluding workspace notes)
   useEffect(() => {
-    if (fileState.path && fileState.name) {
+    if (
+      fileState.path &&
+      fileState.name &&
+      !workspace.loading &&
+      !(workspace.homePath && isPathInsideDir(fileState.path, workspace.homePath))
+    ) {
       addRecentFile(fileState.path, fileState.name);
     }
-  }, [fileState.path, fileState.name, addRecentFile]);
+  }, [fileState.path, fileState.name, workspace.homePath, workspace.loading, addRecentFile]);
 
   // Image paste (only in WYSIWYG mode)
   useImagePaste({
@@ -745,8 +920,8 @@ function App() {
     await Promise.all(windows.map((w) => w.close()));
   }, []);
 
-  // Open a new blank window instead of replacing the current document
-  const handleNewFile = useCallback(async () => {
+  // Open a new blank window (Cmd+Shift+N / File -> New Window)
+  const handleNewWindow = useCallback(async () => {
     const label = `editor-${Date.now()}`;
     try {
       await new WebviewWindow(label, {
@@ -765,6 +940,302 @@ function App() {
       setNotification({ message: `Failed to open new window: ${err}`, kind: "error" });
     }
   }, []);
+
+  // Create a new Markdown note inside the active project (falling back to blank document)
+  const handleCreateWorkspaceNote = useCallback(
+    async (projectName?: string) => {
+      const ok = await prepareForDocumentSwitch(
+        "You have unsaved changes. Create a new note anyway?",
+      );
+      if (!ok) return;
+
+      if (workspaceHomePathRef.current) {
+        try {
+          const created = await workspace.createNote(projectName);
+          shouldFocusEditorRef.current = true;
+          openCreatedFile(created.path, created.name, created.content);
+          return;
+        } catch (err) {
+          setNotification({ message: `Failed to create note: ${err}`, kind: "error" });
+          return;
+        }
+      }
+
+      shouldFocusEditorRef.current = true;
+      newFile();
+    },
+    [newFile, openCreatedFile, prepareForDocumentSwitch, workspace.createNote],
+  );
+
+  const handleNewFile = useCallback(() => {
+    return handleCreateWorkspaceNote();
+  }, [handleCreateWorkspaceNote]);
+
+  // ── Dia CapyEditHome workspace sidebar handlers ──
+  const handleSelectWorkspaceNote = useCallback(
+    async (note: WorkspaceNote) => {
+      if (fileStateRef.current.path === note.path) {
+        void workspace.setActiveProject(note.projectName);
+        return;
+      }
+      const ok = await prepareForDocumentSwitch(
+        "You have unsaved changes. Open another note anyway?",
+      );
+      if (!ok) return;
+
+      try {
+        const content = await workspace.readNote(note.path);
+        openCreatedFile(note.path, note.name, content);
+        void workspace.setActiveProject(note.projectName);
+      } catch (err) {
+        setNotification({ message: `Failed to open note: ${err}`, kind: "error" });
+      }
+    },
+    [openCreatedFile, prepareForDocumentSwitch, workspace.readNote, workspace.setActiveProject],
+  );
+
+  const handleRenameWorkspaceNote = useCallback(
+    async (notePath: string, newName: string) => {
+      const ok = await flushWorkspaceAutoSave();
+      if (!ok) return;
+      try {
+        const res = await workspace.renameNote(notePath, newName);
+        if (
+          fileStateRef.current.path === notePath ||
+          fileStateRef.current.path === res.oldPath
+        ) {
+          updateFileLocation(res.newPath, res.newName);
+        }
+      } catch (err) {
+        setNotification({ message: `Failed to rename note: ${err}`, kind: "error" });
+      }
+    },
+    [flushWorkspaceAutoSave, updateFileLocation, workspace.renameNote],
+  );
+
+  const handleDeleteWorkspaceNote = useCallback(
+    async (notePath: string) => {
+      const ok = await flushWorkspaceAutoSave();
+      if (!ok) return;
+
+      const isCurrentOpen = fileStateRef.current.path === notePath;
+      let nextNote: WorkspaceNote | null = null;
+      if (isCurrentOpen) {
+        for (const proj of workspace.projects) {
+          const idx = proj.notes.findIndex((n) => n.path === notePath);
+          if (idx !== -1) {
+            const remaining = proj.notes.filter((n) => n.path !== notePath);
+            if (remaining.length > 0) {
+              nextNote = remaining[Math.min(idx, remaining.length - 1)];
+            }
+            break;
+          }
+        }
+      }
+
+      try {
+        await workspace.deleteNote(notePath);
+        if (isCurrentOpen) {
+          if (nextNote) {
+            const content = await workspace.readNote(nextNote.path);
+            openCreatedFile(nextNote.path, nextNote.name, content);
+          } else {
+            newFile();
+          }
+        }
+      } catch (err) {
+        setNotification({ message: `Failed to delete note: ${err}`, kind: "error" });
+      }
+    },
+    [
+      flushWorkspaceAutoSave,
+      newFile,
+      openCreatedFile,
+      workspace.deleteNote,
+      workspace.projects,
+      workspace.readNote,
+    ],
+  );
+
+  const handleMoveWorkspaceNote = useCallback(
+    async (note: WorkspaceNote, targetProjectName: string) => {
+      const ok = await flushWorkspaceAutoSave();
+      if (!ok) return;
+      try {
+        const res = await workspace.moveNote(note.path, targetProjectName);
+        if (
+          fileStateRef.current.path === note.path ||
+          fileStateRef.current.path === res.oldPath
+        ) {
+          updateFileLocation(res.newPath, res.newName);
+        }
+        setNotification({
+          message: `Moved "${stripMdExtension(note.name)}" to ${res.targetProject}`,
+          kind: "info",
+        });
+      } catch (err) {
+        setNotification({ message: `Failed to move note: ${err}`, kind: "error" });
+      }
+    },
+    [flushWorkspaceAutoSave, updateFileLocation, workspace.moveNote],
+  );
+
+  const handleCreateWorkspaceProject = useCallback(
+    async (name: string) => {
+      try {
+        await workspace.createProject(name);
+      } catch (err) {
+        setNotification({ message: `Failed to create project: ${err}`, kind: "error" });
+      }
+    },
+    [workspace.createProject],
+  );
+
+  const handleRenameWorkspaceProject = useCallback(
+    async (oldName: string, newName: string) => {
+      const ok = await flushWorkspaceAutoSave();
+      if (!ok) return;
+      try {
+        const res = await workspace.renameProject(oldName, newName);
+        const currentPath = fileStateRef.current.path;
+        if (
+          currentPath &&
+          res.oldName !== res.newName &&
+          isPathInsideDir(currentPath, res.oldPath)
+        ) {
+          const normCurrent = currentPath.replace(/\\/g, "/");
+          const normOldDir = res.oldPath.replace(/\\/g, "/").replace(/\/+$/, "");
+          const normNewDir = res.newPath.replace(/\\/g, "/").replace(/\/+$/, "");
+          const relativeSuffix = normCurrent.slice(normOldDir.length);
+          updateFileLocation(`${normNewDir}${relativeSuffix}`, fileStateRef.current.name);
+        }
+      } catch (err) {
+        setNotification({ message: `Failed to rename project: ${err}`, kind: "error" });
+      }
+    },
+    [flushWorkspaceAutoSave, updateFileLocation, workspace.renameProject],
+  );
+
+  const handleDeleteWorkspaceProject = useCallback(
+    async (projectName: string) => {
+      const ok = await flushWorkspaceAutoSave();
+      if (!ok) return;
+      const targetProj = workspace.projects.find((p) => p.name === projectName);
+      try {
+        await workspace.deleteProject(projectName);
+        const currentPath = fileStateRef.current.path;
+        if (currentPath && targetProj && isPathInsideDir(currentPath, targetProj.path)) {
+          newFile();
+        }
+      } catch (err) {
+        setNotification({ message: `Failed to delete project: ${err}`, kind: "error" });
+      }
+    },
+    [flushWorkspaceAutoSave, newFile, workspace.deleteProject, workspace.projects],
+  );
+
+  const handleSwitchProfile = useCallback(
+    async (profileId: string) => {
+      await flushWorkspaceAutoSave();
+      await workspace.switchProfile(profileId);
+    },
+    [flushWorkspaceAutoSave, workspace.switchProfile],
+  );
+
+  const handleCreateProfile = useCallback(
+    async (input: { name: string; emoji?: string; tint?: ProfileTint }) => {
+      await flushWorkspaceAutoSave();
+      await workspace.createProfile(input);
+    },
+    [flushWorkspaceAutoSave, workspace.createProfile],
+  );
+
+  const handleDeleteProfile = useCallback(
+    async (profileId: string) => {
+      await flushWorkspaceAutoSave();
+      return workspace.deleteProfile(profileId);
+    },
+    [flushWorkspaceAutoSave, workspace.deleteProfile],
+  );
+
+  const handleChooseHomeFolder = useCallback(async () => {
+    try {
+      const selected = await open({
+        directory: true,
+        multiple: false,
+        defaultPath: workspaceHomePathRef.current || undefined,
+      });
+      if (typeof selected === "string" && selected.trim()) {
+        await flushWorkspaceAutoSave();
+        setHomeFolder(selected.trim());
+      }
+    } catch (err) {
+      setNotification({ message: `Failed to choose home folder: ${err}`, kind: "error" });
+    }
+  }, [flushWorkspaceAutoSave, setHomeFolder]);
+
+  const handleResetHomeFolder = useCallback(() => {
+    void flushWorkspaceAutoSave().then(() => {
+      setHomeFolder(null);
+    });
+  }, [flushWorkspaceAutoSave, setHomeFolder]);
+
+  const sidebarWorkspaceProps = useMemo<SidebarWorkspaceProps>(
+    () => ({
+      homePath: workspace.homePath,
+      loading: workspace.loading,
+      error: workspace.error,
+      profiles: workspace.profiles,
+      activeProfile: workspace.activeProfile,
+      activeProjectName: workspace.activeProjectName,
+      projects: workspace.visibleProjects,
+      collapsedProjects: workspace.collapsedProjects,
+      theme,
+      onSelectTheme: setTheme,
+      onSwitchProfile: handleSwitchProfile,
+      onCreateProfile: handleCreateProfile,
+      onUpdateProfile: workspace.updateProfile,
+      onDeleteProfile: handleDeleteProfile,
+      onChangeTint: workspace.updateActiveProfileTint,
+      onSelectProject: workspace.setActiveProject,
+      onToggleProjectCollapsed: workspace.toggleProjectCollapsed,
+      onCreateProject: handleCreateWorkspaceProject,
+      onRenameProject: handleRenameWorkspaceProject,
+      onDeleteProject: handleDeleteWorkspaceProject,
+      onSelectNote: handleSelectWorkspaceNote,
+      onCreateNote: handleCreateWorkspaceNote,
+      onRenameNote: handleRenameWorkspaceNote,
+      onDeleteNote: handleDeleteWorkspaceNote,
+      onMoveNote: handleMoveWorkspaceNote,
+    }),
+    [
+      workspace.homePath,
+      workspace.loading,
+      workspace.error,
+      workspace.profiles,
+      workspace.activeProfile,
+      workspace.activeProjectName,
+      workspace.visibleProjects,
+      workspace.collapsedProjects,
+      workspace.updateProfile,
+      workspace.updateActiveProfileTint,
+      workspace.setActiveProject,
+      workspace.toggleProjectCollapsed,
+      theme,
+      setTheme,
+      handleSwitchProfile,
+      handleCreateProfile,
+      handleDeleteProfile,
+      handleCreateWorkspaceProject,
+      handleRenameWorkspaceProject,
+      handleDeleteWorkspaceProject,
+      handleSelectWorkspaceNote,
+      handleCreateWorkspaceNote,
+      handleRenameWorkspaceNote,
+      handleDeleteWorkspaceNote,
+      handleMoveWorkspaceNote,
+    ],
+  );
 
   // Clean up image assets no longer referenced by any document in the
   // current file's directory. Shows a notification with the result.
@@ -827,7 +1298,14 @@ function App() {
         e.preventDefault();
         handleRedo();
       }
-      else if (mod && e.key === "n") { e.preventDefault(); handleNewFile(); }
+      else if (mod && e.shiftKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        handleNewWindow();
+      }
+      else if (mod && !e.shiftKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        void handleNewFile();
+      }
       else if (mod && e.key === "o") { e.preventDefault(); handleOpenFile(); }
       else if (mod && e.key === "s") {
         e.preventDefault();
@@ -897,14 +1375,15 @@ function App() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleUndo, handleRedo, handleCloseWindow, handleCloseAllWindows, zenMode, handleToggleZenMode, handleExitZenMode, handleToggleAiPanel, zoomIn, zoomOut, resetZoom]);
+  }, [handleNewFile, handleNewWindow, handleOpenFile, handleSaveFile, handleSaveFileAs, editor, rawMode, handleUndo, handleRedo, handleCloseWindow, handleCloseAllWindows, zenMode, handleToggleZenMode, handleExitZenMode, handleToggleAiPanel, zoomIn, zoomOut, resetZoom]);
 
   // Handle macOS menu bar events (stabilized with refs to avoid re-subscribing)
-  const menuHandlersRef = useRef({ handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo, handleRedo, handleToggleZenMode });
-  menuHandlersRef.current = { handleNewFile, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo, handleRedo, handleToggleZenMode };
+  const menuHandlersRef = useRef({ handleNewFile, handleNewWindow, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo, handleRedo, handleToggleZenMode });
+  menuHandlersRef.current = { handleNewFile, handleNewWindow, handleOpenFile, handleSaveFile, handleSaveFileAs, handleExportPdf, handleExportWord, handleExportPptx, handleToggleRawMode, handleCloseWindow, handleCloseAllWindows, handleCleanupImages, handleUndo, handleRedo, handleToggleZenMode };
 
   useEffect(() => {
     let unlistenNew: UnlistenFn | undefined;
+    let unlistenNewWindow: UnlistenFn | undefined;
     let unlistenOpen: UnlistenFn | undefined;
     let unlistenSave: UnlistenFn | undefined;
     let unlistenSaveAs: UnlistenFn | undefined;
@@ -934,6 +1413,7 @@ function App() {
       // only this window's listener fires.
       const win = getCurrentWebviewWindow();
       unlistenNew = await win.listen("menu-new", () => h.handleNewFile());
+      unlistenNewWindow = await win.listen("menu-new-window", () => h.handleNewWindow());
       unlistenOpen = await win.listen("menu-open", () => h.handleOpenFile());
       unlistenSave = await win.listen("menu-save", () => h.handleSaveFile());
       unlistenSaveAs = await win.listen("menu-save-as", () => h.handleSaveFileAs());
@@ -959,6 +1439,7 @@ function App() {
     setup();
     return () => {
       unlistenNew?.();
+      unlistenNewWindow?.();
       unlistenOpen?.();
       unlistenSave?.();
       unlistenSaveAs?.();
@@ -982,7 +1463,7 @@ function App() {
   }, []);
 
   return (
-    <div className="h-screen flex flex-col bg-bg-chrome text-text-primary">
+    <div className="h-screen flex flex-col dia-chrome-backdrop text-text-primary">
       {!zenMode && (
         <TitleBar
           fileName={fileState.name}
@@ -1238,15 +1719,16 @@ function App() {
           </>
         )}
         {!zenMode && sidebarVisible && (
-          <aside className="w-[244px] ml-2.5 mb-2 rounded-[16px] liquid-glass-panel overflow-hidden flex flex-col shrink-0">
+          <aside className="w-[244px] ml-2.5 mb-2 rounded-[16px] liquid-glass-panel flex flex-col shrink-0">
             <Sidebar
               editor={editor}
-              recentFiles={recentFiles}
+              recentFiles={externalRecentFiles}
               onOpenRecent={handleLoadFile}
               onRemoveRecent={removeRecentFile}
               onClearRecent={clearRecentFiles}
               maxVisibleRecent={recentFilesCount}
               currentFilePath={fileState.path}
+              workspace={sidebarWorkspaceProps}
             />
           </aside>
         )}
@@ -1441,6 +1923,13 @@ function App() {
         onSetRecentFilesCount={setRecentFilesCount}
         showStatusBar={showStatusBar}
         onToggleShowStatusBar={() => setShowStatusBar(!showStatusBar)}
+        homeFolderPath={workspace.homePath ?? homeFolder ?? ""}
+        isCustomHomeFolder={Boolean(homeFolder)}
+        projectCount={workspace.totalProjectCount}
+        noteCount={workspace.totalNoteCount}
+        workspaceError={workspace.error}
+        onChooseHomeFolder={handleChooseHomeFolder}
+        onResetHomeFolder={handleResetHomeFolder}
         theme={theme}
         onToggleTheme={toggleTheme}
         onSelectTheme={setTheme}
@@ -1482,7 +1971,7 @@ function App() {
 
       {notification && (
         <div
-          className={`fixed bottom-4 right-4 glass-pop px-4 py-2 rounded-full text-xs font-medium z-50 flex items-center gap-2.5 ${
+          className={`fixed bottom-4 right-4 glass-pop px-4 py-2 rounded-full text-xs font-medium z-50 flex items-center gap-2.5 animate-toast-in ${
             notification.kind === "error"
               ? "text-red-500"
               : "text-text-primary"

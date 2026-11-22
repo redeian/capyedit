@@ -240,4 +240,64 @@ describe("AISettingsPanel General section", () => {
     fireEvent.click(toggle);
     expect(onToggleShowStatusBar).toHaveBeenCalledTimes(1);
   });
+
+  it("renders Workspace Home Folder path, counts, Choose Folder, and conditional Reset Default", () => {
+    const onChooseHomeFolder = vi.fn();
+    const onResetHomeFolder = vi.fn();
+
+    const { rerender } = render(
+      <AISettingsPanel
+        {...baseProps}
+        initialCategory="general"
+        homeFolderPath="~/CapyEditHome"
+        isCustomHomeFolder={false}
+        projectCount={2}
+        noteCount={5}
+        onChooseHomeFolder={onChooseHomeFolder}
+        onResetHomeFolder={onResetHomeFolder}
+      />,
+    );
+
+    expect(screen.getByText("Workspace Home Folder")).toBeInTheDocument();
+    expect(screen.getByText("~/CapyEditHome")).toHaveAttribute("title", "~/CapyEditHome");
+    expect(screen.getByText("2 projects · 5 notes")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reset Default" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose Folder…" }));
+    expect(onChooseHomeFolder).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <AISettingsPanel
+        {...baseProps}
+        initialCategory="general"
+        homeFolderPath="/Users/tester/Notes/CustomHome"
+        isCustomHomeFolder={true}
+        projectCount={1}
+        noteCount={1}
+        workspaceError="Permission denied"
+        onChooseHomeFolder={onChooseHomeFolder}
+        onResetHomeFolder={onResetHomeFolder}
+      />,
+    );
+
+    expect(screen.getByText("/Users/tester/Notes/CustomHome")).toHaveAttribute(
+      "title",
+      "/Users/tester/Notes/CustomHome",
+    );
+    expect(screen.getByText("1 project · 1 note")).toBeInTheDocument();
+    expect(screen.getByText("Permission denied")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset Default" }));
+    expect(onResetHomeFolder).toHaveBeenCalledTimes(1);
+  });
+
+  it("matches General category when searching workspace keywords", () => {
+    render(<AISettingsPanel {...baseProps} initialCategory="general" />);
+    const searchInput = screen.getByPlaceholderText("Search");
+
+    for (const keyword of ["home", "folder", "workspace", "projects"]) {
+      fireEvent.change(searchInput, { target: { value: keyword } });
+      expect(screen.getByRole("button", { name: /General/i })).toBeInTheDocument();
+    }
+  });
 });

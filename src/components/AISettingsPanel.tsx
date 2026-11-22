@@ -19,6 +19,7 @@ import {
   Volume2,
   VolumeX,
   Waves,
+  FolderOpen,
 } from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
 import PdfPreview from "./PdfPreview";
@@ -88,6 +89,14 @@ interface AISettingsPanelProps {
   onOpenShortcutsHelp: () => void;
   showStatusBar?: boolean;
   onToggleShowStatusBar?: () => void;
+  // Workspace Home Folder settings
+  homeFolderPath?: string;
+  isCustomHomeFolder?: boolean;
+  projectCount?: number;
+  noteCount?: number;
+  workspaceError?: string | null;
+  onChooseHomeFolder?: () => void;
+  onResetHomeFolder?: () => void;
   // Zen Mode settings
   zenSceneId?: string;
   onSelectZenScene?: (sceneId: string) => void;
@@ -105,11 +114,21 @@ interface AISettingsPanelProps {
   onUpdateZenPaperOpacity?: (val: number) => void;
 }
 
-const CATEGORIES = [
-  { id: "general" as const, label: "General", icon: Settings },
-  { id: "ollama" as const, label: "Ollama", icon: Sparkles },
-  { id: "hermes" as const, label: "Hermes Agent", icon: Bot },
-  { id: "pdf" as const, label: "Export", icon: FileText },
+const CATEGORIES: ReadonlyArray<{
+  id: "general" | "ollama" | "hermes" | "pdf";
+  label: string;
+  icon: typeof Settings;
+  keywords?: readonly string[];
+}> = [
+  {
+    id: "general",
+    label: "General",
+    icon: Settings,
+    keywords: ["home", "folder", "workspace", "projects"],
+  },
+  { id: "ollama", label: "Ollama", icon: Sparkles },
+  { id: "hermes", label: "Hermes Agent", icon: Bot },
+  { id: "pdf", label: "Export", icon: FileText },
 ];
 type CategoryId = (typeof CATEGORIES)[number]["id"];
 
@@ -245,6 +264,13 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   onOpenShortcutsHelp,
   showStatusBar = true,
   onToggleShowStatusBar,
+  homeFolderPath,
+  isCustomHomeFolder = false,
+  projectCount = 0,
+  noteCount = 0,
+  workspaceError = null,
+  onChooseHomeFolder,
+  onResetHomeFolder,
   zenSceneId = DEFAULT_ZEN_SCENE_ID,
   onSelectZenScene,
   ambientSoundEnabled = true,
@@ -317,8 +343,12 @@ export const AISettingsPanel = memo(function AISettingsPanel({
     onConnect(localUrl.trim());
   };
 
-  const filteredCategories = CATEGORIES.filter((c) =>
-    c.label.toLowerCase().includes(query.toLowerCase()),
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredCategories = CATEGORIES.filter(
+    (c) =>
+      !normalizedQuery ||
+      c.label.toLowerCase().includes(normalizedQuery) ||
+      c.keywords?.some((kw) => kw.includes(normalizedQuery)),
   );
 
   const inputClass =
@@ -423,6 +453,64 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                 </div>
 
                 <div className="p-5 space-y-5">
+                  {homeFolderPath !== undefined && (
+                    <div className="pb-5 border-b border-border space-y-3">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <FolderOpen size={16} className="text-accent shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium text-text-primary">
+                              Workspace Home Folder
+                            </div>
+                            <p className="text-xs text-text-muted mt-0.5">
+                              Local folder storing project folders and Markdown notes (CapyEditHome/[project]/note.md).
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={onChooseHomeFolder}
+                            className="px-3 py-1.5 rounded-lg border border-border bg-bg-primary text-xs font-medium text-text-primary hover:bg-hover-bg transition-colors active:scale-[0.97]"
+                          >
+                            Choose Folder…
+                          </button>
+                          {isCustomHomeFolder && onResetHomeFolder && (
+                            <button
+                              type="button"
+                              onClick={onResetHomeFolder}
+                              className="px-2.5 py-1.5 rounded-lg bg-hover-bg text-xs font-medium text-text-muted hover:bg-active-bg hover:text-text-primary transition-colors active:scale-[0.97]"
+                            >
+                              Reset Default
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-bg-primary px-3 py-2">
+                        <span
+                          title={homeFolderPath}
+                          className="text-xs font-mono text-text-primary truncate min-w-0"
+                        >
+                          {homeFolderPath || "Resolving…"}
+                        </span>
+                        <span className="text-[11px] text-text-muted tabular-nums shrink-0">
+                          {projectCount} {projectCount === 1 ? "project" : "projects"} · {noteCount}{" "}
+                          {noteCount === 1 ? "note" : "notes"}
+                        </span>
+                      </div>
+
+                      {workspaceError && (
+                        <div className="flex items-start gap-2 rounded-xl bg-red-500/10 border border-red-500/25 p-3">
+                          <AlertCircle size={15} className="shrink-0 mt-0.5 text-red-500" />
+                          <p className="text-xs text-red-500 whitespace-pre-wrap break-words">
+                            {workspaceError}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Recent files count */}
                   <div className="flex items-center justify-between gap-4">
                     <div>

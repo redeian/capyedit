@@ -1,9 +1,12 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 import { closeHistory } from "@tiptap/pm/history";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import App from "./App";
 import { skyrimAudioEngine } from "./lib/skyrimAudio";
+import { clearProfileTint } from "./lib/diaTint";
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({
   open: vi.fn().mockResolvedValue("/mock/path/test.md"),
@@ -527,6 +530,264 @@ describe("Undo/Redo in WYSIWYG & across mode switches", () => {
     fireEvent.keyDown(editable, { key: "z", metaKey: true });
     expect(editable).toHaveTextContent("Mock Content");
     expect(editable).toHaveTextContent("This is test content.");
+  });
+});
+
+describe("Dia Workspace & Theme Dial integration", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    clearProfileTint();
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    clearProfileTint();
+  });
+
+  it("applies active profile tint CSS variables while keeping documentElement className strictly theme-light", async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(document.documentElement.style.getPropertyValue("--accent")).not.toBe("");
+      expect(document.documentElement.style.getPropertyValue("--dia-ambient-bg")).not.toBe("");
+    });
+
+    expect(document.documentElement.className).toBe("theme-light");
+  });
+
+  it("clicking New file (Cmd+N) creates a real note in General and opens Untitled.md in editor & ProjectTree", async () => {
+    render(<App />);
+
+    // Wait for workspace bootstrap (General / Welcome)
+    await waitFor(() => {
+      expect(screen.getByText("General")).toBeInTheDocument();
+      expect(screen.getByText("Welcome")).toBeInTheDocument();
+    });
+
+    // Cold mount invariant: initial buffer stays blank Untitled until user creates/opens a note
+    expect(screen.getByText("Untitled")).toBeInTheDocument();
+
+    const newBtn = screen.getByTitle("New file (Cmd+N)");
+    await act(async () => {
+      fireEvent.click(newBtn);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Untitled.md")).toBeInTheDocument();
+    });
+
+    const treeNoteBtn = screen.getByRole("button", { name: /^Untitled$/i });
+    expect(treeNoteBtn).toHaveClass("bg-accent-soft", "text-accent");
+  });
+
+  it("renders ProfileBar & Theme Dial trigger in sidebar and switches tint live on Peach preset", async () => {
+    render(<App />);
+
+    const dialBtn = await screen.findByRole("button", { name: "Customize profile tint" });
+    fireEvent.click(dialBtn);
+
+    const dialog = await screen.findByRole("dialog", { name: "Customize profile tint" });
+    expect(dialog).toBeInTheDocument();
+
+    const peachBtn = screen.getByRole("button", { name: "Peach" });
+    fireEvent.click(peachBtn);
+
+    await waitFor(() => {
+      expect(document.documentElement.style.getPropertyValue("--accent")).toBe("hsl(22, 84%, 46%)");
+    });
+    expect(document.documentElement.className).toBe("theme-light");
+  });
+
+  it("spawns a new window on Cmd+Shift+N while Cmd+N creates a workspace note", async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("General")).toBeInTheDocument();
+    });
+
+    fireEvent.keyDown(window, { key: "N", metaKey: true, shiftKey: true });
+    expect(WebviewWindow).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "n", metaKey: true });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Untitled.md")).toBeInTheDocument();
+    });
+    expect(WebviewWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens workspace note, auto-saves edits after 800ms, and excludes workspace notes from external Recent tab", async () => {
+    render(<App />);
+
+    const welcomeNoteBtn = await screen.findByRole("button", { name: /^Welcome$/i });
+    await act(async () => {
+      fireEvent.click(welcomeNoteBtn);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Welcome.md")).toBeInTheDocument();
+    });
+
+    // Workspace notes should never appear in the external Recent drawer tab
+    expect(screen.queryByRole("button", { name: /Recent/i })).not.toBeInTheDocument();
+
+    // Edit content and verify 800ms debounced auto-save clears dirty state and persists to virtual FS
+    vi.useFakeTimers();
+    const ed = getMountedEditor();
+    act(() => {
+      ed.chain().focus().insertContent(" Auto-saved note line").run();
+    });
+
+    expect(screen.getByText("●")).toBeInTheDocument();
+
+    await act(async () => {
+      vi.advanceTimersByTime(850);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByText("●")).not.toBeInTheDocument();
+    vi.useRealTimers();
+
+    const storedFs = localStorage.getItem("capyedit-virtual-fs-v1") ?? "";
+    expect(storedFs).toContain("Auto-saved note line");
+  });
+
+  it("wires Workspace Home Folder picker and Reset Default in Settings -> General", async () => {
+    vi.mocked(openDialog).mockResolvedValueOnce("/CustomCapyHome");
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("General")).toBeInTheDocument();
+    });
+
+    // Open Settings via TitleBar menu -> Settings
+    fireEvent.click(screen.getByTitle("Settings"));
+    fireEvent.click(await screen.findByRole("button", { name: /Settings\s*⌘,/i }));
+
+    expect(await screen.findByText("Workspace Home Folder")).toBeInTheDocument();
+    expect(screen.getByText("/CapyEditHome")).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Choose Folder…" }));
+    });
+
+    expect(openDialog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        directory: true,
+        multiple: false,
+        defaultPath: "/CapyEditHome",
+      }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("/CustomCapyHome")).toBeInTheDocument();
+    });
+
+    const resetBtn = screen.getByRole("button", { name: "Reset Default" });
+    await act(async () => {
+      fireEvent.click(resetBtn);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("/CapyEditHome")).toBeInTheDocument();
+    });
+  });
+
+  it("uses dia-chrome-backdrop on root, leaves sidebar overflow unclipped, and isolates Zen Mode", async () => {
+    const { container } = render(<App />);
+
+    await waitFor(() => {
+      expect(document.documentElement.style.getPropertyValue("--accent")).not.toBe("");
+    });
+
+    const rootEl = container.firstElementChild as HTMLElement;
+    expect(rootEl).toHaveClass("dia-chrome-backdrop");
+
+    const sidebarAside = container.querySelector("aside");
+    expect(sidebarAside).toBeInTheDocument();
+    expect(sidebarAside).not.toHaveClass("overflow-hidden");
+
+    // Zen mode still renders .zen-mode-layout cleanly while profile tint is active
+    fireEvent.click(screen.getByTitle(/Zen mode/i));
+    expect(container.querySelector(".zen-mode-layout")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(container.querySelector(".zen-mode-layout")).not.toBeInTheDocument();
+  });
+
+  it("moves active note across projects via pointer drag-and-drop with animate-toast-in toast, renames, and deletes cleanly", async () => {
+    const { container } = render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("General")).toBeInTheDocument();
+    });
+
+    // Create a second project "Work"
+    fireEvent.click(screen.getByRole("button", { name: "New project" }));
+    const newProjectInput = screen.getByLabelText("New project name");
+    fireEvent.change(newProjectInput, { target: { value: "Work" } });
+    fireEvent.submit(newProjectInput.closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText("Work")).toBeInTheDocument();
+    });
+
+    // Create Untitled.md in General
+    fireEvent.click(screen.getByRole("button", { name: "New note in General" }));
+    await waitFor(() => {
+      expect(screen.getByText("Untitled.md")).toBeInTheDocument();
+    });
+
+    // Drag Untitled from General onto Work drop target
+    const noteBtn = screen.getByRole("button", { name: /^Untitled$/i });
+    const workDropTarget = container.querySelector<HTMLElement>('[data-project-drop-target="Work"]')!;
+    vi.spyOn(workDropTarget, "getBoundingClientRect").mockReturnValue({
+      left: 10,
+      top: 200,
+      right: 220,
+      bottom: 260,
+      width: 210,
+      height: 60,
+      x: 10,
+      y: 200,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.pointerDown(noteBtn, { button: 0, clientX: 50, clientY: 50 });
+    fireEvent.pointerMove(window, { clientX: 60, clientY: 220 });
+    await act(async () => {
+      fireEvent.pointerUp(window, { clientX: 60, clientY: 220 });
+    });
+
+    const toastText = await screen.findByText('Moved "Untitled" to Work');
+    expect(toastText.closest("div")).toHaveClass("animate-toast-in");
+
+    // Rename active note via double-click in ProjectTree
+    const movedNoteBtn = screen.getByRole("button", { name: /^Untitled$/i });
+    fireEvent.doubleClick(movedNoteBtn);
+    const renameInput = screen.getByLabelText("Rename note Untitled");
+    fireEvent.change(renameInput, { target: { value: "Sprint Plan" } });
+    await act(async () => {
+      fireEvent.submit(renameInput.closest("form")!);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Sprint Plan.md")).toBeInTheDocument();
+    });
+
+    // Delete active note -> resets cleanly to blank Untitled since Work has no other notes
+    fireEvent.click(screen.getByRole("button", { name: "Delete Sprint Plan" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirm delete Sprint Plan" }));
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText("Sprint Plan.md")).not.toBeInTheDocument();
+      expect(screen.getByText("Untitled")).toBeInTheDocument();
+    });
   });
 });
 
