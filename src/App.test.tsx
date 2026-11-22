@@ -263,8 +263,12 @@ describe("AI Chat Sidebar integration", () => {
     expect(container.tagName.toLowerCase()).toBe("aside");
     expect(container.className).toContain("w-80");
     expect(container.className).toContain("border-l");
-    expect(container).toHaveClass("liquid-glass-panel");
+    expect(container).toHaveClass("liquid-glass-panel", "animate-chat-panel-in");
     expect(container).not.toHaveClass("border-border");
+
+    const sidebars = Array.from(document.querySelectorAll("aside"));
+    const leftSidebarAside = sidebars.find((el) => el !== container);
+    expect(leftSidebarAside).toHaveClass("relative", "z-20");
   });
 
   it("hides AIChatSidebar when Zen Mode is entered and restores it when exiting Zen Mode", async () => {

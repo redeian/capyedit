@@ -273,11 +273,21 @@ describe("TitleBar", () => {
     expect(onToggleAiPanel).toHaveBeenCalledTimes(1);
   });
 
-  it("renders transparent root so .dia-chrome-backdrop ambient glow shows through", () => {
+  it("renders transparent root with relative z-30 so dropdown menus stack above editor sheet", () => {
     const { container } = render(<TitleBar {...defaultProps} />);
     const root = container.firstElementChild as HTMLElement;
-    expect(root).toHaveClass("bg-transparent");
+    expect(root).toHaveClass("bg-transparent", "relative", "z-30");
     expect(root).not.toHaveClass("bg-bg-chrome");
+  });
+
+  it("raises active menu capsule z-index above neighboring capsules when opened", async () => {
+    render(<TitleBar {...defaultProps} />);
+    const settingsBtn = screen.getByTitle("Settings");
+    const settingsCapsule = settingsBtn.closest(".liquid-glass-capsule") as HTMLElement;
+    expect(settingsCapsule).not.toHaveClass("z-20");
+
+    await userEvent.click(settingsBtn);
+    expect(settingsCapsule).toHaveClass("relative", "z-20");
   });
 
   it("applies active styling when aiPanelOpen is true", () => {

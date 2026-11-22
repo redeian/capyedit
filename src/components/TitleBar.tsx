@@ -123,12 +123,14 @@ export const TitleBar = memo(function TitleBar({
   return (
     <div
       data-tauri-drag-region
-      className="h-[52px] flex items-center justify-between px-3 bg-transparent select-none shrink-0"
+      className="relative z-30 h-[52px] flex items-center justify-between px-3 bg-transparent select-none shrink-0"
     >
       {/* Left: traffic light clearance + Liquid Glass capsules */}
       <div className="macos-traffic-inset flex items-center gap-2 shrink-0">
         {/* Capsule 1: Sidebar toggle + file operations + export */}
-        <div className="liquid-glass-capsule h-8 rounded-full px-1 flex items-center gap-0.5">
+        <div
+          className={`relative ${exportMenuOpen ? "z-20" : ""} liquid-glass-capsule h-8 rounded-full px-1 flex items-center gap-0.5`}
+        >
           <button
             onClick={onToggleSidebar}
             className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
@@ -261,7 +263,9 @@ export const TitleBar = memo(function TitleBar({
           </div>
         )}
 
-        <div className="liquid-glass-capsule h-8 rounded-full px-1 flex items-center gap-0.5">
+        <div
+          className={`relative ${menuOpen ? "z-20" : ""} liquid-glass-capsule h-8 rounded-full px-1 flex items-center gap-0.5`}
+        >
           <button
             onClick={onToggleAiPanel}
             className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${

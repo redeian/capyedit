@@ -2004,7 +2004,7 @@ function App() {
           </>
         )}
         {!zenMode && sidebarVisible && (
-          <aside className="w-[244px] ml-2.5 mb-2 rounded-[16px] liquid-glass-panel flex flex-col shrink-0">
+          <aside className="relative z-20 w-[244px] ml-2.5 mb-2 rounded-[16px] liquid-glass-panel flex flex-col shrink-0">
             <Sidebar
               editor={editor}
               recentFiles={externalRecentFiles}
@@ -2074,7 +2074,7 @@ function App() {
         {!zenMode && aiPanelVisible && (
           <aside
             data-testid="ai-chat-sidebar-container"
-            className="w-80 lg:w-96 mr-2.5 mb-2 rounded-[16px] liquid-glass-panel border-l flex flex-col shrink-0 overflow-hidden"
+            className="w-80 lg:w-96 mr-2.5 mb-2 rounded-[16px] liquid-glass-panel border-l animate-chat-panel-in flex flex-col shrink-0 overflow-hidden"
           >
             <AIChatSidebar
               backend={aiBackend}

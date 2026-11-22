@@ -777,5 +777,28 @@ describe("AIChatSidebar", () => {
       expect(screen.queryByTestId("autocomplete-popover")).not.toBeInTheDocument();
     });
   });
+
+  describe("Dia Browser Layout & Thinking Motion", () => {
+    it("renders compact two-row header so model picker and Web toggle do not crowd the switcher row", () => {
+      render(<AIChatSidebar {...defaultProps} />);
+      const select = screen.getByRole("combobox");
+      const webBtn = screen.getByRole("button", { name: /^Web$/i });
+      const ollamaBtn = screen.getByRole("button", { name: /^Ollama$/i });
+
+      expect(select).toHaveClass("flex-1", "min-w-0");
+      expect(webBtn.closest("div")).toContainElement(select);
+      expect(ollamaBtn.closest("div")).not.toContainElement(select);
+    });
+
+    it("renders bouncing Dia thinking dots when generating before tokens stream", () => {
+      const { rerender } = render(<AIChatSidebar {...defaultProps} isGenerating={false} />);
+      expect(screen.queryByTestId("ai-thinking-indicator")).not.toBeInTheDocument();
+
+      rerender(<AIChatSidebar {...defaultProps} isGenerating={true} />);
+      const indicator = screen.getByTestId("ai-thinking-indicator");
+      expect(indicator).toBeInTheDocument();
+      expect(indicator.querySelectorAll(".animate-dia-dot")).toHaveLength(3);
+    });
+  });
 });
 

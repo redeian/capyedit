@@ -18,6 +18,7 @@ import {
   Wand2,
   Workflow,
   List,
+  ArrowUpRight,
 } from "lucide-react";
 import { markdownToHtml } from "../lib/markdown";
 
@@ -690,123 +691,158 @@ export const AIChatSidebar = memo(function AIChatSidebar({
 
   return (
     <div className="flex flex-col h-full bg-transparent select-none">
-      {/* Top Header */}
-      <div className="px-3.5 py-2.5 border-b border-border flex items-center justify-between gap-2 shrink-0">
-        {/* Backend switcher */}
-        <div className="flex items-center p-0.5 rounded-full bg-hover-bg border border-border">
-          <button
-            onClick={() => onSelectBackend("ollama")}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-              backend === "ollama" ? "bg-surface text-text-primary shadow-xs" : "text-text-muted hover:text-text-primary"
-            }`}
-          >
-            <Sparkles size={13} className={backend === "ollama" ? "text-accent" : ""} />
-            <span>Ollama</span>
-          </button>
-          <button
-            onClick={() => onSelectBackend("hermes")}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-              backend === "hermes" ? "bg-surface text-text-primary shadow-xs" : "text-text-muted hover:text-text-primary"
-            }`}
-          >
-            <Bot size={13} className={backend === "hermes" ? "text-accent" : ""} />
-            <span>Hermes</span>
-          </button>
+      {/* Compact Two-Row Dia Header */}
+      <div className="px-3 pt-2.5 pb-2 border-b border-border/70 flex flex-col gap-2 shrink-0">
+        {/* Row 1: Sliding segmented backend switcher + action buttons */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="relative grid grid-cols-2 p-0.5 rounded-full bg-surface-subtle/90 border border-border/80 shrink-0">
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-surface shadow-xs transition-transform duration-200 ease-[var(--ease-spring)] ${
+                backend === "hermes" ? "translate-x-full" : "translate-x-0"
+              }`}
+            />
+            <button
+              type="button"
+              onClick={() => onSelectBackend("ollama")}
+              className={`relative z-10 flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                backend === "ollama"
+                  ? "text-text-primary"
+                  : "text-text-muted hover:text-text-primary"
+              }`}
+            >
+              <Sparkles size={12} className={backend === "ollama" ? "text-accent" : ""} />
+              <span>Ollama</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectBackend("hermes")}
+              className={`relative z-10 flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                backend === "hermes"
+                  ? "text-text-primary"
+                  : "text-text-muted hover:text-text-primary"
+              }`}
+            >
+              <Bot size={12} className={backend === "hermes" ? "text-accent" : ""} />
+              <span>Hermes</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleClearHistory}
+              className="p-1.5 rounded-full text-text-muted hover:bg-hover-bg hover:text-text-primary transition-all active:scale-95 cursor-pointer"
+              title="New chat / Clear conversation"
+            >
+              <Plus size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="p-1.5 rounded-full text-text-muted hover:bg-hover-bg hover:text-text-primary transition-all active:scale-95 cursor-pointer"
+              title="AI Settings"
+            >
+              <Settings size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-full text-text-muted hover:bg-hover-bg hover:text-text-primary transition-all active:scale-95 cursor-pointer"
+              title="Close sidebar"
+            >
+              <X size={14} />
+            </button>
+          </div>
         </div>
 
-        {/* Model selector & actions */}
-        <div className="flex items-center gap-1.5">
-          <select
-            value={backend === "ollama" ? ollamaModel : hermesModel}
-            onChange={(e) =>
-              backend === "ollama"
-                ? onSelectOllamaModel(e.target.value)
-                : onSelectHermesModel(e.target.value)
-            }
-            className="px-2 py-1 rounded-lg border border-border bg-surface-subtle text-[11px] font-medium text-text-primary outline-none max-w-[110px] truncate cursor-pointer"
-          >
-            {(backend === "ollama" ? ollamaModels : hermesModels).map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
+        {/* Row 2: Status dot + flexible model selector + Web toggle pill */}
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
+                activeStatus === "connected"
+                  ? "bg-emerald-500 shadow-[0_0_0_2px_rgba(16,185,129,0.18)]"
+                  : activeStatus === "connecting"
+                    ? "bg-amber-500 animate-pulse"
+                    : activeStatus === "error"
+                      ? "bg-rose-500 shadow-[0_0_0_2px_rgba(244,63,94,0.18)]"
+                      : "bg-slate-400"
+              }`}
+              title={`Status: ${activeStatus}`}
+            />
+            <select
+              value={backend === "ollama" ? ollamaModel : hermesModel}
+              onChange={(e) =>
+                backend === "ollama"
+                  ? onSelectOllamaModel(e.target.value)
+                  : onSelectHermesModel(e.target.value)
+              }
+              className="flex-1 min-w-0 w-full px-2.5 py-1 rounded-full border border-border/80 bg-surface/80 hover:bg-surface text-[11px] font-medium text-text-primary outline-none focus:border-accent transition-colors truncate cursor-pointer"
+            >
+              {(backend === "ollama" ? ollamaModels : hermesModels).map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </div>
 
           {backend === "ollama" && (
             <button
+              type="button"
               onClick={onToggleWebSearch}
-              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                webSearchEnabled ? "text-accent bg-accent-soft" : "text-text-muted hover:bg-hover-bg"
+              className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all active:scale-95 cursor-pointer ${
+                webSearchEnabled
+                  ? "text-accent bg-accent-soft border-accent/30 shadow-2xs"
+                  : "text-text-muted bg-surface/60 border-border/80 hover:bg-hover-bg hover:text-text-primary"
               }`}
               title={`Web search: ${webSearchEnabled ? "Enabled" : "Disabled"}`}
             >
-              <Globe size={14} />
+              <Globe size={12} />
+              <span>Web</span>
             </button>
           )}
-
-          {/* Connection status indicator dot */}
-          <div
-            className={`w-2 h-2 rounded-full ${
-              activeStatus === "connected"
-                ? "bg-emerald-500"
-                : activeStatus === "connecting"
-                ? "bg-amber-500 animate-pulse"
-                : activeStatus === "error"
-                ? "bg-rose-500"
-                : "bg-slate-400"
-            }`}
-            title={`Status: ${activeStatus}`}
-          />
-
-          {/* New Chat / Clear buttons */}
-          <button
-            onClick={handleClearHistory}
-            className="p-1.5 rounded-lg text-text-muted hover:bg-hover-bg hover:text-text-primary transition-colors cursor-pointer"
-            title="New chat / Clear conversation"
-          >
-            <Plus size={14} />
-          </button>
-
-          <button
-            onClick={onOpenSettings}
-            className="p-1.5 rounded-lg text-text-muted hover:bg-hover-bg hover:text-text-primary transition-colors cursor-pointer"
-            title="AI Settings"
-          >
-            <Settings size={14} />
-          </button>
-
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-text-muted hover:bg-hover-bg hover:text-text-primary transition-colors cursor-pointer"
-            title="Close sidebar"
-          >
-            <X size={14} />
-          </button>
         </div>
       </div>
 
       {/* Messages Thread */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         {messages.length === 0 && !effectiveIsGenerating && (
-          <div className="py-6 px-2 flex flex-col items-center text-center">
-            <div className="w-10 h-10 rounded-2xl bg-accent-soft text-accent flex items-center justify-center mb-3">
-              {backend === "ollama" ? <Sparkles size={20} /> : <Bot size={20} />}
+          <div
+            key={backend}
+            className="py-5 px-1.5 flex flex-col items-center text-center animate-profile-switch"
+          >
+            <div
+              className="w-12 h-12 rounded-[18px] text-accent flex items-center justify-center mb-3 border border-accent/20 animate-dia-orb"
+              style={{
+                background: "color-mix(in srgb, var(--accent) 14%, var(--surface))",
+                boxShadow: "0 8px 24px color-mix(in srgb, var(--accent) 18%, transparent)",
+              }}
+            >
+              {backend === "ollama" ? <Sparkles size={21} /> : <Bot size={21} />}
             </div>
-            <h3 className="text-sm font-semibold text-text-primary">
+            <h3 className="text-sm font-semibold text-text-primary tracking-[-0.01em]">
               {backend === "ollama" ? "Ollama Assistant" : "Hermes Agent"}
             </h3>
-            <p className="text-xs text-text-muted mt-1 max-w-[220px]">
+            <p className="text-xs text-text-muted mt-1 max-w-[224px] leading-relaxed">
               Ask questions, generate ideas, or request edits without interrupting your writing.
             </p>
 
-            <div className="w-full mt-5 space-y-1.5">
-              {QUICK_PROMPTS.map((qp) => (
+            <div className="w-full mt-5 space-y-2">
+              {QUICK_PROMPTS.map((qp, idx) => (
                 <button
                   key={qp}
+                  type="button"
                   onClick={() => handleSend(qp)}
-                  className="w-full text-left px-3 py-2 rounded-xl border border-border bg-surface/80 hover:bg-surface text-xs text-text-secondary hover:border-accent/40 hover:text-accent transition-colors cursor-pointer"
+                  style={{ animationDelay: `${idx * 40}ms` }}
+                  className="group w-full flex items-center justify-between gap-2 text-left px-3 py-2.5 rounded-[14px] border border-border/80 bg-surface/85 hover:bg-surface hover:border-accent/40 hover:text-accent hover:-translate-y-px active:scale-[0.985] shadow-2xs transition-all text-xs text-text-secondary cursor-pointer animate-chat-msg-in"
                 >
-                  {qp}
+                  <span className="truncate">{qp}</span>
+                  <ArrowUpRight
+                    size={13}
+                    className="shrink-0 opacity-45 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all"
+                  />
                 </button>
               ))}
             </div>
@@ -816,24 +852,27 @@ export const AIChatSidebar = memo(function AIChatSidebar({
         {messages.map((msg, index) => (
           <div
             key={msg.id}
-            className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
+            className={`flex flex-col animate-chat-msg-in ${
+              msg.role === "user" ? "items-end" : "items-start"
+            }`}
           >
             {msg.role === "user" ? (
-              <div className="rounded-2xl rounded-br-md px-3.5 py-2.5 text-xs max-w-[92%] break-words whitespace-pre-wrap select-text bg-accent text-white shadow-xs">
+              <div className="rounded-[18px] rounded-br-[6px] px-3.5 py-2.5 text-xs max-w-[92%] break-words whitespace-pre-wrap select-text bg-accent text-white shadow-xs">
                 {msg.content}
               </div>
             ) : (
               <div
-                className="rounded-2xl rounded-bl-md px-3.5 py-2.5 text-xs max-w-[92%] break-words select-text bg-surface border border-border text-text-primary shadow-2xs chat-markdown"
+                className="rounded-[18px] rounded-bl-[6px] px-3.5 py-2.5 text-xs max-w-[92%] break-words select-text bg-surface/95 border border-border/80 text-text-primary shadow-xs chat-markdown"
                 dangerouslySetInnerHTML={{ __html: markdownToHtml(msg.content) }}
               />
             )}
 
             {msg.role === "assistant" && (
-              <div className="flex items-center gap-1 mt-1 text-[11px] text-text-muted">
+              <div className="flex items-center gap-1 mt-1.5 text-[11px] text-text-muted">
                 <button
+                  type="button"
                   onClick={() => onInsertAtCursor(msg.content)}
-                  className="p-1 rounded-md hover:bg-hover-bg text-text-muted hover:text-text-primary flex items-center gap-1 transition-colors cursor-pointer"
+                  className="px-1.5 py-0.5 rounded-lg hover:bg-hover-bg text-text-muted hover:text-text-primary flex items-center gap-1 transition-all active:scale-95 cursor-pointer"
                   title="Insert at cursor"
                 >
                   <ArrowDownToLine size={12} />
@@ -841,8 +880,9 @@ export const AIChatSidebar = memo(function AIChatSidebar({
                 </button>
                 {selectedText && (
                   <button
+                    type="button"
                     onClick={() => onReplaceSelection(msg.content)}
-                    className="p-1 rounded-md hover:bg-hover-bg text-text-muted hover:text-text-primary flex items-center gap-1 transition-colors cursor-pointer"
+                    className="px-1.5 py-0.5 rounded-lg hover:bg-hover-bg text-text-muted hover:text-text-primary flex items-center gap-1 transition-all active:scale-95 cursor-pointer"
                     title="Replace selection"
                   >
                     <Check size={12} />
@@ -850,22 +890,25 @@ export const AIChatSidebar = memo(function AIChatSidebar({
                   </button>
                 )}
                 <button
+                  type="button"
                   onClick={() => handleCopy(msg.id, msg.content)}
-                  className="p-1 rounded-md hover:bg-hover-bg text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                  className="p-1 rounded-lg hover:bg-hover-bg text-text-muted hover:text-text-primary transition-all active:scale-95 cursor-pointer"
                   title="Copy to clipboard"
                 >
                   {copiedId === msg.id ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleRetry(index)}
-                  className="p-1 rounded-md hover:bg-hover-bg text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                  className="p-1 rounded-lg hover:bg-hover-bg text-text-muted hover:text-text-primary transition-all active:scale-95 cursor-pointer"
                   title="Retry"
                 >
                   <RotateCcw size={12} />
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleDeleteMessage(msg.id)}
-                  className="p-1 rounded-md hover:bg-hover-bg text-text-muted hover:text-rose-500 transition-colors cursor-pointer"
+                  className="p-1 rounded-lg hover:bg-hover-bg text-text-muted hover:text-rose-500 transition-all active:scale-95 cursor-pointer"
                   title="Delete message"
                 >
                   <Trash2 size={12} />
@@ -875,17 +918,37 @@ export const AIChatSidebar = memo(function AIChatSidebar({
           </div>
         ))}
 
+        {effectiveIsGenerating && !streamingContent && (
+          <div
+            data-testid="ai-thinking-indicator"
+            aria-label="Assistant is thinking"
+            className="flex items-start animate-chat-msg-in"
+          >
+            <div className="rounded-[18px] rounded-bl-[6px] px-3.5 py-2.5 bg-surface/95 border border-border/80 shadow-xs flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-dia-dot" />
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-accent animate-dia-dot"
+                style={{ animationDelay: "140ms" }}
+              />
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-accent animate-dia-dot"
+                style={{ animationDelay: "280ms" }}
+              />
+            </div>
+          </div>
+        )}
+
         {streamingContent && (
-          <div className="flex flex-col items-start">
+          <div className="flex flex-col items-start animate-chat-msg-in">
             <div
-              className="rounded-2xl rounded-bl-md px-3.5 py-2.5 text-xs max-w-[92%] bg-surface border border-border text-text-primary shadow-2xs chat-markdown"
+              className="rounded-[18px] rounded-bl-[6px] px-3.5 py-2.5 text-xs max-w-[92%] bg-surface/95 border border-border/80 text-text-primary shadow-xs chat-markdown"
               dangerouslySetInnerHTML={{ __html: markdownToHtml(streamingContent) }}
             />
           </div>
         )}
 
         {activeError && (
-          <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/25 text-red-500 text-xs">
+          <div className="p-2.5 rounded-2xl bg-red-500/10 border border-red-500/25 text-red-500 text-xs animate-chat-msg-in">
             {activeError}
           </div>
         )}
@@ -894,14 +957,15 @@ export const AIChatSidebar = memo(function AIChatSidebar({
       </div>
 
       {/* Context attachment bar */}
-      <div className="px-3 py-1.5 border-t border-border flex items-center gap-2 flex-wrap">
+      <div className="px-3 py-1.5 border-t border-border/70 flex items-center gap-1.5 flex-wrap shrink-0">
         {selectedText.trim() && (
           <button
+            type="button"
             onClick={() => setIncludeSelection((v) => !v)}
-            className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] transition-colors border cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] transition-all active:scale-95 border cursor-pointer ${
               includeSelection
                 ? "bg-accent/10 border-accent/30 text-accent font-medium"
-                : "border-border bg-surface/60 text-text-muted hover:bg-hover-bg"
+                : "border-border/80 bg-surface/60 text-text-muted hover:bg-hover-bg"
             }`}
             title="Attach highlighted editor text"
           >
@@ -911,11 +975,12 @@ export const AIChatSidebar = memo(function AIChatSidebar({
         )}
 
         <button
+          type="button"
           onClick={() => setIncludeDoc((v) => !v)}
-          className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] transition-colors border cursor-pointer ${
+          className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] transition-all active:scale-95 border cursor-pointer ${
             includeDoc
               ? "bg-accent/10 border-accent/30 text-accent font-medium"
-              : "border-border bg-surface/60 text-text-muted hover:bg-hover-bg"
+              : "border-border/80 bg-surface/60 text-text-muted hover:bg-hover-bg"
           }`}
           title="Attach entire document markdown as background context"
         >
@@ -925,14 +990,14 @@ export const AIChatSidebar = memo(function AIChatSidebar({
       </div>
 
       {/* Input Composer */}
-      <div ref={composerRef} className="p-3 border-t border-border space-y-2 relative">
+      <div ref={composerRef} className="p-3 border-t border-border/70 space-y-2 relative shrink-0">
         {/* Autocomplete Popover */}
         {isPopoverOpen && (
           <div
             ref={popoverRef}
             data-testid="autocomplete-popover"
             role="listbox"
-            className="absolute bottom-full left-3 right-3 mb-1.5 max-h-60 overflow-y-auto glass-pop rounded-2xl z-30 py-1.5 px-1"
+            className="animate-pop-enter origin-bottom absolute bottom-full left-3 right-3 mb-1.5 max-h-60 overflow-y-auto glass-pop rounded-2xl z-30 py-1.5 px-1"
           >
             <div className="px-2.5 py-1 text-[10px] font-semibold tracking-wider text-text-muted uppercase border-b border-border mb-1">
               {triggerInfo?.trigger === "/" ? "Slash Commands" : "Mentions & Context"}
@@ -981,18 +1046,19 @@ export const AIChatSidebar = memo(function AIChatSidebar({
         {/* Quick Action Transform Pills */}
         <div
           data-testid="quick-transform-pills"
-          className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
         >
           {QUICK_TRANSFORM_PILLS.map((pill) => {
             const Icon = pill.icon;
             return (
               <button
                 key={pill.id}
+                type="button"
                 data-testid={`quick-pill-${pill.id}`}
                 onClick={() => handleQuickPillClick(pill)}
                 disabled={effectiveIsGenerating}
                 title={pill.prompt}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border bg-surface/80 hover:bg-surface hover:border-accent/40 text-text-secondary hover:text-accent text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border/80 bg-surface/80 hover:bg-surface hover:border-accent/40 text-text-secondary hover:text-accent hover:-translate-y-px active:scale-95 text-[11px] font-medium whitespace-nowrap transition-all cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
               >
                 <Icon size={12} className="shrink-0" />
                 <span>{pill.label}</span>
@@ -1001,7 +1067,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
           })}
         </div>
 
-        <div className="relative flex items-end gap-1.5 border border-border rounded-2xl bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 px-2.5 py-1.5 transition-colors">
+        <div className="relative flex items-end gap-1.5 border border-border/90 rounded-[20px] bg-surface/95 shadow-sm focus-within:border-accent/70 focus-within:ring-2 focus-within:ring-accent/15 px-3 py-2 transition-all">
           <textarea
             ref={textareaRef}
             value={input}
@@ -1021,20 +1087,22 @@ export const AIChatSidebar = memo(function AIChatSidebar({
 
           {effectiveIsGenerating ? (
             <button
+              type="button"
               onClick={handleCancelClick}
-              className="p-1.5 rounded-lg bg-red-500 text-white hover:bg-red-600 transition-colors shrink-0 cursor-pointer"
+              className="w-7 h-7 rounded-full flex items-center justify-center bg-red-500 text-white hover:bg-red-600 hover:scale-105 active:scale-95 transition-all shrink-0 cursor-pointer"
               title="Stop generation"
             >
-              <Square size={13} />
+              <Square size={12} />
             </button>
           ) : (
             <button
+              type="button"
               onClick={() => handleSend()}
               disabled={!input.trim()}
-              className="p-1.5 rounded-lg bg-accent text-white hover:opacity-90 disabled:opacity-30 transition-opacity shrink-0 cursor-pointer"
+              className="w-7 h-7 rounded-full flex items-center justify-center bg-accent text-white hover:opacity-90 hover:scale-105 active:scale-95 disabled:opacity-30 disabled:hover:scale-100 transition-all shrink-0 cursor-pointer"
               title="Send"
             >
-              <Send size={13} />
+              <Send size={12} />
             </button>
           )}
         </div>

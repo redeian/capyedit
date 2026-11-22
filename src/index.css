@@ -776,11 +776,76 @@ a:active {
   animation: drag-chip-pop 160ms var(--ease-bounce) forwards;
 }
 
+@keyframes chat-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.animate-chat-panel-in {
+  animation: chat-panel-in 200ms var(--ease-spring) forwards;
+}
+
+@keyframes chat-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-chat-msg-in {
+  animation: chat-msg-in 190ms var(--ease-spring) forwards;
+}
+
+@keyframes dia-orb-float {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.03);
+  }
+}
+
+.animate-dia-orb {
+  animation: dia-orb-float 4.5s ease-in-out infinite;
+}
+
+@keyframes dia-dot-bounce {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0) scale(0.85);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.05);
+  }
+}
+
+.animate-dia-dot {
+  animation: dia-dot-bounce 1.1s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dia-chrome-backdrop,
   .animate-profile-switch,
   .animate-toast-in,
   .animate-drag-chip,
+  .animate-chat-panel-in,
+  .animate-chat-msg-in,
+  .animate-dia-orb,
+  .animate-dia-dot,
   .animate-pop-enter,
   .animate-pop-exit {
     animation: none !important;
