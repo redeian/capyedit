@@ -20,6 +20,11 @@
   --color-hermes: var(--hermes);
 }
 
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 /* Light theme (default) — macOS Monochrome + System Blue */
 :root,
 .theme-light {
@@ -168,6 +173,11 @@ body {
     background: var(--bg-editor);
     border: 1px solid var(--border);
     box-shadow: var(--sheet-shadow);
+  }
+
+  .dia-chrome-backdrop {
+    background: var(--dia-ambient-bg, var(--bg-chrome));
+    transition: background 420ms var(--ease-spring);
   }
 }
 
@@ -710,6 +720,65 @@ a:active {
 
 .animate-fade-in {
   animation: fade-in 180ms ease-out forwards;
+}
+
+/* ── Dia profile switch, toast & drag motion ── */
+
+@keyframes profile-switch-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-profile-switch {
+  animation: profile-switch-in 210ms var(--ease-spring) forwards;
+}
+
+@keyframes toast-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: toast-slide-in 220ms var(--ease-bounce) forwards;
+}
+
+@keyframes drag-chip-pop {
+  from {
+    opacity: 0.7;
+    transform: scale(0.94) rotate(0deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.03) rotate(-1.5deg);
+  }
+}
+
+.animate-drag-chip {
+  animation: drag-chip-pop 160ms var(--ease-bounce) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dia-chrome-backdrop,
+  .animate-profile-switch,
+  .animate-toast-in,
+  .animate-drag-chip,
+  .animate-pop-enter,
+  .animate-pop-exit {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* Standard input inside a glass popover */
