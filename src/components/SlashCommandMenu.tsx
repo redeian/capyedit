@@ -361,7 +361,7 @@ export function SlashCommandMenu({
               onMouseEnter={() => setSelectedIndex(index)}
               className={`glass-pop-item transition-colors ${
                 index === selectedIndex
-                  ? "!bg-accent-soft !text-accent"
+                  ? "bg-accent-soft text-accent"
                   : "text-text-primary hover:bg-hover-bg"
               }`}
             >

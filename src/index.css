@@ -147,26 +147,28 @@ body {
 }
 
 /* ── Liquid Glass materials & elevated surfaces ── */
-.liquid-glass-capsule {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-capsule-shadow);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-}
+@layer components {
+  .liquid-glass-capsule {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-capsule-shadow);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+  }
 
-.liquid-glass-panel {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-shadow);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-}
+  .liquid-glass-panel {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-shadow);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+  }
 
-.editor-sheet {
-  background: var(--bg-editor);
-  border: 1px solid var(--border);
-  box-shadow: var(--sheet-shadow);
+  .editor-sheet {
+    background: var(--bg-editor);
+    border: 1px solid var(--border);
+    box-shadow: var(--sheet-shadow);
+  }
 }
 
 /* Native macOS slim slider */
@@ -188,11 +190,32 @@ body {
   background: var(--surface);
   border: 1px solid var(--border-strong);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
-  transition: transform 0.12s ease, border-color 0.12s ease;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 .macos-range::-webkit-slider-thumb:hover {
   transform: scale(1.12);
   border-color: var(--accent);
+}
+.macos-range:focus-visible::-webkit-slider-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+.macos-range::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.macos-range::-moz-range-thumb:hover {
+  transform: scale(1.12);
+  border-color: var(--accent);
+}
+.macos-range:focus-visible::-moz-range-thumb {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 1px 3px rgba(0, 0, 0, 0.22);
 }
 
 /* Active state: subtle scale-down for tactile feedback */
@@ -477,124 +500,125 @@ a:active {
 }
 
 /* ── Glassmorphic popup / floating panel standard ── */
+@layer components {
+  .glass-pop {
+    background: var(--glass-bg-strong);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-shadow);
+    backdrop-filter: blur(28px) saturate(190%);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+  }
 
-.glass-pop {
-  background: var(--glass-bg-strong);
-  border: 1px solid var(--glass-border);
-  box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-shadow);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-}
+  /* Fainter glass for overlays that sit on top of content such as images */
+  .glass-pop-faint {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-capsule-shadow);
+    backdrop-filter: blur(18px) saturate(170%);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+  }
 
-/* Fainter glass for overlays that sit on top of content such as images */
-.glass-pop-faint {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  box-shadow: inset 0 1px 0 var(--glass-specular), var(--glass-capsule-shadow);
-  backdrop-filter: blur(18px) saturate(170%);
-  -webkit-backdrop-filter: blur(18px) saturate(170%);
-}
+  /* Standard menu / list item inside a glass popover */
+  .glass-pop-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    padding: 0.375rem 0.75rem;
+    text-align: left;
+    font-size: 0.875rem;
+    color: var(--text-primary);
+    border-radius: 0.375rem;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
 
-/* Standard menu / list item inside a glass popover */
-.glass-pop-item {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  width: 100%;
-  padding: 0.375rem 0.75rem;
-  text-align: left;
-  font-size: 0.875rem;
-  color: var(--text-primary);
-  border-radius: 0.375rem;
-  transition: background 0.15s ease, color 0.15s ease;
-}
+  .glass-pop-item:hover {
+    background: var(--hover-bg);
+  }
 
-.glass-pop-item:hover {
-  background: var(--hover-bg);
-}
+  .glass-pop-item-danger {
+    color: #ef4444;
+  }
 
-.glass-pop-item-danger {
-  color: #ef4444;
-}
+  .glass-pop-item-danger:hover {
+    background: rgba(239, 68, 68, 0.10);
+  }
 
-.glass-pop-item-danger:hover {
-  background: rgba(239, 68, 68, 0.10);
-}
+  /* Section label (e.g. "Row", "Column") inside a glass menu */
+  .glass-pop-section-label {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
 
-/* Section label (e.g. "Row", "Column") inside a glass menu */
-.glass-pop-section-label {
-  padding: 0.375rem 0.75rem;
-  font-size: 0.7rem;
-  font-weight: 500;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
+  /* Icon slot inside a glass menu item */
+  .glass-pop-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    flex-shrink: 0;
+    color: var(--text-muted);
+  }
 
-/* Icon slot inside a glass menu item */
-.glass-pop-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.25rem;
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
+  /* Divider inside a glass menu */
+  .glass-pop-divider {
+    height: 1px;
+    background-color: var(--border);
+    margin: 0.25rem 0;
+  }
 
-/* Divider inside a glass menu */
-.glass-pop-divider {
-  height: 1px;
-  background-color: var(--border);
-  margin: 0.25rem 0;
-}
+  /* Standard header inside a glass dialog */
+  .glass-pop-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.875rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+  }
 
-/* Standard header inside a glass dialog */
-.glass-pop-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.875rem 1.25rem;
-  border-bottom: 1px solid var(--border);
-}
+  .glass-pop-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
 
-.glass-pop-title {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text-primary);
-}
+  .glass-pop-close {
+    padding: 0.25rem;
+    border-radius: 9999px;
+    color: var(--text-muted);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
 
-.glass-pop-close {
-  padding: 0.25rem;
-  border-radius: 9999px;
-  color: var(--text-muted);
-  transition: background 0.15s ease, color 0.15s ease;
-}
+  .glass-pop-close:hover {
+    background: var(--hover-bg);
+  }
 
-.glass-pop-close:hover {
-  background: var(--hover-bg);
-}
+  /* Standard floating toolbar (table toolbar, formatting toolbar) */
+  .glass-pop-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0.25rem 0.375rem;
+    border-radius: 0.5rem;
+  }
 
-/* Standard floating toolbar (table toolbar, formatting toolbar) */
-.glass-pop-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.125rem;
-  padding: 0.25rem 0.375rem;
-  border-radius: 0.5rem;
-}
+  .glass-pop-toolbtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.25rem;
+    border-radius: 0.375rem;
+    color: var(--text-primary);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
 
-.glass-pop-toolbtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.25rem;
-  border-radius: 0.375rem;
-  color: var(--text-primary);
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.glass-pop-toolbtn:hover {
-  background: var(--hover-bg);
+  .glass-pop-toolbtn:hover {
+    background: var(--hover-bg);
+  }
 }
 
 /* ── Apple-style popover animations ── */
@@ -689,24 +713,26 @@ a:active {
 }
 
 /* Standard input inside a glass popover */
-.glass-pop-input {
-  width: 100%;
-  padding: 0.375rem 0.625rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border);
-  background-color: var(--surface-subtle);
-  color: var(--text-primary);
-  font-size: 0.75rem;
-  outline: none;
-  transition: border-color 0.15s ease;
-}
+@layer components {
+  .glass-pop-input {
+    width: 100%;
+    padding: 0.375rem 0.625rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--border);
+    background-color: var(--surface-subtle);
+    color: var(--text-primary);
+    font-size: 0.75rem;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
 
-.glass-pop-input::placeholder {
-  color: var(--text-muted);
-}
+  .glass-pop-input::placeholder {
+    color: var(--text-muted);
+  }
 
-.glass-pop-input:focus {
-  border-color: var(--accent);
+  .glass-pop-input:focus {
+    border-color: var(--accent);
+  }
 }
 
 /* ── Image NodeView (size selector) ── */
@@ -815,6 +841,52 @@ a:active {
 .ProseMirror table > tr:last-child > th,
 .ProseMirror table > tr:last-child > td {
   border-bottom: none;
+}
+
+/* Match inner corner cell radii to the 10px table border (10px - 1px border)
+   so WebKit never bleeds cell backgrounds outside the rounded frame. */
+.ProseMirror table > thead:first-of-type > tr:first-child > th:first-child,
+.ProseMirror table > thead:first-of-type > tr:first-child > td:first-child,
+.ProseMirror table > tbody:first-child > tr:first-child > th:first-child,
+.ProseMirror table > tbody:first-child > tr:first-child > td:first-child,
+.ProseMirror table > colgroup + tbody > tr:first-child > th:first-child,
+.ProseMirror table > colgroup + tbody > tr:first-child > td:first-child,
+.ProseMirror table > tr:first-child > th:first-child,
+.ProseMirror table > tr:first-child > td:first-child {
+  border-top-left-radius: 9px;
+}
+
+.ProseMirror table > thead:first-of-type > tr:first-child > th:last-child,
+.ProseMirror table > thead:first-of-type > tr:first-child > td:last-child,
+.ProseMirror table > tbody:first-child > tr:first-child > th:last-child,
+.ProseMirror table > tbody:first-child > tr:first-child > td:last-child,
+.ProseMirror table > colgroup + tbody > tr:first-child > th:last-child,
+.ProseMirror table > colgroup + tbody > tr:first-child > td:last-child,
+.ProseMirror table > tr:first-child > th:last-child,
+.ProseMirror table > tr:first-child > td:last-child {
+  border-top-right-radius: 9px;
+}
+
+.ProseMirror table > tbody:last-child > tr:last-child > th:first-child,
+.ProseMirror table > tbody:last-child > tr:last-child > td:first-child,
+.ProseMirror table > thead:last-child > tr:last-child > th:first-child,
+.ProseMirror table > thead:last-child > tr:last-child > td:first-child,
+.ProseMirror table > tfoot:last-child > tr:last-child > th:first-child,
+.ProseMirror table > tfoot:last-child > tr:last-child > td:first-child,
+.ProseMirror table > tr:last-child > th:first-child,
+.ProseMirror table > tr:last-child > td:first-child {
+  border-bottom-left-radius: 9px;
+}
+
+.ProseMirror table > tbody:last-child > tr:last-child > th:last-child,
+.ProseMirror table > tbody:last-child > tr:last-child > td:last-child,
+.ProseMirror table > thead:last-child > tr:last-child > th:last-child,
+.ProseMirror table > thead:last-child > tr:last-child > td:last-child,
+.ProseMirror table > tfoot:last-child > tr:last-child > th:last-child,
+.ProseMirror table > tfoot:last-child > tr:last-child > td:last-child,
+.ProseMirror table > tr:last-child > th:last-child,
+.ProseMirror table > tr:last-child > td:last-child {
+  border-bottom-right-radius: 9px;
 }
 
 .ProseMirror th {
@@ -1488,6 +1560,23 @@ a:active {
 
 /* Ancient Skyrim Parchment Scroll / Tome editor sheet */
 .zen-mode-layout .editor-container {
+  /* Scope warm parchment tokens so dark/green app themes never leak into
+     checkboxes, tables, <hr>, or inline editor overlays inside Zen Mode. */
+  --bg-editor: #F4ECD8;
+  --surface: #F4ECD8;
+  --surface-subtle: rgba(120, 90, 50, 0.08);
+  --text-primary: #221a12;
+  --text-muted: #5a4732;
+  --border: rgba(90, 71, 50, 0.25);
+  --border-strong: rgba(90, 71, 50, 0.45);
+  --accent: #7a5c38;
+  --accent-soft: rgba(122, 92, 56, 0.16);
+  --selection-bg: rgba(122, 92, 56, 0.22);
+  --hover-bg: rgba(120, 90, 50, 0.10);
+  --glass-bg: rgba(244, 236, 216, 0.90);
+  --glass-bg-strong: rgba(244, 236, 216, 0.96);
+  --glass-border: rgba(90, 71, 50, 0.30);
+  --glass-specular: rgba(255, 250, 238, 0.65);
   position: relative;
   z-index: 10;
   max-width: 54rem; /* 864px */
@@ -1514,6 +1603,21 @@ a:active {
 }
 
 .theme-green .zen-mode-layout .editor-container {
+  --bg-editor: #F2EEE0;
+  --surface: #F2EEE0;
+  --surface-subtle: rgba(90, 100, 60, 0.08);
+  --text-primary: #1a2215;
+  --text-muted: #484b36;
+  --border: rgba(72, 75, 54, 0.25);
+  --border-strong: rgba(72, 75, 54, 0.45);
+  --accent: #4f6340;
+  --accent-soft: rgba(79, 99, 64, 0.16);
+  --selection-bg: rgba(79, 99, 64, 0.22);
+  --hover-bg: rgba(90, 100, 60, 0.10);
+  --glass-bg: rgba(242, 238, 224, 0.90);
+  --glass-bg-strong: rgba(242, 238, 224, 0.96);
+  --glass-border: rgba(72, 75, 54, 0.30);
+  --glass-specular: rgba(255, 252, 240, 0.65);
   background: rgba(242, 238, 224, var(--zen-paper-opacity, 0.95)) !important;
   border-color: #484b36;
   box-shadow: 

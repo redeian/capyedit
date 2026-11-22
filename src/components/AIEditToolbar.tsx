@@ -763,7 +763,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                         handleGenerate(action.prompt);
                       }}
                       disabled={isGenerating}
-                      className="text-[11px] px-2.5 py-1.5 rounded-lg bg-accent-soft hover:bg-accent/20 text-accent border border-accent/20 transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="text-[11px] px-2.5 py-1.5 rounded-lg bg-accent-soft hover:bg-accent/30 text-accent border border-accent/20 transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {action.label}
                     </button>
@@ -953,7 +953,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             className={
               isZenMode
                 ? "zen-edit-toolbar"
-                : "glass-pop-toolbar glass-pop !rounded-xl"
+                : "glass-pop-toolbar glass-pop rounded-xl"
             }
             style={{ width: "fit-content" }}
           >

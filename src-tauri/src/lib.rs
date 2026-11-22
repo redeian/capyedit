@@ -24,6 +24,7 @@ fn url_encode(s: &str) -> String {
   result
 }
 
+/// Build and show an editor webview window with macOS overlay titlebar styling.
 fn build_editor_window(handle: &tauri::AppHandle, label: &str, url: WebviewUrl) {
   let builder = WebviewWindowBuilder::new(handle, label, url)
     .title("CapyEdit")

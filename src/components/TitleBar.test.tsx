@@ -40,6 +40,19 @@ describe("TitleBar", () => {
     expect(screen.queryByText("●")).not.toBeInTheDocument();
   });
 
+  it("marks center title icon, filename, and dirty indicator pointer-events-none inside drag region", () => {
+    render(<TitleBar {...defaultProps} fileName="notes.md" isDirty={true} />);
+    const filename = screen.getByText("notes.md");
+    const dirtyDot = screen.getByText("●");
+    const dragRegion = filename.parentElement;
+    const icon = dragRegion?.querySelector("svg");
+
+    expect(dragRegion).toHaveAttribute("data-tauri-drag-region");
+    expect(icon?.getAttribute("class")).toContain("pointer-events-none");
+    expect(filename).toHaveClass("pointer-events-none");
+    expect(dirtyDot).toHaveClass("pointer-events-none");
+  });
+
   it("renders all file operation buttons", () => {
     render(<TitleBar {...defaultProps} />);
     expect(screen.getByTitle("New file (Cmd+N)")).toBeInTheDocument();
@@ -187,10 +200,18 @@ describe("TitleBar", () => {
 
     it("switches theme via quick theme buttons in settings menu", async () => {
       const onSelectTheme = vi.fn();
-      render(<TitleBar {...defaultProps} theme="light" onSelectTheme={onSelectTheme} />);
+      render(<TitleBar {...defaultProps} theme="dark" onSelectTheme={onSelectTheme} />);
       await userEvent.click(screen.getByTitle("Settings"));
-      await userEvent.click(screen.getByRole("button", { name: "Dark" }));
-      expect(onSelectTheme).toHaveBeenCalledWith("dark");
+      const lightBtn = screen.getByRole("button", { name: "Light" });
+      const darkBtn = screen.getByRole("button", { name: "Dark" });
+      const sageBtn = screen.getByRole("button", { name: "Sage" });
+
+      expect(lightBtn).toHaveAttribute("aria-pressed", "false");
+      expect(darkBtn).toHaveAttribute("aria-pressed", "true");
+      expect(sageBtn).toHaveAttribute("aria-pressed", "false");
+
+      await userEvent.click(lightBtn);
+      expect(onSelectTheme).toHaveBeenCalledWith("light");
     });
 
     it("closes export menu when clicking outside and closes other menu on toggle", async () => {

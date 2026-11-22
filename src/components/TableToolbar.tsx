@@ -63,7 +63,7 @@ export function TableToolbar({ editor }: TableToolbarProps) {
   return (
     <AnimatedPresence open={show} origin="bottom center">
       <div
-        className="absolute z-50 glass-pop-toolbar glass-pop !rounded-xl -translate-x-1/2 pointer-events-auto"
+        className="absolute z-50 glass-pop-toolbar glass-pop rounded-xl -translate-x-1/2 pointer-events-auto"
         style={{ top: position.top, left: position.left }}
         contentEditable={false}
       >
@@ -120,7 +120,7 @@ export function TableToolbar({ editor }: TableToolbarProps) {
       <div className="w-px h-4 bg-border mx-0.5" />
       <button
         onClick={() => editor.chain().focus().deleteTable().run()}
-        className="glass-pop-toolbtn !text-red-500 hover:!bg-red-500/15"
+        className="glass-pop-toolbtn text-red-500 hover:bg-red-500/15"
         title="Delete table"
       >
         <Trash2 size={14} />

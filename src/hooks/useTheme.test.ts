@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { useTheme } from "./useTheme";
 
 describe("useTheme", () => {
@@ -7,6 +8,7 @@ describe("useTheme", () => {
     localStorage.clear();
     document.documentElement.className = "";
     document.documentElement.style.colorScheme = "";
+    vi.mocked(getCurrentWebviewWindow().setTheme).mockClear();
   });
 
   it("defaults to light theme", () => {
@@ -61,5 +63,25 @@ describe("useTheme", () => {
     const { result } = renderHook(() => useTheme());
     expect(result.current.theme).toBe("dark");
     expect(document.documentElement.style.colorScheme).toBe("dark");
+  });
+
+  it("falls back to light theme when localStorage contains an unknown theme", () => {
+    localStorage.setItem("capyedit-theme", "sepia");
+    const { result } = renderHook(() => useTheme());
+    expect(result.current.theme).toBe("light");
+    expect(document.documentElement.className).toBe("theme-light");
+    expect(document.documentElement.style.colorScheme).toBe("light");
+  });
+
+  it("calls getCurrentWebviewWindow().setTheme with dark for dark theme and light for light/green", () => {
+    const win = getCurrentWebviewWindow();
+    const { result } = renderHook(() => useTheme());
+    expect(win.setTheme).toHaveBeenCalledWith("light");
+
+    act(() => result.current.setTheme("dark"));
+    expect(win.setTheme).toHaveBeenCalledWith("dark");
+
+    act(() => result.current.setTheme("green"));
+    expect(win.setTheme).toHaveBeenCalledWith("light");
   });
 });

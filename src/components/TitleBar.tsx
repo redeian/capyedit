@@ -223,12 +223,12 @@ export const TitleBar = memo(function TitleBar({
         data-tauri-drag-region
         className="flex-1 flex items-center justify-center gap-1.5 min-w-0 px-3"
       >
-        <FileText size={13} className="text-text-muted/70 shrink-0" />
-        <span className="text-[13px] font-semibold tracking-[-0.01em] text-text-primary truncate">
+        <FileText size={13} className="text-text-muted/70 shrink-0 pointer-events-none" />
+        <span className="text-[13px] font-semibold tracking-[-0.01em] text-text-primary truncate pointer-events-none">
           {fileName}
         </span>
         {isDirty && (
-          <span className="text-accent text-[10px] leading-none shrink-0">●</span>
+          <span className="text-accent text-[10px] leading-none shrink-0 pointer-events-none">●</span>
         )}
       </div>
 
@@ -307,6 +307,7 @@ export const TitleBar = memo(function TitleBar({
                             <button
                               key={id}
                               type="button"
+                              aria-pressed={active}
                               onClick={() => onSelectTheme(id)}
                               className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[11px] transition-colors ${
                                 active

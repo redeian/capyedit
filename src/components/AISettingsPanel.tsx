@@ -342,9 +342,17 @@ export const AISettingsPanel = memo(function AISettingsPanel({
           role="dialog"
           aria-modal="true"
           aria-label="Settings"
-          className="relative flex w-full max-w-[940px] h-[min(80vh,720px)] rounded-[20px] liquid-glass-panel overflow-hidden shadow-2xl"
+          className="relative flex w-full max-w-[940px] h-[min(80vh,720px)] rounded-[20px] liquid-glass-panel overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
+          <button
+            onClick={onClose}
+            className="absolute top-4 right-4 z-10 p-2 rounded-full text-text-muted hover:bg-hover-bg transition-colors active:scale-[0.97]"
+            title="Close (Esc)"
+          >
+            <X size={18} />
+          </button>
+
           {/* Sidebar */}
           <aside className="w-56 border-r border-border flex flex-col shrink-0 bg-transparent">
             <div className="px-4 pt-4 pb-3">
@@ -396,14 +404,6 @@ export const AISettingsPanel = memo(function AISettingsPanel({
 
           {/* Main content */}
           <main className="flex-1 overflow-y-auto relative bg-bg-primary">
-            <button
-              onClick={onClose}
-              className="absolute top-4 right-4 p-2 rounded-full text-text-muted hover:bg-hover-bg transition-colors active:scale-[0.97]"
-              title="Close (Esc)"
-            >
-              <X size={18} />
-            </button>
-
         <div
           className={`mx-auto px-8 py-8 ${category === "pdf" ? "max-w-5xl" : "max-w-2xl"}`}
         >

@@ -191,6 +191,16 @@ describe("AISettingsPanel General section", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("pins the close button directly inside role=dialog without overriding glass shadow", () => {
+    render(<AISettingsPanel {...baseProps} initialCategory="general" />);
+    const dialog = screen.getByRole("dialog", { name: "Settings" });
+    const closeBtn = screen.getByTitle("Close (Esc)");
+
+    expect(closeBtn.parentElement).toBe(dialog);
+    expect(closeBtn).toHaveClass("z-10");
+    expect(dialog).not.toHaveClass("shadow-2xl");
+  });
+
   it("renders the status bar toggle and reflects showStatusBar", () => {
     const { rerender } = render(
       <AISettingsPanel
