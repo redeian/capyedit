@@ -1,5 +1,5 @@
 import { useRef, useEffect, useCallback, useState, useMemo } from "react";
-import { X, Volume2, VolumeX, Trees, Waves, SlidersHorizontal, Settings } from "lucide-react";
+import { X, Volume2, VolumeX, Trees, Waves, SlidersHorizontal, Settings, Loader2 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { closeHistory, undoNoScroll, redoNoScroll } from "@tiptap/pm/history";
 import { save, confirm } from "@tauri-apps/plugin-dialog";
@@ -47,7 +47,7 @@ import { AIChatSidebar, type AIBackend } from "./components/AIChatSidebar";
 // PDF export is lazy-loaded on demand to keep initial bundle small
 
 function App() {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme, toggleTheme } = useTheme();
   const { fileState, docSessionId, updateContent, syncContent, undo, redo, openFile, saveFile, saveFileAs, loadFile } = useFileOps();
   const { recentFiles, addRecentFile, removeRecentFile, clearRecentFiles } = useRecentFiles();
   const editorRef = useRef<Editor | null>(null);
@@ -982,7 +982,7 @@ function App() {
   }, []);
 
   return (
-    <div className="h-screen flex flex-col">
+    <div className="h-screen flex flex-col bg-bg-chrome text-text-primary">
       {!zenMode && (
         <TitleBar
           fileName={fileState.name}
@@ -1010,6 +1010,8 @@ function App() {
           onOpenHermes={handleOpenHermesInSidebar}
           onPresent={() => setPresentMode(true)}
           onToggleZenMode={handleToggleZenMode}
+          theme={theme}
+          onSelectTheme={setTheme}
         />
       )}
       <FindReplaceBar
@@ -1236,7 +1238,7 @@ function App() {
           </>
         )}
         {!zenMode && sidebarVisible && (
-          <aside className="w-56 border-r border-border bg-bg-sidebar overflow-y-auto flex flex-col shrink-0">
+          <aside className="w-[244px] ml-2.5 mb-2 rounded-[16px] liquid-glass-panel overflow-hidden flex flex-col shrink-0">
             <Sidebar
               editor={editor}
               recentFiles={recentFiles}
@@ -1244,10 +1246,11 @@ function App() {
               onRemoveRecent={removeRecentFile}
               onClearRecent={clearRecentFiles}
               maxVisibleRecent={recentFilesCount}
+              currentFilePath={fileState.path}
             />
           </aside>
         )}
-        <main className={zenMode ? "editor-container w-full" : "flex-1 flex overflow-hidden min-w-0 bg-bg-editor relative"}>
+        <main className={zenMode ? "editor-container w-full" : "flex-1 flex overflow-hidden min-w-0 mx-2.5 mb-2 rounded-[16px] editor-sheet relative"}>
           {zenMode && (
             <>
               <SkyrimFiligreeCorner position="top-left" />
@@ -1304,7 +1307,7 @@ function App() {
         {!zenMode && aiPanelVisible && (
           <aside
             data-testid="ai-chat-sidebar-container"
-            className="w-80 lg:w-96 border-l border-border bg-bg-sidebar flex flex-col shrink-0 h-full overflow-hidden"
+            className="w-80 lg:w-96 mr-2.5 mb-2 rounded-[16px] liquid-glass-panel border-l border-border flex flex-col shrink-0 overflow-hidden"
           >
             <AIChatSidebar
               backend={aiBackend}
@@ -1359,18 +1362,15 @@ function App() {
       {isDragOver && (
         <div className="fixed inset-0 z-40 pointer-events-none flex items-center justify-center">
           <div className="absolute inset-0 bg-accent/10 backdrop-blur-[2px]" />
-          <div className="bg-surface border-2 border-dashed border-accent rounded-2xl px-8 py-6 shadow-lg">
+          <div className="relative glass-pop border-2 border-dashed border-accent rounded-2xl px-8 py-6">
             <p className="text-text-primary text-lg font-medium">Drop file to open</p>
             <p className="text-text-muted text-sm mt-1">.md / .txt / code &amp; data files &middot; images</p>
           </div>
         </div>
       )}
       {exporting && (
-        <div className="fixed bottom-4 right-4 bg-accent text-white px-4 py-2.5 rounded-lg shadow-lg text-sm z-50 flex items-center gap-2.5">
-          <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
+        <div className="fixed bottom-4 right-4 glass-pop text-text-primary px-4 py-2 rounded-full text-xs font-medium z-50 flex items-center gap-2.5">
+          <Loader2 size={14} className="animate-spin text-accent" />
           <span>Exporting {exporting === "pdf" ? "PDF" : exporting === "word" ? "Word" : "PowerPoint"}…</span>
         </div>
       )}
@@ -1473,25 +1473,33 @@ function App() {
       />
 
       {ollama.isGenerating && (
-        <div className="fixed bottom-4 right-4 bg-accent text-white px-4 py-2.5 rounded-lg shadow-lg text-sm z-50 flex items-center gap-2.5">
-          <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
+        <div className="fixed bottom-4 right-4 glass-pop text-text-primary px-4 py-2 rounded-full text-xs font-medium z-50 flex items-center gap-2.5">
+          <Loader2 size={14} className="animate-spin text-accent" />
           <span>AI generating…</span>
         </div>
       )}
 
       {notification && (
         <div
-          className={`fixed bottom-4 right-4 px-4 py-2 rounded-lg shadow-lg text-sm z-50 flex items-center gap-3 ${
+          className={`fixed bottom-4 right-4 glass-pop px-4 py-2 rounded-full text-xs font-medium z-50 flex items-center gap-2.5 ${
             notification.kind === "error"
-              ? "bg-red-500 text-white"
-              : "bg-blue-500 text-white"
+              ? "text-red-500"
+              : "text-text-primary"
           }`}
         >
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              notification.kind === "error" ? "bg-red-500" : "bg-accent"
+            }`}
+          />
           <span>{notification.message}</span>
-          <button onClick={() => setNotification(null)} className="font-bold hover:opacity-80">&times;</button>
+          <button
+            onClick={() => setNotification(null)}
+            className="text-text-muted hover:text-text-primary font-bold leading-none ml-1"
+            aria-label="Dismiss notification"
+          >
+            &times;
+          </button>
         </div>
       )}
       <AnimatedPresence open={presentMode} origin="center">

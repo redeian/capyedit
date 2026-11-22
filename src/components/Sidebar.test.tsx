@@ -56,4 +56,57 @@ describe("Sidebar recent files", () => {
     expect(screen.queryByText("File 3")).not.toBeInTheDocument();
     expect(screen.getByText("Show all (5 more)")).toBeInTheDocument();
   });
+
+  it("highlights the currently open file in recent files", () => {
+    render(
+      <Sidebar
+        {...baseProps}
+        recentFiles={makeFiles(3)}
+        currentFilePath="/path/file-1.md"
+      />,
+    );
+    const activeRow = screen.getByTitle("/path/file-1.md");
+    expect(activeRow.className).toContain("bg-accent-soft");
+  });
+
+  it("scrolls the editor overflow container smoothly when clicking an outline heading", () => {
+    const scrollContainer = document.createElement("div");
+    scrollContainer.className = "flex-1 overflow-y-auto";
+    scrollContainer.scrollTop = 100;
+    scrollContainer.getBoundingClientRect = () =>
+      ({ top: 50, left: 0, right: 500, bottom: 600, width: 500, height: 550, x: 0, y: 50, toJSON: () => ({}) });
+    const scrollToSpy = vi.fn();
+    scrollContainer.scrollTo = scrollToSpy;
+
+    const editorDom = document.createElement("div");
+    scrollContainer.appendChild(editorDom);
+    document.body.appendChild(scrollContainer);
+
+    const mockEditor = {
+      isDestroyed: false,
+      state: {
+        doc: {
+          descendants: (cb: (node: any, pos: number) => void) => {
+            cb({ type: { name: "heading" }, attrs: { level: 1 }, textContent: "Intro" }, 10);
+          },
+        },
+      },
+      commands: {
+        focus: vi.fn(),
+        setTextSelection: vi.fn(),
+      },
+      view: {
+        dom: editorDom,
+        coordsAtPos: vi.fn().mockReturnValue({ top: 250, bottom: 270, left: 0, right: 0 }),
+      },
+      on: vi.fn(),
+      off: vi.fn(),
+    } as any;
+
+    render(<Sidebar {...baseProps} recentFiles={[]} editor={mockEditor} />);
+    fireEvent.click(screen.getByText("Intro"));
+
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 276, behavior: "smooth" });
+    scrollContainer.remove();
+  });
 });

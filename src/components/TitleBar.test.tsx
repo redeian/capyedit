@@ -184,6 +184,42 @@ describe("TitleBar", () => {
         expect(screen.queryByText("Settings")).not.toBeInTheDocument();
       });
     });
+
+    it("switches theme via quick theme buttons in settings menu", async () => {
+      const onSelectTheme = vi.fn();
+      render(<TitleBar {...defaultProps} theme="light" onSelectTheme={onSelectTheme} />);
+      await userEvent.click(screen.getByTitle("Settings"));
+      await userEvent.click(screen.getByRole("button", { name: "Dark" }));
+      expect(onSelectTheme).toHaveBeenCalledWith("dark");
+    });
+
+    it("closes export menu when clicking outside and closes other menu on toggle", async () => {
+      render(<TitleBar {...defaultProps} />);
+
+      // Open Export menu, then click outside -> closes
+      await userEvent.click(screen.getByTitle("Export"));
+      expect(screen.getByText("PDF")).toBeInTheDocument();
+      await userEvent.click(screen.getByText("Visual"));
+      await waitFor(() => {
+        expect(screen.queryByText("PDF")).not.toBeInTheDocument();
+      });
+
+      // Open Export menu, then open Settings -> Export closes, Settings opens
+      await userEvent.click(screen.getByTitle("Export"));
+      expect(screen.getByText("PDF")).toBeInTheDocument();
+      await userEvent.click(screen.getByTitle("Settings"));
+      expect(screen.getByText("Settings")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByText("PDF")).not.toBeInTheDocument();
+      });
+
+      // Open Export while Settings is open -> Settings closes, Export opens
+      await userEvent.click(screen.getByTitle("Export"));
+      expect(screen.getByText("PDF")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.queryByText("Settings")).not.toBeInTheDocument();
+      });
+    });
   });
 
   it("renders present button", () => {

@@ -12,8 +12,12 @@ import {
   FileType2,
   Focus,
   Sparkles,
+  Sun,
+  Moon,
+  Leaf,
 } from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
+import type { Theme } from "../hooks/useTheme";
 
 interface TitleBarProps {
   fileName: string;
@@ -39,7 +43,18 @@ interface TitleBarProps {
   onOpenHermes?: () => void;
   onPresent: () => void;
   onToggleZenMode?: () => void;
+  theme?: Theme;
+  onSelectTheme?: (theme: Theme) => void;
 }
+
+const THEME_OPTIONS: ReadonlyArray<{ id: Theme; label: string; Icon: typeof Sun }> = [
+  { id: "light", label: "Light", Icon: Sun },
+  { id: "dark", label: "Dark", Icon: Moon },
+  { id: "green", label: "Sage", Icon: Leaf },
+];
+
+const iconBtnClass =
+  "w-7 h-7 rounded-full flex items-center justify-center transition-colors text-text-muted hover:text-text-primary hover:bg-hover-bg";
 
 export const TitleBar = memo(function TitleBar({
   fileName,
@@ -62,6 +77,8 @@ export const TitleBar = memo(function TitleBar({
   onOpenShortcutsHelp,
   onPresent,
   onToggleZenMode,
+  theme = "light",
+  onSelectTheme,
 }: TitleBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -71,13 +88,11 @@ export const TitleBar = memo(function TitleBar({
   useEffect(() => {
     if (!menuOpen && !exportMenuOpen) return;
     const handler = (e: MouseEvent) => {
-      if (
-        menuRef.current &&
-        !menuRef.current.contains(e.target as Node) &&
-        exportMenuRef.current &&
-        !exportMenuRef.current.contains(e.target as Node)
-      ) {
+      const target = e.target as Node;
+      if (menuOpen && menuRef.current && !menuRef.current.contains(target)) {
         setMenuOpen(false);
+      }
+      if (exportMenuOpen && exportMenuRef.current && !exportMenuRef.current.contains(target)) {
         setExportMenuOpen(false);
       }
     };
@@ -99,106 +114,133 @@ export const TitleBar = memo(function TitleBar({
 
   const closeMenu = () => setMenuOpen(false);
 
+  const exportOptions = [
+    { label: "PDF", ext: ".pdf", Icon: FileDown, action: onExportPdf },
+    { label: "Word", ext: ".docx", Icon: FileType2, action: onExportWord },
+    { label: "PowerPoint", ext: ".pptx", Icon: Presentation, action: onExportPptx },
+  ];
+
   return (
-    <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-bg-primary select-none">
-      {/* Left: file operations & view layout triggers */}
-      <div className="flex items-center gap-1">
-        <button onClick={onNew} className="p-1.5 rounded hover:bg-black/5 transition-colors" title="New file (Cmd+N)">
-          <Plus size={16} />
-        </button>
-        <button onClick={onOpen} className="p-1.5 rounded hover:bg-black/5 transition-colors" title="Open file (Cmd+O)">
-          <FolderOpen size={16} />
-        </button>
-        <button onClick={onSave} className="p-1.5 rounded hover:bg-black/5 transition-colors" title="Save (Cmd+S)">
-          <Save size={16} />
-        </button>
-        <div className="relative" ref={exportMenuRef}>
+    <div
+      data-tauri-drag-region
+      className="h-[52px] flex items-center justify-between px-3 bg-bg-chrome select-none shrink-0"
+    >
+      {/* Left: traffic light clearance + Liquid Glass capsules */}
+      <div className="macos-traffic-inset flex items-center gap-2 shrink-0">
+        {/* Capsule 1: Sidebar toggle + file operations + export */}
+        <div className="liquid-glass-capsule h-8 rounded-full px-1 flex items-center gap-0.5">
           <button
-            onClick={() => setExportMenuOpen((v) => !v)}
-            disabled={!!exporting}
-            className={`p-1.5 rounded transition-colors ${exporting ? "opacity-40 cursor-not-allowed" : "hover:bg-black/5"}`}
-            title={exporting ? `Exporting ${exporting === "pdf" ? "PDF" : exporting === "word" ? "Word" : "PowerPoint"}…` : "Export"}
+            onClick={onToggleSidebar}
+            className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
+              sidebarVisible
+                ? "bg-accent-soft text-accent"
+                : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
+            }`}
+            title="Toggle outline (Cmd+\)"
           >
-            <FileDown size={16} />
+            <PanelLeft size={15} />
           </button>
 
-          <AnimatedPresence open={exportMenuOpen} origin="top left">
-            <div className="absolute left-0 top-full mt-1 w-44 glass-pop rounded-xl py-1.5 z-50">
-              <button
-                onClick={() => { setExportMenuOpen(false); onExportPdf(); }}
-                className="glass-pop-item text-xs"
-              >
-                <span className="glass-pop-icon">
-                  <FileDown size={14} />
-                </span>
-                <span>PDF</span>
-                <span className="ml-auto text-[10px] text-text-muted">.pdf</span>
-              </button>
-              <button
-                onClick={() => { setExportMenuOpen(false); onExportWord(); }}
-                className="glass-pop-item text-xs"
-              >
-                <span className="glass-pop-icon">
-                  <FileType2 size={14} />
-                </span>
-                <span>Word</span>
-                <span className="ml-auto text-[10px] text-text-muted">.docx</span>
-              </button>
-              <button
-                onClick={() => { setExportMenuOpen(false); onExportPptx(); }}
-                className="glass-pop-item text-xs"
-              >
-                <span className="glass-pop-icon">
-                  <Presentation size={14} />
-                </span>
-                <span>PowerPoint</span>
-                <span className="ml-auto text-[10px] text-text-muted">.pptx</span>
-              </button>
-            </div>
-          </AnimatedPresence>
+          <div className="w-px h-3.5 bg-border mx-0.5" />
+
+          <button onClick={onNew} className={iconBtnClass} title="New file (Cmd+N)">
+            <Plus size={15} />
+          </button>
+          <button onClick={onOpen} className={iconBtnClass} title="Open file (Cmd+O)">
+            <FolderOpen size={15} />
+          </button>
+          <button onClick={onSave} className={iconBtnClass} title="Save (Cmd+S)">
+            <Save size={15} />
+          </button>
+
+          <div className="relative" ref={exportMenuRef}>
+            <button
+              onClick={() => {
+                setMenuOpen(false);
+                setExportMenuOpen((v) => !v);
+              }}
+              disabled={!!exporting}
+              className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
+                exporting
+                  ? "opacity-40 cursor-not-allowed text-text-muted"
+                  : exportMenuOpen
+                    ? "bg-hover-bg text-text-primary"
+                    : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
+              }`}
+              title={
+                exporting
+                  ? `Exporting ${exporting === "pdf" ? "PDF" : exporting === "word" ? "Word" : "PowerPoint"}…`
+                  : "Export"
+              }
+            >
+              <FileDown size={15} />
+            </button>
+
+            <AnimatedPresence open={exportMenuOpen} origin="top left">
+              <div className="absolute left-0 top-full mt-1.5 w-44 glass-pop rounded-2xl py-1.5 px-1.5 z-50">
+                {exportOptions.map(({ label, ext, Icon, action }) => (
+                  <button
+                    key={label}
+                    onClick={() => {
+                      setExportMenuOpen(false);
+                      action();
+                    }}
+                    className="glass-pop-item text-xs"
+                  >
+                    <span className="glass-pop-icon">
+                      <Icon size={14} />
+                    </span>
+                    <span>{label}</span>
+                    <span className="ml-auto text-[10px] text-text-muted">{ext}</span>
+                  </button>
+                ))}
+              </div>
+            </AnimatedPresence>
+          </div>
         </div>
 
-        <div className="w-px h-4 bg-border mx-1" />
-
-        <button
-          onClick={onToggleSidebar}
-          className={`p-1.5 rounded hover:bg-black/5 transition-colors ${sidebarVisible ? "bg-black/5 text-text-primary" : "text-text-muted"}`}
-          title="Toggle outline (Cmd+\)"
-        >
-          <PanelLeft size={16} />
-        </button>
-        <button
-          onClick={onPresent}
-          className="p-1.5 rounded hover:bg-black/5 transition-colors text-text-muted hover:text-text-primary"
-          title="Present (Cmd+Shift+P)"
-        >
-          <Presentation size={16} />
-        </button>
-        <button
-          onClick={onToggleZenMode}
-          className="p-1.5 rounded hover:bg-black/5 transition-colors text-text-muted hover:text-text-primary"
-          title="Zen mode"
-        >
-          <Focus size={16} />
-        </button>
+        {/* Capsule 2: Present & Zen modes */}
+        <div className="liquid-glass-capsule h-8 rounded-full px-1 flex items-center gap-0.5">
+          <button
+            onClick={onPresent}
+            className={iconBtnClass}
+            title="Present (Cmd+Shift+P)"
+          >
+            <Presentation size={15} />
+          </button>
+          <button
+            onClick={onToggleZenMode}
+            className={iconBtnClass}
+            title="Zen mode"
+          >
+            <Focus size={15} />
+          </button>
+        </div>
       </div>
 
-      {/* Center: file name */}
-      <div className="flex items-center gap-2 text-sm text-text-muted font-medium">
-        <FileText size={14} />
-        <span>{fileName}</span>
-        {isDirty && <span className="text-accent font-bold">●</span>}
+      {/* Center: draggable document title */}
+      <div
+        data-tauri-drag-region
+        className="flex-1 flex items-center justify-center gap-1.5 min-w-0 px-3"
+      >
+        <FileText size={13} className="text-text-muted/70 shrink-0" />
+        <span className="text-[13px] font-semibold tracking-[-0.01em] text-text-primary truncate">
+          {fileName}
+        </span>
+        {isDirty && (
+          <span className="text-accent text-[10px] leading-none shrink-0">●</span>
+        )}
       </div>
 
-      {/* Right: Visual/Source toggle + AI Assistant + Settings */}
-      <div className="flex items-center gap-1.5">
+      {/* Right: Visual/Source segmented capsule + Tools capsule */}
+      <div className="flex items-center gap-2 shrink-0">
         {canToggleSource && (
-          <div className="flex items-center bg-black/5 rounded-md p-0.5">
+          <div className="liquid-glass-capsule h-8 rounded-full p-0.5 flex items-center">
             <button
               onClick={onToggleRawMode}
-              className={`text-[11px] px-2 py-1 rounded transition-colors active:scale-[0.97] ${
+              className={`text-[11px] h-full px-2.5 rounded-full transition-colors active:scale-[0.97] ${
                 !rawMode
-                  ? "bg-surface text-text-primary shadow-sm font-medium"
+                  ? "bg-surface text-text-primary shadow-xs font-medium"
                   : "text-text-muted hover:text-text-primary"
               }`}
               title="WYSIWYG view (Cmd+Shift+M)"
@@ -207,9 +249,9 @@ export const TitleBar = memo(function TitleBar({
             </button>
             <button
               onClick={onToggleRawMode}
-              className={`text-[11px] px-2 py-1 rounded transition-colors active:scale-[0.97] ${
+              className={`text-[11px] h-full px-2.5 rounded-full transition-colors active:scale-[0.97] ${
                 rawMode
-                  ? "bg-surface text-text-primary shadow-sm font-medium"
+                  ? "bg-surface text-text-primary shadow-xs font-medium"
                   : "text-text-muted hover:text-text-primary"
               }`}
               title="Raw markdown view (Cmd+Shift+M)"
@@ -219,50 +261,102 @@ export const TitleBar = memo(function TitleBar({
           </div>
         )}
 
-        <button
-          onClick={onToggleAiPanel}
-          className={`p-1.5 rounded hover:bg-black/5 transition-colors ${aiPanelOpen ? "bg-accent/15 text-accent" : "text-text-muted hover:text-text-primary"}`}
-          title="AI Assistant (Cmd+J)"
-        >
-          <Sparkles size={16} />
-        </button>
-
-        <div className="relative" ref={menuRef}>
+        <div className="liquid-glass-capsule h-8 rounded-full px-1 flex items-center gap-0.5">
           <button
-            onClick={() => setMenuOpen(!menuOpen)}
-            className="p-1.5 rounded hover:bg-black/5 transition-colors text-text-muted hover:text-text-primary"
-            title="Settings"
+            onClick={onToggleAiPanel}
+            className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
+              aiPanelOpen
+                ? "bg-accent-soft text-accent"
+                : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
+            }`}
+            title="AI Assistant (Cmd+J)"
           >
-            <Settings size={16} />
+            <Sparkles size={15} />
           </button>
 
-          <AnimatedPresence open={menuOpen} origin="top right">
-            <div className="absolute right-0 top-full mt-1 w-56 glass-pop rounded-xl py-1.5 z-50">
-              <button
-                onClick={() => { closeMenu(); onOpenSettings(); }}
-                className="glass-pop-item text-xs"
-              >
-                <span className="glass-pop-icon">
-                  <Settings size={14} />
-                </span>
-                <span>Settings</span>
-                <span className="ml-auto text-[10px] text-text-muted font-mono">⌘,</span>
-              </button>
+          <div className="w-px h-3.5 bg-border mx-0.5" />
 
-              <div className="glass-pop-divider" />
+          <div className="relative" ref={menuRef}>
+            <button
+              onClick={() => {
+                setExportMenuOpen(false);
+                setMenuOpen((v) => !v);
+              }}
+              className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors ${
+                menuOpen
+                  ? "bg-hover-bg text-text-primary"
+                  : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
+              }`}
+              title="Settings"
+            >
+              <Settings size={15} />
+            </button>
 
-              <button
-                onClick={() => { closeMenu(); onOpenShortcutsHelp(); }}
-                className="glass-pop-item text-xs"
-              >
-                <span className="glass-pop-icon">
-                  <HelpCircle size={14} />
-                </span>
-                <span>Keyboard Shortcuts</span>
-                <span className="ml-auto text-[10px] text-text-muted font-mono">⌘?</span>
-              </button>
-            </div>
-          </AnimatedPresence>
+            <AnimatedPresence open={menuOpen} origin="top right">
+              <div className="absolute right-0 top-full mt-1.5 w-60 glass-pop rounded-2xl py-1.5 px-1.5 z-50">
+                {onSelectTheme && (
+                  <>
+                    <div className="px-2 py-1.5">
+                      <div className="text-[10px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
+                        Appearance
+                      </div>
+                      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-surface-subtle border border-border">
+                        {THEME_OPTIONS.map(({ id, label, Icon }) => {
+                          const active = theme === id;
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() => onSelectTheme(id)}
+                              className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[11px] transition-colors ${
+                                active
+                                  ? "bg-surface text-text-primary shadow-xs font-medium"
+                                  : "text-text-muted hover:text-text-primary"
+                              }`}
+                            >
+                              <Icon size={12} />
+                              <span>{label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="glass-pop-divider" />
+                  </>
+                )}
+
+                <button
+                  onClick={() => {
+                    closeMenu();
+                    onOpenSettings();
+                  }}
+                  className="glass-pop-item text-xs"
+                >
+                  <span className="glass-pop-icon">
+                    <Settings size={14} />
+                  </span>
+                  <span>Settings</span>
+                  <span className="ml-auto text-[10px] text-text-muted font-mono">⌘,</span>
+                </button>
+
+                <div className="glass-pop-divider" />
+
+                <button
+                  onClick={() => {
+                    closeMenu();
+                    onOpenShortcutsHelp();
+                  }}
+                  className="glass-pop-item text-xs"
+                >
+                  <span className="glass-pop-icon">
+                    <HelpCircle size={14} />
+                  </span>
+                  <span>Keyboard Shortcuts</span>
+                  <span className="ml-auto text-[10px] text-text-muted font-mono">⌘?</span>
+                </button>
+              </div>
+            </AnimatedPresence>
+          </div>
         </div>
       </div>
     </div>
