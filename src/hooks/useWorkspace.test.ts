@@ -702,4 +702,121 @@ describe("useWorkspace", () => {
     expect(result.current.error).toBe("Permission denied");
     expect(result.current.projects).toEqual([]);
   });
+
+  it("ignores silent focus refresh and silent refreshWorkspace while a customHomeFolder switch is awaiting readDir", async () => {
+    const baseDriver = createMemoryVirtualFsDriver("ws-focus-switch-race");
+    await baseDriver.mkdir("/CustomHome/NextProject", { recursive: true });
+    await baseDriver.writeTextFile("/CustomHome/NextProject/Note.md", "# Next");
+
+    const pendingCustomReadDirs: Array<() => void> = [];
+    const racyDriver: FsDriver = {
+      ...baseDriver,
+      async readDir(path) {
+        if (path === "/CustomHome") {
+          await new Promise<void>((resolve) => {
+            pendingCustomReadDirs.push(resolve);
+          });
+        }
+        return baseDriver.readDir(path);
+      },
+    };
+
+    const { result, rerender } = renderHook(
+      ({ customHomeFolder }: { customHomeFolder: string | null }) =>
+        useWorkspace({ customHomeFolder, driver: racyDriver }),
+      { initialProps: { customHomeFolder: null as string | null } },
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(result.current.homePath).toBe("/CapyEditHome");
+    expect(result.current.projects.map((p) => p.name)).toEqual(["General"]);
+
+    rerender({ customHomeFolder: "/CustomHome" });
+
+    await waitFor(() => {
+      expect(pendingCustomReadDirs).toHaveLength(1);
+    });
+    expect(result.current.loading).toBe(true);
+
+    // Simulate window regaining focus (e.g. closing native folder picker) and a silent refresh
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      void result.current.refreshWorkspace({ silent: true });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    // Neither focus nor silent refresh should cancel the non-silent switch or drop loading early
+    expect(pendingCustomReadDirs).toHaveLength(1);
+    expect(result.current.loading).toBe(true);
+
+    await act(async () => {
+      pendingCustomReadDirs[0]?.();
+    });
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.homePath).toBe("/CustomHome");
+    expect(result.current.projects.map((p) => p.name)).toEqual(["NextProject"]);
+    expect(result.current.projects[0].notes.map((n) => n.name)).toEqual(["Note.md"]);
+  });
+
+  it("clears stale projects and surfaces error if customHomeFolder switch fails after a concurrent focus event", async () => {
+    const baseDriver = createMemoryVirtualFsDriver("ws-focus-switch-error");
+    const pendingBrokenReadDirs: Array<(err: Error) => void> = [];
+
+    const racyDriver: FsDriver = {
+      ...baseDriver,
+      async readDir(path) {
+        if (path === "/BrokenHome") {
+          await new Promise<void>((_, reject) => {
+            pendingBrokenReadDirs.push(reject);
+          });
+        }
+        return baseDriver.readDir(path);
+      },
+    };
+
+    const { result, rerender } = renderHook(
+      ({ customHomeFolder }: { customHomeFolder: string | null }) =>
+        useWorkspace({ customHomeFolder, driver: racyDriver }),
+      { initialProps: { customHomeFolder: null as string | null } },
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(result.current.projects.map((p) => p.name)).toEqual(["General"]);
+
+    rerender({ customHomeFolder: "/BrokenHome" });
+
+    await waitFor(() => {
+      expect(pendingBrokenReadDirs).toHaveLength(1);
+    });
+    expect(result.current.loading).toBe(true);
+
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
+    expect(pendingBrokenReadDirs).toHaveLength(1);
+    expect(result.current.loading).toBe(true);
+
+    await act(async () => {
+      pendingBrokenReadDirs[0]?.(new Error("Permission denied"));
+    });
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    expect(result.current.error).toBe("Permission denied");
+    expect(result.current.homePath).toBe("/BrokenHome");
+    expect(result.current.projects).toEqual([]);
+  });
 });

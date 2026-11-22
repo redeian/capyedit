@@ -280,6 +280,9 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
   const loadWorkspaceInternal = useCallback(
     async (opts?: { silent?: boolean; targetCustomHome?: string | null }): Promise<void> => {
       const silent = opts?.silent ?? false;
+      if (silent && pendingNonSilentLoadsRef.current > 0) {
+        return;
+      }
       const requestedCustomHome =
         opts?.targetCustomHome !== undefined ? opts.targetCustomHome : customHomeFolder;
       const loadId = ++loadIdRef.current;
@@ -362,7 +365,7 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
 
   useEffect(() => {
     const handleFocus = () => {
-      if (!homePathRef.current) return;
+      if (!homePathRef.current || pendingNonSilentLoadsRef.current > 0) return;
       void loadWorkspaceInternal({ silent: true });
     };
     window.addEventListener("focus", handleFocus);
