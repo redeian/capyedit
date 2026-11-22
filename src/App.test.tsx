@@ -2,8 +2,9 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vite
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 import { closeHistory } from "@tiptap/pm/history";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { open as openDialog, confirm as confirmDialog } from "@tauri-apps/plugin-dialog";
+import { writeTextFile } from "@tauri-apps/plugin-fs";
+import { WebviewWindow, getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import App from "./App";
 import { skyrimAudioEngine } from "./lib/skyrimAudio";
 import { clearProfileTint } from "./lib/diaTint";
@@ -542,6 +543,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    delete (window as Record<string, unknown>).__TAURI_INTERNALS__;
     clearProfileTint();
   });
 
@@ -788,6 +790,354 @@ describe("Dia Workspace & Theme Dial integration", () => {
       expect(screen.queryByText("Sprint Plan.md")).not.toBeInTheDocument();
       expect(screen.getByText("Untitled")).toBeInTheDocument();
     });
+  });
+
+  it("flushes dirty workspace note on onCloseRequested without confirm prompt, and prompts only if flush fails", async () => {
+    render(<App />);
+
+    const welcomeNoteBtn = await screen.findByRole("button", { name: /^Welcome$/i });
+    await act(async () => {
+      fireEvent.click(welcomeNoteBtn);
+    });
+    await waitFor(() => {
+      expect(screen.getByText("Welcome.md")).toBeInTheDocument();
+    });
+
+    const ed = getMountedEditor();
+    act(() => {
+      ed.chain().focus().insertContent(" Close flush pending edit").run();
+    });
+    expect(screen.getByText("●")).toBeInTheDocument();
+
+    const mockWindow = getCurrentWebviewWindow();
+    const closeCalls = vi.mocked(mockWindow.onCloseRequested).mock.calls;
+    const closeHandler = closeCalls[closeCalls.length - 1]?.[0];
+    expect(closeHandler).toBeDefined();
+
+    const cleanEvent = { preventDefault: vi.fn(), isPreventDefault: vi.fn(() => false) };
+    await act(async () => {
+      await closeHandler(cleanEvent as never);
+    });
+
+    expect(confirmDialog).not.toHaveBeenCalled();
+    expect(cleanEvent.preventDefault).not.toHaveBeenCalled();
+    expect(localStorage.getItem("capyedit-virtual-fs-v1") ?? "").toContain("Close flush pending edit");
+
+    // Simulate write failure (missing parent dir in virtual FS) and verify confirm + preventDefault + status toast
+    act(() => {
+      ed.chain().focus().insertContent(" Unflushable edit").run();
+    });
+    const rawFs = localStorage.getItem("capyedit-virtual-fs-v1");
+    expect(rawFs).not.toBeNull();
+    const parsedFs = JSON.parse(rawFs ?? "{}") as { dirs?: string[]; files?: Record<string, unknown> };
+    parsedFs.dirs = (parsedFs.dirs ?? []).filter((d) => d !== "/CapyEditHome/General");
+    localStorage.setItem("capyedit-virtual-fs-v1", JSON.stringify(parsedFs));
+
+    vi.mocked(confirmDialog).mockResolvedValueOnce(false);
+    const failedEvent = { preventDefault: vi.fn(), isPreventDefault: vi.fn(() => false) };
+    await act(async () => {
+      await closeHandler(failedEvent as never);
+    });
+
+    expect(confirmDialog).toHaveBeenCalledWith(
+      "You have unsaved changes. Close anyway?",
+      { title: "Unsaved Changes", kind: "warning" },
+    );
+    expect(failedEvent.preventDefault).toHaveBeenCalledTimes(1);
+    const toast = screen.getByRole("status");
+    expect(toast).toHaveAttribute("aria-live", "polite");
+    expect(toast).toHaveTextContent(/Failed to save note:/i);
+  });
+
+  it("prompts and prevents close on dirty external/unnamed file during onCloseRequested", async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("General")).toBeInTheDocument();
+    });
+    expect(screen.getByText("Untitled")).toBeInTheDocument();
+
+    const ed = getMountedEditor();
+    act(() => {
+      ed.chain().focus().insertContent(" Unsaved external scratch").run();
+    });
+    expect(screen.getByText("●")).toBeInTheDocument();
+
+    const mockWindow = getCurrentWebviewWindow();
+    const closeCalls = vi.mocked(mockWindow.onCloseRequested).mock.calls;
+    const closeHandler = closeCalls[closeCalls.length - 1]?.[0];
+    expect(closeHandler).toBeDefined();
+
+    vi.mocked(confirmDialog).mockResolvedValueOnce(false);
+    const event = { preventDefault: vi.fn(), isPreventDefault: vi.fn(() => false) };
+    await act(async () => {
+      await closeHandler(event as never);
+    });
+
+    expect(confirmDialog).toHaveBeenCalledWith(
+      "You have unsaved changes. Close anyway?",
+      { title: "Unsaved Changes", kind: "warning" },
+    );
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels pending 800ms auto-save timer before deleting an open workspace note or containing project", async () => {
+    const writes: string[] = [];
+    const originalSetItem = window.localStorage.setItem;
+    const setItemSpy = vi.spyOn(window.localStorage, "setItem").mockImplementation((key, value) => {
+      if (key === "capyedit-virtual-fs-v1") {
+        writes.push(value);
+      }
+      return originalSetItem(key, value);
+    });
+
+    try {
+      render(<App />);
+
+      const welcomeNoteBtn = await screen.findByRole("button", { name: /^Welcome$/i });
+      await act(async () => {
+        fireEvent.click(welcomeNoteBtn);
+      });
+      await waitFor(() => {
+        expect(screen.getByText("Welcome.md")).toBeInTheDocument();
+      });
+
+      vi.useFakeTimers();
+      const ed = getMountedEditor();
+      act(() => {
+        ed.chain().focus().insertContent(" Doomed note edit").run();
+      });
+      expect(screen.getByText("●")).toBeInTheDocument();
+
+      writes.length = 0;
+      fireEvent.click(screen.getByRole("button", { name: "Delete Welcome" }));
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Confirm delete Welcome" }));
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      vi.useRealTimers();
+
+      expect(writes.some((w) => w.includes("Doomed note edit"))).toBe(false);
+      const afterNoteDeleteFs = JSON.parse(localStorage.getItem("capyedit-virtual-fs-v1") ?? "{}") as {
+        files?: Record<string, unknown>;
+      };
+      expect(afterNoteDeleteFs.files?.["/CapyEditHome/General/Welcome.md"]).toBeUndefined();
+      expect(screen.getByText("Untitled")).toBeInTheDocument();
+
+      // Now create project "Work" + note inside it, edit, then delete project before 800ms timer fires
+      fireEvent.click(screen.getByRole("button", { name: "New project" }));
+      const newProjectInput = screen.getByLabelText("New project name");
+      fireEvent.change(newProjectInput, { target: { value: "Work" } });
+      await act(async () => {
+        fireEvent.submit(newProjectInput.closest("form") as HTMLFormElement);
+      });
+      await waitFor(() => {
+        expect(screen.getByText("Work")).toBeInTheDocument();
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "New note in Work" }));
+      });
+      await waitFor(() => {
+        expect(screen.getByText("Untitled.md")).toBeInTheDocument();
+      });
+
+      vi.useFakeTimers();
+      const projectEd = getMountedEditor();
+      act(() => {
+        projectEd.chain().focus().insertContent(" Doomed project edit").run();
+      });
+      expect(screen.getByText("●")).toBeInTheDocument();
+
+      writes.length = 0;
+      fireEvent.click(screen.getByRole("button", { name: "Delete project Work" }));
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Confirm delete project Work" }));
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      vi.useRealTimers();
+
+      expect(writes.some((w) => w.includes("Doomed project edit"))).toBe(false);
+      const afterProjDeleteFs = JSON.parse(localStorage.getItem("capyedit-virtual-fs-v1") ?? "{}") as {
+        files?: Record<string, unknown>;
+      };
+      expect(
+        Object.keys(afterProjDeleteFs.files ?? {}).some((p) => p.startsWith("/CapyEditHome/Work/")),
+      ).toBe(false);
+      expect(screen.getByText("Untitled")).toBeInTheDocument();
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
+
+  it("saves workspace notes on Cmd+S via workspace.writeNote even in Tauri runtime without delegating to saveFile", async () => {
+    render(<App />);
+
+    const welcomeNoteBtn = await screen.findByRole("button", { name: /^Welcome$/i });
+    await act(async () => {
+      fireEvent.click(welcomeNoteBtn);
+    });
+    await waitFor(() => {
+      expect(screen.getByText("Welcome.md")).toBeInTheDocument();
+    });
+
+    const ed = getMountedEditor();
+    act(() => {
+      ed.chain().focus().insertContent(" Tauri Cmd+S sync").run();
+    });
+    expect(screen.getByText("●")).toBeInTheDocument();
+
+    (window as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "s", metaKey: true });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText("●")).not.toBeInTheDocument();
+    });
+    expect(writeTextFile).not.toHaveBeenCalled();
+    expect(localStorage.getItem("capyedit-virtual-fs-v1") ?? "").toContain("Tauri Cmd+S sync");
+  });
+
+  it("shows error toast with status/aria-live when moveNote or renameNote fails", async () => {
+    const { container } = render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("General")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "New project" }));
+    const newProjectInput = screen.getByLabelText("New project name");
+    fireEvent.change(newProjectInput, { target: { value: "Work" } });
+    await act(async () => {
+      fireEvent.submit(newProjectInput.closest("form") as HTMLFormElement);
+    });
+    await waitFor(() => {
+      expect(screen.getByText("Work")).toBeInTheDocument();
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "New note in General" }));
+    });
+    await waitFor(() => {
+      expect(screen.getByText("Untitled.md")).toBeInTheDocument();
+    });
+
+    // Remove underlying note file in virtual FS so move and rename throw an error
+    const parsedFs = JSON.parse(localStorage.getItem("capyedit-virtual-fs-v1") ?? "{}") as {
+      files?: Record<string, unknown>;
+    };
+    if (parsedFs.files) {
+      delete parsedFs.files["/CapyEditHome/General/Untitled.md"];
+    }
+    localStorage.setItem("capyedit-virtual-fs-v1", JSON.stringify(parsedFs));
+
+    const noteBtn = screen.getByRole("button", { name: /^Untitled$/i });
+    const workDropTarget = container.querySelector<HTMLElement>('[data-project-drop-target="Work"]');
+    expect(workDropTarget).not.toBeNull();
+    if (workDropTarget) {
+      vi.spyOn(workDropTarget, "getBoundingClientRect").mockReturnValue({
+        left: 10,
+        top: 200,
+        right: 220,
+        bottom: 260,
+        width: 210,
+        height: 60,
+        x: 10,
+        y: 200,
+        toJSON: () => ({}),
+      });
+    }
+
+    fireEvent.pointerDown(noteBtn, { button: 0, clientX: 50, clientY: 50 });
+    fireEvent.pointerMove(window, { clientX: 60, clientY: 220 });
+    await act(async () => {
+      fireEvent.pointerUp(window, { clientX: 60, clientY: 220 });
+    });
+
+    const moveToast = await screen.findByRole("status");
+    expect(moveToast).toHaveAttribute("aria-live", "polite");
+    expect(moveToast).toHaveClass("animate-toast-in");
+    expect(moveToast).toHaveTextContent(/Failed to move note:/i);
+
+    fireEvent.click(screen.getByLabelText("Dismiss notification"));
+
+    fireEvent.doubleClick(screen.getByRole("button", { name: /^Untitled$/i }));
+    const renameInput = screen.getByLabelText("Rename note Untitled");
+    fireEvent.change(renameInput, { target: { value: "Broken Rename" } });
+    await act(async () => {
+      fireEvent.submit(renameInput.closest("form") as HTMLFormElement);
+    });
+
+    const renameToast = await screen.findByRole("status");
+    expect(renameToast).toHaveAttribute("aria-live", "polite");
+    expect(renameToast).toHaveTextContent(/Failed to rename note:/i);
+  });
+
+  it("flushes dirty workspace note and resets via newFile on Home Folder switch without leaking into recentFiles", async () => {
+    vi.mocked(openDialog).mockResolvedValueOnce("/CustomCapyHome");
+    render(<App />);
+
+    const welcomeNoteBtn = await screen.findByRole("button", { name: /^Welcome$/i });
+    await act(async () => {
+      fireEvent.click(welcomeNoteBtn);
+    });
+    await waitFor(() => {
+      expect(screen.getByText("Welcome.md")).toBeInTheDocument();
+    });
+
+    const ed = getMountedEditor();
+    act(() => {
+      ed.chain().focus().insertContent(" Saved before home switch").run();
+    });
+    expect(screen.getByText("●")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTitle("Settings"));
+    fireEvent.click(await screen.findByRole("button", { name: /Settings\s*⌘,/i }));
+
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Choose Folder…" }));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("/CustomCapyHome")).toBeInTheDocument();
+    });
+
+    expect(localStorage.getItem("capyedit-virtual-fs-v1") ?? "").toContain("Saved before home switch");
+    expect(screen.getByText("Untitled")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Recent/i })).not.toBeInTheDocument();
+    expect(localStorage.getItem("capyedit-recent-files")).toBeNull();
+
+    // Open the bootstrapped Welcome note inside /CustomCapyHome, then Reset Default
+    fireEvent.click(screen.getByTitle("Close (Esc)"));
+    const customWelcomeBtn = await screen.findByRole("button", { name: /^Welcome$/i });
+    await act(async () => {
+      fireEvent.click(customWelcomeBtn);
+    });
+    await waitFor(() => {
+      expect(screen.getByText("Welcome.md")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByTitle("Settings"));
+    fireEvent.click(await screen.findByRole("button", { name: /Settings\s*⌘,/i }));
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Reset Default" }));
+    });
+    await waitFor(() => {
+      expect(screen.getByText("/CapyEditHome")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Untitled")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Recent/i })).not.toBeInTheDocument();
+    expect(localStorage.getItem("capyedit-recent-files")).toBeNull();
   });
 });
 

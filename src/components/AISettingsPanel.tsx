@@ -471,7 +471,8 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                           <button
                             type="button"
                             onClick={onChooseHomeFolder}
-                            className="px-3 py-1.5 rounded-lg border border-border bg-bg-primary text-xs font-medium text-text-primary hover:bg-hover-bg transition-colors active:scale-[0.97]"
+                            disabled={!onChooseHomeFolder}
+                            className="px-3 py-1.5 rounded-lg border border-border bg-bg-primary text-xs font-medium text-text-primary hover:bg-hover-bg transition-colors active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none"
                           >
                             Choose Folder…
                           </button>

@@ -11,7 +11,7 @@ import { useTheme } from "./hooks/useTheme";
 import { useFileOps } from "./hooks/useFileOps";
 import { useWorkspace } from "./hooks/useWorkspace";
 import { applyProfileTint, clearProfileTint, type ProfileTint } from "./lib/diaTint";
-import { isPathInsideDir, stripMdExtension, type WorkspaceNote } from "./lib/workspaceFs";
+import { isPathInsideDir, joinPath, stripMdExtension, type WorkspaceNote } from "./lib/workspaceFs";
 import { useWysiwygEditor, type WysiwygEditorUIHandlers } from "./hooks/useWysiwygEditor";
 import { useRecentFiles } from "./hooks/useRecentFiles";
 import { useImagePaste } from "./hooks/useImagePaste";
@@ -48,6 +48,12 @@ import { PresentMode } from "./components/PresentMode";
 import { AnimatedPresence } from "./components/AnimatedPresence";
 import { AIChatSidebar, type AIBackend } from "./components/AIChatSidebar";
 // PDF export is lazy-loaded on demand to keep initial bundle small
+
+function normalizeComparablePath(rawPath: string): string {
+  const slashed = rawPath.replace(/\\/g, "/").trim().replace(/\/{2,}/g, "/");
+  if (slashed === "/" || /^[a-zA-Z]:\/$/.test(slashed)) return slashed;
+  return slashed.replace(/\/+$/, "");
+}
 
 function App() {
   const { theme, setTheme, toggleTheme } = useTheme();
@@ -434,6 +440,12 @@ function App() {
   const writeNoteRef = useRef(workspace.writeNote);
   writeNoteRef.current = workspace.writeNote;
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlightWriteRef = useRef<Promise<void>>(Promise.resolve());
+  const flushInFlightRef = useRef<Promise<boolean> | null>(null);
+  const flushPendingForceRef = useRef(false);
+  const lastFlushedContentRef = useRef<{ path: string; content: string } | null>(null);
+  const deletingTargetRef = useRef<{ type: "note" | "project"; path: string } | null>(null);
+  const selectNoteRequestIdRef = useRef(0);
   const shouldFocusEditorRef = useRef(false);
 
   const isWorkspaceNotePath = useCallback(
@@ -446,6 +458,15 @@ function App() {
     [],
   );
 
+  const isPathBlockedByDelete = useCallback((targetPath: string | null | undefined): boolean => {
+    const target = deletingTargetRef.current;
+    if (!target || !targetPath) return false;
+    if (target.type === "note") {
+      return normalizeComparablePath(targetPath) === target.path;
+    }
+    return isPathInsideDir(targetPath, target.path);
+  }, []);
+
   const clearAutoSaveTimer = useCallback(() => {
     if (autoSaveTimerRef.current !== null) {
       clearTimeout(autoSaveTimerRef.current);
@@ -453,32 +474,116 @@ function App() {
     }
   }, []);
 
-  const flushWorkspaceAutoSave = useCallback(async (): Promise<boolean> => {
-    clearAutoSaveTimer();
-    const { path, content, isDirty } = fileStateRef.current;
-    const currentHome = workspaceHomePathRef.current;
-    if (!path || !isDirty || !currentHome || !isPathInsideDir(path, currentHome)) {
-      return true;
-    }
-    try {
-      await writeNoteRef.current(path, content);
-      if (fileStateRef.current.path === path) {
-        markSaved(content);
+  const runSerializedWrite = useCallback((notePath: string, content: string): Promise<void> => {
+    const nextWrite = inFlightWriteRef.current
+      .catch(() => {})
+      .then(() => writeNoteRef.current(notePath, content));
+    inFlightWriteRef.current = nextWrite;
+    return nextWrite;
+  }, []);
+
+  const flushWorkspaceAutoSave = useCallback(
+    (options?: { force?: boolean }): Promise<boolean> => {
+      clearAutoSaveTimer();
+      if (options?.force) {
+        flushPendingForceRef.current = true;
       }
-      return true;
-    } catch (err) {
-      setNotification({ message: `Failed to save note: ${err}`, kind: "error" });
-      return false;
-    }
-  }, [clearAutoSaveTimer, markSaved]);
+
+      if (flushInFlightRef.current) {
+        return flushInFlightRef.current;
+      }
+
+      const initial = fileStateRef.current;
+      const initialHome = workspaceHomePathRef.current;
+      const inWorkspace = Boolean(
+        initial.path &&
+          initialHome &&
+          isPathInsideDir(initial.path, initialHome) &&
+          !isPathBlockedByDelete(initial.path),
+      );
+      if (!inWorkspace || (!initial.isDirty && !flushPendingForceRef.current)) {
+        flushPendingForceRef.current = false;
+        return Promise.resolve(true);
+      }
+
+      let settledSynchronously = false;
+      let run: Promise<boolean> | null = null;
+      run = (async (): Promise<boolean> => {
+        try {
+          while (true) {
+            const force = flushPendingForceRef.current;
+            flushPendingForceRef.current = false;
+
+            const { path, content, isDirty } = fileStateRef.current;
+            const currentHome = workspaceHomePathRef.current;
+            if (
+              !path ||
+              !currentHome ||
+              !isPathInsideDir(path, currentHome) ||
+              isPathBlockedByDelete(path)
+            ) {
+              return true;
+            }
+            if (!isDirty && !force) {
+              return true;
+            }
+
+            try {
+              await runSerializedWrite(path, content);
+              lastFlushedContentRef.current = { path, content };
+              if (
+                fileStateRef.current.path &&
+                normalizeComparablePath(fileStateRef.current.path) === normalizeComparablePath(path)
+              ) {
+                markSaved(content);
+              }
+            } catch (err) {
+              setNotification({ message: `Failed to save note: ${err}`, kind: "error" });
+              return false;
+            }
+
+            const after = fileStateRef.current;
+            const afterHome = workspaceHomePathRef.current;
+            const stillSameNote = Boolean(
+              after.path &&
+                normalizeComparablePath(after.path) === normalizeComparablePath(path) &&
+                afterHome &&
+                isPathInsideDir(after.path, afterHome) &&
+                !isPathBlockedByDelete(after.path),
+            );
+            const hasMoreEdits = stillSameNote && after.content !== content;
+            if (!hasMoreEdits && !flushPendingForceRef.current) {
+              return true;
+            }
+          }
+        } finally {
+          settledSynchronously = true;
+          if (flushInFlightRef.current === run) {
+            flushInFlightRef.current = null;
+          }
+          flushPendingForceRef.current = false;
+        }
+      })();
+
+      if (!settledSynchronously) {
+        flushInFlightRef.current = run;
+      }
+      return run;
+    },
+    [clearAutoSaveTimer, isPathBlockedByDelete, markSaved, runSerializedWrite],
+  );
 
   const prepareForDocumentSwitch = useCallback(
     async (confirmMessage: string): Promise<boolean> => {
       const current = fileStateRef.current;
-      if (!current.isDirty) return true;
       if (isWorkspaceNotePath(current.path)) {
+        if (!current.isDirty && !flushInFlightRef.current && autoSaveTimerRef.current === null) {
+          await inFlightWriteRef.current.catch(() => {});
+          return true;
+        }
         return flushWorkspaceAutoSave();
       }
+      if (!current.isDirty) return true;
       return confirm(confirmMessage, { title: "Unsaved Changes", kind: "warning" });
     },
     [flushWorkspaceAutoSave, isWorkspaceNotePath],
@@ -491,7 +596,8 @@ function App() {
       !fileState.path ||
       !fileState.isDirty ||
       !workspace.homePath ||
-      !isPathInsideDir(fileState.path, workspace.homePath)
+      !isPathInsideDir(fileState.path, workspace.homePath) ||
+      isPathBlockedByDelete(fileState.path)
     ) {
       return;
     }
@@ -502,22 +608,16 @@ function App() {
       const latest = fileStateRef.current;
       const currentHome = workspaceHomePathRef.current;
       if (
-        latest.path !== targetPath ||
+        !latest.path ||
+        normalizeComparablePath(latest.path) !== normalizeComparablePath(targetPath) ||
         !latest.isDirty ||
         !currentHome ||
-        !isPathInsideDir(latest.path, currentHome)
+        !isPathInsideDir(latest.path, currentHome) ||
+        isPathBlockedByDelete(latest.path)
       ) {
         return;
       }
-      void writeNoteRef.current(latest.path, latest.content)
-        .then(() => {
-          if (fileStateRef.current.path === latest.path) {
-            markSaved(latest.content);
-          }
-        })
-        .catch((err) => {
-          setNotification({ message: `Failed to auto-save note: ${err}`, kind: "error" });
-        });
+      void flushWorkspaceAutoSave();
     }, 800);
 
     return () => {
@@ -529,7 +629,8 @@ function App() {
     fileState.isDirty,
     workspace.homePath,
     clearAutoSaveTimer,
-    markSaved,
+    flushWorkspaceAutoSave,
+    isPathBlockedByDelete,
   ]);
 
   // Compute file directory for image path resolution (memoized)
@@ -572,22 +673,41 @@ function App() {
   useEffect(() => {
     const appWindow = getCurrentWebviewWindow();
     const unlisten = appWindow.onCloseRequested(async (event) => {
-      if (!fileStateRef.current.isDirty) return;
-      if (isWorkspaceNotePath(fileStateRef.current.path)) {
-        await flushWorkspaceAutoSave();
-      }
-      if (fileStateRef.current.isDirty) {
-        const confirmed = await confirm(
-          "You have unsaved changes. Close anyway?",
-          { title: "Unsaved Changes", kind: "warning" },
-        );
-        if (!confirmed) {
-          event.preventDefault();
+      const snapshot = fileStateRef.current;
+      if (isWorkspaceNotePath(snapshot.path)) {
+        if (!snapshot.isDirty && !flushInFlightRef.current && autoSaveTimerRef.current === null) {
+          await inFlightWriteRef.current.catch(() => {});
+          return;
         }
-        // If confirmed, don't prevent default — Tauri auto-destroys the window
+        const flushed = await flushWorkspaceAutoSave();
+        const latest = fileStateRef.current;
+        const lastFlushed = lastFlushedContentRef.current;
+        const matchesSnapshotOrFlushed = Boolean(
+          latest.path &&
+            snapshot.path &&
+            normalizeComparablePath(latest.path) === normalizeComparablePath(snapshot.path) &&
+            (latest.content === snapshot.content ||
+              (lastFlushed &&
+                normalizeComparablePath(lastFlushed.path) === normalizeComparablePath(latest.path) &&
+                lastFlushed.content === latest.content)),
+        );
+        if (flushed && matchesSnapshotOrFlushed) {
+          return;
+        }
+      } else if (!snapshot.isDirty) {
+        return;
       }
+
+      const confirmed = await confirm(
+        "You have unsaved changes. Close anyway?",
+        { title: "Unsaved Changes", kind: "warning" },
+      );
+      if (!confirmed) {
+        event?.preventDefault();
+      }
+      // If confirmed, don't prevent default — Tauri auto-destroys the window
     });
-    return () => { unlisten.then((fn) => fn()); };
+    return () => { void unlisten.then((fn) => fn()); };
   }, [flushWorkspaceAutoSave, isWorkspaceNotePath]);
 
   // Auto-dismiss notification toasts
@@ -627,6 +747,7 @@ function App() {
         "You have unsaved changes. Open another file anyway?",
       );
       if (!ok) return;
+      selectNoteRequestIdRef.current += 1;
       try {
         await loadFile(path);
       } catch (err) {
@@ -641,6 +762,7 @@ function App() {
       "You have unsaved changes. Open another file anyway?",
     );
     if (!ok) return;
+    selectNoteRequestIdRef.current += 1;
     try {
       await openFile();
     } catch (err) {
@@ -655,23 +777,10 @@ function App() {
   // with unsaved changes that reference images, those images would be deleted
   // as "orphaned." To prevent this, we skip GC when multiple windows are open.
   const handleSaveFile = useCallback(async () => {
-    clearAutoSaveTimer();
     const latest = fileStateRef.current;
     const currentHome = workspaceHomePathRef.current;
-    const inWorkspace = Boolean(
-      latest.path && currentHome && isPathInsideDir(latest.path, currentHome),
-    );
-    const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-
-    if (inWorkspace && latest.path && !isTauri) {
-      try {
-        await writeNoteRef.current(latest.path, latest.content);
-        if (fileStateRef.current.path === latest.path) {
-          markSaved(latest.content);
-        }
-      } catch (err) {
-        setNotification({ message: `Failed to save note: ${err}`, kind: "error" });
-      }
+    if (latest.path && currentHome && isPathInsideDir(latest.path, currentHome)) {
+      await flushWorkspaceAutoSave({ force: true });
       return;
     }
 
@@ -684,7 +793,7 @@ function App() {
       skipGC = true;
     }
     await saveFile({ skipGC });
-  }, [clearAutoSaveTimer, markSaved, saveFile]);
+  }, [flushWorkspaceAutoSave, saveFile]);
 
   const handleSaveFileAs = useCallback(async () => {
     let skipGC = false;
@@ -949,6 +1058,7 @@ function App() {
       );
       if (!ok) return;
 
+      selectNoteRequestIdRef.current += 1;
       if (workspaceHomePathRef.current) {
         try {
           const created = await workspace.createNote(projectName);
@@ -974,21 +1084,33 @@ function App() {
   // ── Dia CapyEditHome workspace sidebar handlers ──
   const handleSelectWorkspaceNote = useCallback(
     async (note: WorkspaceNote) => {
-      if (fileStateRef.current.path === note.path) {
-        void workspace.setActiveProject(note.projectName);
+      const requestId = ++selectNoteRequestIdRef.current;
+      const currentPath = fileStateRef.current.path;
+      if (
+        currentPath &&
+        normalizeComparablePath(currentPath) === normalizeComparablePath(note.path)
+      ) {
+        try {
+          await workspace.setActiveProject(note.projectName);
+        } catch (err) {
+          setNotification({ message: `Failed to select project: ${err}`, kind: "error" });
+        }
         return;
       }
       const ok = await prepareForDocumentSwitch(
         "You have unsaved changes. Open another note anyway?",
       );
-      if (!ok) return;
+      if (!ok || selectNoteRequestIdRef.current !== requestId) return;
 
       try {
         const content = await workspace.readNote(note.path);
+        if (selectNoteRequestIdRef.current !== requestId) return;
         openCreatedFile(note.path, note.name, content);
-        void workspace.setActiveProject(note.projectName);
+        await workspace.setActiveProject(note.projectName);
       } catch (err) {
-        setNotification({ message: `Failed to open note: ${err}`, kind: "error" });
+        if (selectNoteRequestIdRef.current === requestId) {
+          setNotification({ message: `Failed to open note: ${err}`, kind: "error" });
+        }
       }
     },
     [openCreatedFile, prepareForDocumentSwitch, workspace.readNote, workspace.setActiveProject],
@@ -996,13 +1118,16 @@ function App() {
 
   const handleRenameWorkspaceNote = useCallback(
     async (notePath: string, newName: string) => {
-      const ok = await flushWorkspaceAutoSave();
-      if (!ok) return;
+      const flushed = await flushWorkspaceAutoSave();
+      if (!flushed) return;
+      await inFlightWriteRef.current.catch(() => {});
       try {
         const res = await workspace.renameNote(notePath, newName);
+        const currentPath = fileStateRef.current.path;
         if (
-          fileStateRef.current.path === notePath ||
-          fileStateRef.current.path === res.oldPath
+          currentPath &&
+          (normalizeComparablePath(currentPath) === normalizeComparablePath(notePath) ||
+            normalizeComparablePath(currentPath) === normalizeComparablePath(res.oldPath))
         ) {
           updateFileLocation(res.newPath, res.newName);
         }
@@ -1015,22 +1140,39 @@ function App() {
 
   const handleDeleteWorkspaceNote = useCallback(
     async (notePath: string) => {
-      const ok = await flushWorkspaceAutoSave();
-      if (!ok) return;
+      const normalizedTarget = normalizeComparablePath(notePath);
+      const currentPath = fileStateRef.current.path;
+      const isCurrentOpen = Boolean(
+        currentPath && normalizeComparablePath(currentPath) === normalizedTarget,
+      );
 
-      const isCurrentOpen = fileStateRef.current.path === notePath;
       let nextNote: WorkspaceNote | null = null;
       if (isCurrentOpen) {
+        clearAutoSaveTimer();
+        deletingTargetRef.current = { type: "note", path: normalizedTarget };
+        selectNoteRequestIdRef.current += 1;
+        await inFlightWriteRef.current.catch(() => {});
+        if (flushInFlightRef.current) {
+          await flushInFlightRef.current.catch(() => false);
+        }
+
         for (const proj of workspace.projects) {
-          const idx = proj.notes.findIndex((n) => n.path === notePath);
+          const idx = proj.notes.findIndex(
+            (n) => normalizeComparablePath(n.path) === normalizedTarget,
+          );
           if (idx !== -1) {
-            const remaining = proj.notes.filter((n) => n.path !== notePath);
+            const remaining = proj.notes.filter(
+              (n) => normalizeComparablePath(n.path) !== normalizedTarget,
+            );
             if (remaining.length > 0) {
               nextNote = remaining[Math.min(idx, remaining.length - 1)];
             }
             break;
           }
         }
+      } else {
+        const flushed = await flushWorkspaceAutoSave();
+        if (!flushed) return;
       }
 
       try {
@@ -1045,9 +1187,14 @@ function App() {
         }
       } catch (err) {
         setNotification({ message: `Failed to delete note: ${err}`, kind: "error" });
+      } finally {
+        if (isCurrentOpen && deletingTargetRef.current?.path === normalizedTarget) {
+          deletingTargetRef.current = null;
+        }
       }
     },
     [
+      clearAutoSaveTimer,
       flushWorkspaceAutoSave,
       newFile,
       openCreatedFile,
@@ -1059,13 +1206,16 @@ function App() {
 
   const handleMoveWorkspaceNote = useCallback(
     async (note: WorkspaceNote, targetProjectName: string) => {
-      const ok = await flushWorkspaceAutoSave();
-      if (!ok) return;
+      const flushed = await flushWorkspaceAutoSave();
+      if (!flushed) return;
+      await inFlightWriteRef.current.catch(() => {});
       try {
         const res = await workspace.moveNote(note.path, targetProjectName);
+        const currentPath = fileStateRef.current.path;
         if (
-          fileStateRef.current.path === note.path ||
-          fileStateRef.current.path === res.oldPath
+          currentPath &&
+          (normalizeComparablePath(currentPath) === normalizeComparablePath(note.path) ||
+            normalizeComparablePath(currentPath) === normalizeComparablePath(res.oldPath))
         ) {
           updateFileLocation(res.newPath, res.newName);
         }
@@ -1093,8 +1243,9 @@ function App() {
 
   const handleRenameWorkspaceProject = useCallback(
     async (oldName: string, newName: string) => {
-      const ok = await flushWorkspaceAutoSave();
-      if (!ok) return;
+      const flushed = await flushWorkspaceAutoSave();
+      if (!flushed) return;
+      await inFlightWriteRef.current.catch(() => {});
       try {
         const res = await workspace.renameProject(oldName, newName);
         const currentPath = fileStateRef.current.path;
@@ -1103,11 +1254,13 @@ function App() {
           res.oldName !== res.newName &&
           isPathInsideDir(currentPath, res.oldPath)
         ) {
-          const normCurrent = currentPath.replace(/\\/g, "/");
-          const normOldDir = res.oldPath.replace(/\\/g, "/").replace(/\/+$/, "");
-          const normNewDir = res.newPath.replace(/\\/g, "/").replace(/\/+$/, "");
-          const relativeSuffix = normCurrent.slice(normOldDir.length);
-          updateFileLocation(`${normNewDir}${relativeSuffix}`, fileStateRef.current.name);
+          const normCurrent = normalizeComparablePath(currentPath);
+          const normOldDir = normalizeComparablePath(res.oldPath);
+          const relativeSuffix = normCurrent.slice(normOldDir.length).replace(/^\/+/, "");
+          const updatedPath = relativeSuffix
+            ? joinPath(res.newPath, relativeSuffix)
+            : joinPath(res.newPath, fileStateRef.current.name);
+          updateFileLocation(updatedPath, fileStateRef.current.name);
         }
       } catch (err) {
         setNotification({ message: `Failed to rename project: ${err}`, kind: "error" });
@@ -1118,44 +1271,134 @@ function App() {
 
   const handleDeleteWorkspaceProject = useCallback(
     async (projectName: string) => {
-      const ok = await flushWorkspaceAutoSave();
-      if (!ok) return;
       const targetProj = workspace.projects.find((p) => p.name === projectName);
+      const targetProjPath =
+        targetProj?.path ??
+        (workspaceHomePathRef.current ? joinPath(workspaceHomePathRef.current, projectName) : null);
+      const currentPath = fileStateRef.current.path;
+      const isInsideDeletedProject = Boolean(
+        currentPath && targetProjPath && isPathInsideDir(currentPath, targetProjPath),
+      );
+      const normalizedProjPath = targetProjPath ? normalizeComparablePath(targetProjPath) : null;
+
+      if (isInsideDeletedProject && normalizedProjPath) {
+        clearAutoSaveTimer();
+        deletingTargetRef.current = { type: "project", path: normalizedProjPath };
+        selectNoteRequestIdRef.current += 1;
+        await inFlightWriteRef.current.catch(() => {});
+        if (flushInFlightRef.current) {
+          await flushInFlightRef.current.catch(() => false);
+        }
+      } else {
+        const flushed = await flushWorkspaceAutoSave();
+        if (!flushed) return;
+      }
+
       try {
         await workspace.deleteProject(projectName);
-        const currentPath = fileStateRef.current.path;
-        if (currentPath && targetProj && isPathInsideDir(currentPath, targetProj.path)) {
+        if (isInsideDeletedProject) {
           newFile();
         }
       } catch (err) {
         setNotification({ message: `Failed to delete project: ${err}`, kind: "error" });
+      } finally {
+        if (isInsideDeletedProject && deletingTargetRef.current?.path === normalizedProjPath) {
+          deletingTargetRef.current = null;
+        }
       }
     },
-    [flushWorkspaceAutoSave, newFile, workspace.deleteProject, workspace.projects],
+    [clearAutoSaveTimer, flushWorkspaceAutoSave, newFile, workspace.deleteProject, workspace.projects],
+  );
+
+  const handleSelectProject = useCallback(
+    async (projectName: string) => {
+      try {
+        await workspace.setActiveProject(projectName);
+      } catch (err) {
+        setNotification({ message: `Failed to select project: ${err}`, kind: "error" });
+      }
+    },
+    [workspace.setActiveProject],
+  );
+
+  const handleToggleProjectCollapsed = useCallback(
+    async (projectName: string) => {
+      try {
+        await workspace.toggleProjectCollapsed(projectName);
+      } catch (err) {
+        setNotification({ message: `Failed to toggle project: ${err}`, kind: "error" });
+      }
+    },
+    [workspace.toggleProjectCollapsed],
   );
 
   const handleSwitchProfile = useCallback(
     async (profileId: string) => {
-      await flushWorkspaceAutoSave();
-      await workspace.switchProfile(profileId);
+      const flushed = await flushWorkspaceAutoSave();
+      if (!flushed) return;
+      try {
+        await workspace.switchProfile(profileId);
+      } catch (err) {
+        setNotification({ message: `Failed to switch profile: ${err}`, kind: "error" });
+      }
     },
     [flushWorkspaceAutoSave, workspace.switchProfile],
   );
 
   const handleCreateProfile = useCallback(
     async (input: { name: string; emoji?: string; tint?: ProfileTint }) => {
-      await flushWorkspaceAutoSave();
-      await workspace.createProfile(input);
+      const flushed = await flushWorkspaceAutoSave();
+      if (!flushed) return;
+      try {
+        await workspace.createProfile(input);
+      } catch (err) {
+        setNotification({ message: `Failed to create profile: ${err}`, kind: "error" });
+      }
     },
     [flushWorkspaceAutoSave, workspace.createProfile],
   );
 
+  const handleUpdateProfile = useCallback(
+    async (profileId: string, patch: { name?: string; emoji?: string; tint?: ProfileTint }) => {
+      try {
+        await workspace.updateProfile(profileId, patch);
+      } catch (err) {
+        setNotification({ message: `Failed to update profile: ${err}`, kind: "error" });
+      }
+    },
+    [workspace.updateProfile],
+  );
+
   const handleDeleteProfile = useCallback(
     async (profileId: string) => {
-      await flushWorkspaceAutoSave();
-      return workspace.deleteProfile(profileId);
+      const flushed = await flushWorkspaceAutoSave();
+      if (!flushed) return false;
+      try {
+        return await workspace.deleteProfile(profileId);
+      } catch (err) {
+        setNotification({ message: `Failed to delete profile: ${err}`, kind: "error" });
+        return false;
+      }
     },
     [flushWorkspaceAutoSave, workspace.deleteProfile],
+  );
+
+  const prepareForHomeFolderChange = useCallback(
+    async (confirmMessage: string): Promise<boolean> => {
+      const current = fileStateRef.current;
+      if (isWorkspaceNotePath(current.path)) {
+        const flushed = await flushWorkspaceAutoSave();
+        if (!flushed) return false;
+        selectNoteRequestIdRef.current += 1;
+        newFile();
+        return true;
+      }
+      if (current.isDirty) {
+        return prepareForDocumentSwitch(confirmMessage);
+      }
+      return true;
+    },
+    [flushWorkspaceAutoSave, isWorkspaceNotePath, newFile, prepareForDocumentSwitch],
   );
 
   const handleChooseHomeFolder = useCallback(async () => {
@@ -1166,19 +1409,29 @@ function App() {
         defaultPath: workspaceHomePathRef.current || undefined,
       });
       if (typeof selected === "string" && selected.trim()) {
-        await flushWorkspaceAutoSave();
-        setHomeFolder(selected.trim());
+        const nextHome = selected.trim();
+        const ready = await prepareForHomeFolderChange(
+          "You have unsaved changes. Switch workspace home folder anyway?",
+        );
+        if (!ready) return;
+        setHomeFolder(nextHome);
       }
     } catch (err) {
       setNotification({ message: `Failed to choose home folder: ${err}`, kind: "error" });
     }
-  }, [flushWorkspaceAutoSave, setHomeFolder]);
+  }, [prepareForHomeFolderChange, setHomeFolder]);
 
-  const handleResetHomeFolder = useCallback(() => {
-    void flushWorkspaceAutoSave().then(() => {
+  const handleResetHomeFolder = useCallback(async () => {
+    try {
+      const ready = await prepareForHomeFolderChange(
+        "You have unsaved changes. Reset workspace home folder anyway?",
+      );
+      if (!ready) return;
       setHomeFolder(null);
-    });
-  }, [flushWorkspaceAutoSave, setHomeFolder]);
+    } catch (err) {
+      setNotification({ message: `Failed to reset home folder: ${err}`, kind: "error" });
+    }
+  }, [prepareForHomeFolderChange, setHomeFolder]);
 
   const sidebarWorkspaceProps = useMemo<SidebarWorkspaceProps>(
     () => ({
@@ -1194,11 +1447,11 @@ function App() {
       onSelectTheme: setTheme,
       onSwitchProfile: handleSwitchProfile,
       onCreateProfile: handleCreateProfile,
-      onUpdateProfile: workspace.updateProfile,
+      onUpdateProfile: handleUpdateProfile,
       onDeleteProfile: handleDeleteProfile,
       onChangeTint: workspace.updateActiveProfileTint,
-      onSelectProject: workspace.setActiveProject,
-      onToggleProjectCollapsed: workspace.toggleProjectCollapsed,
+      onSelectProject: handleSelectProject,
+      onToggleProjectCollapsed: handleToggleProjectCollapsed,
       onCreateProject: handleCreateWorkspaceProject,
       onRenameProject: handleRenameWorkspaceProject,
       onDeleteProject: handleDeleteWorkspaceProject,
@@ -1217,15 +1470,15 @@ function App() {
       workspace.activeProjectName,
       workspace.visibleProjects,
       workspace.collapsedProjects,
-      workspace.updateProfile,
       workspace.updateActiveProfileTint,
-      workspace.setActiveProject,
-      workspace.toggleProjectCollapsed,
       theme,
       setTheme,
       handleSwitchProfile,
       handleCreateProfile,
+      handleUpdateProfile,
       handleDeleteProfile,
+      handleSelectProject,
+      handleToggleProjectCollapsed,
       handleCreateWorkspaceProject,
       handleRenameWorkspaceProject,
       handleDeleteWorkspaceProject,
@@ -1971,6 +2224,8 @@ function App() {
 
       {notification && (
         <div
+          role="status"
+          aria-live="polite"
           className={`fixed bottom-4 right-4 glass-pop px-4 py-2 rounded-full text-xs font-medium z-50 flex items-center gap-2.5 animate-toast-in ${
             notification.kind === "error"
               ? "text-red-500"

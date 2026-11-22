@@ -291,6 +291,18 @@ describe("AISettingsPanel General section", () => {
     expect(onResetHomeFolder).toHaveBeenCalledTimes(1);
   });
 
+  it("disables Choose Folder… button when onChooseHomeFolder is omitted", () => {
+    render(
+      <AISettingsPanel
+        {...baseProps}
+        initialCategory="general"
+        homeFolderPath="~/CapyEditHome"
+        onChooseHomeFolder={undefined}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Choose Folder…" })).toBeDisabled();
+  });
+
   it("matches General category when searching workspace keywords", () => {
     render(<AISettingsPanel {...baseProps} initialCategory="general" />);
     const searchInput = screen.getByPlaceholderText("Search");
