@@ -428,6 +428,15 @@ describe("useWorkspace", () => {
     });
     expect(result.current.homePath).toBe("/FastHome");
     expect(result.current.projects.map((p) => p.name)).toEqual(["NewProj"]);
+    expect(result.current.loading).toBe(false);
+
+    // Window focus should trigger a refresh immediately rather than being blocked by the stale /SlowHome load
+    await baseDriver.mkdir("/FastHome/ExternalProj", { recursive: true });
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.projects.map((p) => p.name)).toEqual(["ExternalProj", "NewProj"]);
 
     // Now resolve the stale /SlowHome load — it must NOT clobber /FastHome
     await act(async () => {
@@ -436,7 +445,8 @@ describe("useWorkspace", () => {
     });
 
     expect(result.current.homePath).toBe("/FastHome");
-    expect(result.current.projects.map((p) => p.name)).toEqual(["NewProj"]);
+    expect(result.current.projects.map((p) => p.name)).toEqual(["ExternalProj", "NewProj"]);
+    expect(result.current.loading).toBe(false);
 
     // Schedule tint update and unmount before debounce expires; advancing timers should stay clean
     act(() => {

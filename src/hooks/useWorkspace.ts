@@ -187,7 +187,8 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
   const projectsRef = useRef<WorkspaceProject[]>([]);
   const mountedRef = useRef<boolean>(true);
   const loadIdRef = useRef<number>(0);
-  const pendingNonSilentLoadsRef = useRef<number>(0);
+  const latestNonSilentLoadIdRef = useRef<number>(0);
+  const activeNonSilentLoadIdRef = useRef<number | null>(null);
   const pendingSaveRef = useRef<PendingMetadataSave | null>(null);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
@@ -280,24 +281,23 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
   const loadWorkspaceInternal = useCallback(
     async (opts?: { silent?: boolean; targetCustomHome?: string | null }): Promise<void> => {
       const silent = opts?.silent ?? false;
-      if (silent && pendingNonSilentLoadsRef.current > 0) {
+      if (silent && activeNonSilentLoadIdRef.current !== null) {
         return;
       }
       const requestedCustomHome =
         opts?.targetCustomHome !== undefined ? opts.targetCustomHome : customHomeFolder;
-      const loadId = ++loadIdRef.current;
+      loadIdRef.current += 1;
+      const loadId = loadIdRef.current;
 
       let targetHome = "";
       if (!silent) {
-        pendingNonSilentLoadsRef.current += 1;
+        latestNonSilentLoadIdRef.current = loadId;
+        activeNonSilentLoadIdRef.current = loadId;
+        setLoading(true);
+        setError(null);
       }
 
       try {
-        if (!silent) {
-          setLoading(true);
-          setError(null);
-        }
-
         // Flush any debounced tint write before reading `.capyedit.json` from disk
         await flushPendingMetadataSave();
         if (!mountedRef.current || loadId !== loadIdRef.current) return;
@@ -337,10 +337,12 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
         }
       } finally {
         if (!silent) {
-          pendingNonSilentLoadsRef.current = Math.max(0, pendingNonSilentLoadsRef.current - 1);
-        }
-        if (mountedRef.current && pendingNonSilentLoadsRef.current === 0) {
-          setLoading(false);
+          if (activeNonSilentLoadIdRef.current === loadId) {
+            activeNonSilentLoadIdRef.current = null;
+          }
+          if (mountedRef.current && latestNonSilentLoadIdRef.current === loadId) {
+            setLoading(false);
+          }
         }
       }
     },
@@ -365,7 +367,7 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
 
   useEffect(() => {
     const handleFocus = () => {
-      if (!homePathRef.current || pendingNonSilentLoadsRef.current > 0) return;
+      if (!homePathRef.current || activeNonSilentLoadIdRef.current !== null) return;
       void loadWorkspaceInternal({ silent: true });
     };
     window.addEventListener("focus", handleFocus);
@@ -962,6 +964,7 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
 
       const targetPath = normalizeComparablePath(notePath);
       const now = Date.now();
+      loadIdRef.current += 1;
       commitProjects((prev) =>
         prev.map((proj) => {
           const hasNote = proj.notes.some(
