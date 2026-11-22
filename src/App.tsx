@@ -1443,6 +1443,7 @@ function App() {
         onToggleShowStatusBar={() => setShowStatusBar(!showStatusBar)}
         theme={theme}
         onToggleTheme={toggleTheme}
+        onSelectTheme={setTheme}
         onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
         zenSceneId={zenSceneId}
         onSelectZenScene={handleSelectZenScene}

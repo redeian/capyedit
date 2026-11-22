@@ -81,11 +81,11 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({ open, onClose }: Shor
         onClick={onClose}
       >
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" />
 
       {/* Modal */}
       <div
-        className="relative glass-pop rounded-2xl w-[560px] max-h-[80vh] overflow-y-auto"
+        className="relative glass-pop rounded-[20px] w-[560px] max-h-[80vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -111,7 +111,7 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({ open, onClose }: Shor
                 {group.shortcuts.map((sc) => (
                   <div key={sc.keys} className="flex items-center justify-between">
                     <span className="text-xs text-text-primary">{sc.label}</span>
-                    <kbd className="text-[11px] font-medium text-text-muted bg-black/5 border border-border rounded px-1.5 py-0.5 font-mono">
+                    <kbd className="bg-surface-subtle border border-border rounded-md px-1.5 py-0.5 text-[11px] font-mono text-text-secondary">
                       {sc.keys}
                     </kbd>
                   </div>
@@ -123,7 +123,7 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({ open, onClose }: Shor
 
         {/* Footer hint */}
         <div className="px-5 py-3 border-t border-border text-[11px] text-text-muted">
-          Press <kbd className="font-mono bg-black/5 border border-border rounded px-1 py-0.5">Esc</kbd> or click outside to close
+          Press <kbd className="bg-surface-subtle border border-border rounded-md px-1.5 py-0.5 text-[11px] font-mono text-text-secondary">Esc</kbd> or click outside to close
         </div>
       </div>
     </div>

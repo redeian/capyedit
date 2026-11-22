@@ -13,6 +13,8 @@ import {
   Check,
   Settings,
   Sun,
+  Moon,
+  Leaf,
   Keyboard,
   Volume2,
   VolumeX,
@@ -82,6 +84,7 @@ interface AISettingsPanelProps {
   onSetRecentFilesCount: (n: number) => void;
   theme: Theme;
   onToggleTheme: () => void;
+  onSelectTheme?: (theme: Theme) => void;
   onOpenShortcutsHelp: () => void;
   showStatusBar?: boolean;
   onToggleShowStatusBar?: () => void;
@@ -238,6 +241,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   onSetRecentFilesCount,
   theme,
   onToggleTheme,
+  onSelectTheme,
   onOpenShortcutsHelp,
   showStatusBar = true,
   onToggleShowStatusBar,
@@ -326,69 +330,79 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   const btnPrimaryClass =
     "px-3 py-2 rounded-lg text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1.5 shrink-0 active:scale-[0.97]";
   const btnSecondaryClass =
-    "px-3 py-2 rounded-lg bg-black/5 text-text-muted hover:bg-black/10 hover:text-text-primary text-sm font-medium transition-colors flex items-center justify-center gap-1.5 active:scale-[0.97]";
+    "px-3 py-2 rounded-lg bg-hover-bg text-text-muted hover:bg-active-bg hover:text-text-primary text-sm font-medium transition-colors flex items-center justify-center gap-1.5 active:scale-[0.97]";
 
   return (
     <AnimatedPresence open={open} origin="center">
-      <div className="fixed inset-0 z-50 flex bg-bg-primary">
-        {/* Sidebar */}
-        <aside className="w-60 bg-bg-sidebar border-r border-border flex flex-col shrink-0">
-        <div className="px-4 pt-4 pb-3">
-          <div className="flex items-center justify-between px-1 mb-3">
-            <h2 className="text-lg font-semibold text-text-primary">Settings</h2>
-          </div>
-          <div className="relative">
-            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search"
-              className="w-full pl-8 pr-2 py-1.5 rounded-lg border border-border bg-bg-primary text-text-primary text-xs outline-none focus:border-accent"
-            />
-          </div>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-0.5">
-          {filteredCategories.map((cat) => {
-            const Icon = cat.icon;
-            const active = category === cat.id;
-            return (
-              <button
-                key={cat.id}
-                onClick={() => setCategory(cat.id)}
-                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm text-left transition-colors ${
-                  active
-                    ? "bg-accent/10 text-accent"
-                    : "text-text-primary hover:bg-black/5"
-                }`}
-              >
-                <Icon size={16} />
-                <span>{cat.label}</span>
-                {cat.id === "ollama" && connectionStatus === "connected" && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-green-500" />
-                )}
-                {cat.id === "hermes" && hermesConnectionStatus === "connected" && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-green-500" />
-                )}
-              </button>
-            );
-          })}
-          {filteredCategories.length === 0 && (
-            <p className="px-2.5 py-2 text-xs text-text-muted">No results</p>
-          )}
-        </nav>
-      </aside>
-
-      {/* Main content */}
-      <main className="flex-1 overflow-y-auto relative">
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 p-2 rounded-full text-text-muted hover:bg-black/5 transition-colors active:scale-[0.97]"
-          title="Close (Esc)"
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 backdrop-blur-sm p-4"
+        onClick={onClose}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Settings"
+          className="relative flex w-full max-w-[940px] h-[min(80vh,720px)] rounded-[20px] liquid-glass-panel overflow-hidden shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
         >
-          <X size={18} />
-        </button>
+          {/* Sidebar */}
+          <aside className="w-56 border-r border-border flex flex-col shrink-0 bg-transparent">
+            <div className="px-4 pt-4 pb-3">
+              <div className="flex items-center justify-between px-1 mb-3">
+                <h2 className="text-lg font-semibold text-text-primary">Settings</h2>
+              </div>
+              <div className="relative">
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search"
+                  className="w-full pl-8 pr-2 py-1.5 rounded-lg border border-border bg-surface-subtle text-text-primary text-xs outline-none focus:border-accent"
+                />
+              </div>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-0.5">
+              {filteredCategories.map((cat) => {
+                const Icon = cat.icon;
+                const active = category === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => setCategory(cat.id)}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm text-left transition-colors ${
+                      active
+                        ? "bg-accent-soft text-accent font-medium"
+                        : "text-text-primary hover:bg-hover-bg"
+                    }`}
+                  >
+                    <Icon size={16} />
+                    <span>{cat.label}</span>
+                    {cat.id === "ollama" && connectionStatus === "connected" && (
+                      <span className="ml-auto w-1.5 h-1.5 rounded-full bg-green-500" />
+                    )}
+                    {cat.id === "hermes" && hermesConnectionStatus === "connected" && (
+                      <span className="ml-auto w-1.5 h-1.5 rounded-full bg-green-500" />
+                    )}
+                  </button>
+                );
+              })}
+              {filteredCategories.length === 0 && (
+                <p className="px-2.5 py-2 text-xs text-text-muted">No results</p>
+              )}
+            </nav>
+          </aside>
+
+          {/* Main content */}
+          <main className="flex-1 overflow-y-auto relative bg-bg-primary">
+            <button
+              onClick={onClose}
+              className="absolute top-4 right-4 p-2 rounded-full text-text-muted hover:bg-hover-bg transition-colors active:scale-[0.97]"
+              title="Close (Esc)"
+            >
+              <X size={18} />
+            </button>
 
         <div
           className={`mx-auto px-8 py-8 ${category === "pdf" ? "max-w-5xl" : "max-w-2xl"}`}
@@ -421,7 +435,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                       <button
                         onClick={() => onSetRecentFilesCount(recentFilesCount - 1)}
                         disabled={recentFilesCount <= 1}
-                        className="w-8 h-8 rounded-lg border border-border bg-bg-primary text-text-primary text-lg leading-none hover:bg-black/5 disabled:opacity-30 transition-colors active:scale-[0.97]"
+                        className="w-8 h-8 rounded-lg border border-border bg-bg-primary text-text-primary text-lg leading-none hover:bg-hover-bg disabled:opacity-30 transition-colors active:scale-[0.97]"
                         title="Decrease"
                       >
                         −
@@ -432,7 +446,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                       <button
                         onClick={() => onSetRecentFilesCount(recentFilesCount + 1)}
                         disabled={recentFilesCount >= 20}
-                        className="w-8 h-8 rounded-lg border border-border bg-bg-primary text-text-primary text-lg leading-none hover:bg-black/5 disabled:opacity-30 transition-colors active:scale-[0.97]"
+                        className="w-8 h-8 rounded-lg border border-border bg-bg-primary text-text-primary text-lg leading-none hover:bg-hover-bg disabled:opacity-30 transition-colors active:scale-[0.97]"
                         title="Increase"
                       >
                         +
@@ -475,16 +489,35 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                     <div>
                       <div className="text-sm font-medium text-text-primary">Theme</div>
                       <p className="text-xs text-text-muted mt-0.5">
-                        Switch between the light and green color schemes.
+                        Choose Light, Dark, or Sage appearance.
                       </p>
                     </div>
-                    <button
-                      onClick={onToggleTheme}
-                      className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-bg-primary text-sm text-text-primary hover:bg-black/5 transition-colors active:scale-[0.97] shrink-0"
-                    >
-                      <Sun size={14} className="text-accent" />
-                      <span className="capitalize">{theme}</span>
-                    </button>
+                    <div className="bg-hover-bg rounded-xl p-1 flex items-center gap-1 shrink-0">
+                      {([
+                        { id: "light" as const, label: "Light", icon: Sun },
+                        { id: "dark" as const, label: "Dark", icon: Moon },
+                        { id: "green" as const, label: "Sage", icon: Leaf },
+                      ]).map((opt) => {
+                        const Icon = opt.icon;
+                        const active = theme === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => (onSelectTheme ? onSelectTheme(opt.id) : onToggleTheme())}
+                            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all active:scale-[0.97] ${
+                              active
+                                ? "bg-surface text-text-primary shadow-xs"
+                                : "text-text-muted hover:text-text-primary"
+                            }`}
+                          >
+                            <Icon size={13} className={active ? "text-accent" : ""} />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div className="pt-4 border-t border-border" />
@@ -538,7 +571,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
                           ambientSoundEnabled
                             ? "border-accent/40 bg-accent/10 text-accent"
-                            : "border-border bg-bg-primary text-text-muted hover:bg-black/5"
+                            : "border-border bg-bg-primary text-text-muted hover:bg-hover-bg"
                         }`}
                       >
                         <Waves size={13} />
@@ -573,7 +606,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
                           typingSoundEnabled
                             ? "border-accent/40 bg-accent/10 text-accent"
-                            : "border-border bg-bg-primary text-text-muted hover:bg-black/5"
+                            : "border-border bg-bg-primary text-text-muted hover:bg-hover-bg"
                         }`}
                       >
                         {typingSoundEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
@@ -593,7 +626,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                           Dark overlay level over the video background.
                         </p>
                       </div>
-                      <span className="text-xs font-mono text-text-muted px-2 py-0.5 rounded bg-black/5">
+                      <span className="text-xs font-mono text-text-muted px-2 py-0.5 rounded bg-hover-bg">
                         {zenOverlayDim}%
                       </span>
                     </div>
@@ -619,7 +652,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                           Floating paper sheet opacity and frosted glass blur.
                         </p>
                       </div>
-                      <span className="text-xs font-mono text-text-muted px-2 py-0.5 rounded bg-black/5">
+                      <span className="text-xs font-mono text-text-muted px-2 py-0.5 rounded bg-hover-bg">
                         {zenPaperOpacity}%
                       </span>
                     </div>
@@ -639,7 +672,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                   {/* Keyboard shortcuts */}
                   <button
                     onClick={onOpenShortcutsHelp}
-                    className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl border border-border bg-bg-primary text-left hover:bg-black/5 transition-colors active:scale-[0.99]"
+                    className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl border border-border bg-bg-primary text-left hover:bg-hover-bg transition-colors active:scale-[0.99]"
                   >
                     <Keyboard size={16} className="text-accent" />
                     <span className="text-sm font-medium text-text-primary">Keyboard Shortcuts</span>
@@ -718,7 +751,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                   </SettingRow>
 
                   {connectionStatus === "error" && connectionError && (
-                    <div className="flex items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30 p-3">
+                    <div className="flex items-start gap-2 rounded-xl bg-red-500/10 border border-red-500/25 p-3">
                       <AlertCircle size={16} className="shrink-0 mt-0.5 text-red-500" />
                       <p className="text-xs text-red-500 whitespace-pre-wrap break-words">{connectionError}</p>
                     </div>
@@ -728,7 +761,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
 
                   {/* Web search provider */}
                   <SettingRow label="Web search provider">
-                    <div className="flex gap-1.5 bg-black/5 rounded-lg p-1">
+                    <div className="flex gap-1.5 bg-hover-bg rounded-lg p-1">
                       <button
                         onClick={() => onSetWebSearchProvider("duckduckgo")}
                         className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
@@ -795,7 +828,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                   </li>
                   <li>
                     Pull a model:{" "}
-                    <code className="text-text-primary bg-black/5 px-1 rounded">ollama pull llama3.2</code>
+                    <code className="text-text-primary bg-hover-bg px-1 rounded">ollama pull llama3.2</code>
                   </li>
                   <li>Click Connect above</li>
                   <li>Select text in the editor → the AI edit toolbar appears</li>
@@ -822,7 +855,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
 
                 <div className="p-5 space-y-5">
                   <SettingRow label="Connection Mode">
-                    <div className="flex gap-1.5 bg-black/5 rounded-lg p-1">
+                    <div className="flex gap-1.5 bg-hover-bg rounded-lg p-1">
                       <button
                         onClick={() => {
                           setLocalHermesMode("api");
@@ -990,7 +1023,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                   </SettingRow>
 
                   {hermesConnectionStatus === "error" && hermesConnectionError && (
-                    <div className="flex items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30 p-3">
+                    <div className="flex items-start gap-2 rounded-xl bg-red-500/10 border border-red-500/25 p-3">
                       <AlertCircle size={16} className="shrink-0 mt-0.5 text-red-500" />
                       <p className="text-xs text-red-500 whitespace-pre-wrap break-words">{hermesConnectionError}</p>
                     </div>
@@ -1015,12 +1048,12 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                   {localHermesMode === "api" ? (
                     <li>
                       Run:{" "}
-                      <code className="text-text-primary bg-black/5 px-1 rounded">hermes gateway run</code>
+                      <code className="text-text-primary bg-hover-bg px-1 rounded">hermes gateway run</code>
                     </li>
                   ) : (
                     <li>
                       Configure a provider:{" "}
-                      <code className="text-text-primary bg-black/5 px-1 rounded">hermes model</code>
+                      <code className="text-text-primary bg-hover-bg px-1 rounded">hermes model</code>
                     </li>
                   )}
                   <li>Click Connect/Check above</li>
@@ -1071,7 +1104,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                             className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all ${
                               active
                                 ? "border-accent bg-accent/5 text-accent"
-                                : "border-border bg-bg-primary text-text-primary hover:bg-black/5"
+                                : "border-border bg-bg-primary text-text-primary hover:bg-hover-bg"
                             }`}
                           >
                             <span className="text-sm font-medium">{theme.name}</span>
@@ -1275,7 +1308,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                       Reset theme
                     </button>
                   </div>
-                  <div className="bg-black/[0.03] dark:bg-white/[0.03] p-4 flex justify-center">
+                  <div className="bg-surface-subtle p-4 flex justify-center">
                     <PdfPreview
                       themeStyles={getThemeStylesWithCustom(pdfTheme, pdfCustomSettings)}
                     />
@@ -1289,7 +1322,8 @@ export const AISettingsPanel = memo(function AISettingsPanel({
           )}
         </div>
       </main>
-    </div>
+        </div>
+      </div>
     </AnimatedPresence>
   );
 });

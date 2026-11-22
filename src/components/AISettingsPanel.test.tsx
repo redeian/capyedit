@@ -37,6 +37,7 @@ const baseProps = {
   onSetRecentFilesCount: vi.fn(),
   theme: "light" as const,
   onToggleTheme: vi.fn(),
+  onSelectTheme: vi.fn(),
   onOpenShortcutsHelp: vi.fn(),
 };
 
@@ -125,18 +126,69 @@ describe("AISettingsPanel General section", () => {
     expect(onSet).toHaveBeenCalledWith(4);
   });
 
-  it("toggles the theme", () => {
+  it("selects Light, Dark, or Sage theme via segmented control", () => {
+    const onSelectTheme = vi.fn();
+    render(
+      <AISettingsPanel
+        {...baseProps}
+        initialCategory="general"
+        theme="light"
+        onSelectTheme={onSelectTheme}
+      />,
+    );
+    const lightBtn = screen.getByRole("button", { name: /Light/i });
+    const darkBtn = screen.getByRole("button", { name: /Dark/i });
+    const sageBtn = screen.getByRole("button", { name: /Sage/i });
+
+    expect(lightBtn).toHaveAttribute("aria-pressed", "true");
+    expect(darkBtn).toHaveAttribute("aria-pressed", "false");
+    expect(sageBtn).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(darkBtn);
+    expect(onSelectTheme).toHaveBeenCalledWith("dark");
+    fireEvent.click(sageBtn);
+    expect(onSelectTheme).toHaveBeenCalledWith("green");
+    fireEvent.click(lightBtn);
+    expect(onSelectTheme).toHaveBeenCalledWith("light");
+  });
+
+  it("falls back to onToggleTheme when onSelectTheme is omitted", () => {
     const onToggle = vi.fn();
     render(
       <AISettingsPanel
         {...baseProps}
         initialCategory="general"
         theme="light"
+        onSelectTheme={undefined}
         onToggleTheme={onToggle}
       />,
     );
-    fireEvent.click(screen.getByText("light"));
+    fireEvent.click(screen.getByRole("button", { name: /Dark/i }));
     expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders nothing when closed", () => {
+    const { container } = render(
+      <AISettingsPanel {...baseProps} open={false} initialCategory="general" />,
+    );
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("closes when clicking the backdrop and ignores clicks inside the dialog sheet", () => {
+    const onClose = vi.fn();
+    render(
+      <AISettingsPanel
+        {...baseProps}
+        initialCategory="general"
+        onClose={onClose}
+      />,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Settings" });
+    fireEvent.click(dialog);
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(dialog.parentElement!);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("renders the status bar toggle and reflects showStatusBar", () => {

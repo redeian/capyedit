@@ -26,11 +26,11 @@ export const AboutDialog = memo(function AboutDialog({ open, onClose }: AboutDia
     <AnimatedPresence open={open} origin="center">
       <div className="fixed inset-0 z-[60] flex items-center justify-center" onClick={onClose}>
         {/* Backdrop */}
-        <div className="absolute inset-0 bg-black/40 backdrop-blur-md" />
+        <div className="absolute inset-0 bg-black/30 backdrop-blur-md" />
 
         {/* Apple-style About panel */}
         <div
-          className="relative w-[340px] rounded-[22px] bg-[color:var(--surface)] shadow-2xl shadow-black/30 border border-black/10 overflow-hidden"
+          className="relative w-[340px] rounded-[22px] glass-pop overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Top: app logo + name + version */}
