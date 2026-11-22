@@ -35,10 +35,11 @@ export function ImageView({ node, updateAttributes, selected }: NodeViewProps) {
         title={title || undefined}
         style={width ? { width } : undefined}
         data-size={dataSize || undefined}
+        className="border border-border rounded-[12px]"
         draggable={false}
       />
       <AnimatedPresence open={hovered || selected} origin="top right">
-        <div className="image-size-selector glass-pop-faint" contentEditable={false}>
+        <div className="image-size-selector glass-pop-faint rounded-full" contentEditable={false}>
           {IMAGE_SIZE_OPTIONS.map((opt) => (
             <button
               key={opt.value}

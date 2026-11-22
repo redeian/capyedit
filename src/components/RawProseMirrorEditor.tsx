@@ -76,7 +76,7 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
       editorProps: {
         attributes: {
           class:
-            "prose prose-sm max-w-none focus:outline-none min-h-full px-8 py-6 font-mono text-sm leading-relaxed whitespace-pre",
+            "prose prose-sm max-w-[820px] mx-auto w-full focus:outline-none min-h-full px-10 pt-8 pb-24 font-mono text-[13.5px] leading-[1.7] whitespace-pre",
         },
         handleKeyDown: (view, event) => {
           const mod = event.metaKey || event.ctrlKey;
@@ -182,7 +182,7 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
     return (
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto bg-bg-editor relative"
+        className="flex-1 overflow-auto bg-bg-editor relative"
       >
         <div
           data-testid="raw-zoom-wrapper"

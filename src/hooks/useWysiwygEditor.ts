@@ -115,7 +115,7 @@ export function useWysiwygEditor({
       editorProps: {
         attributes: {
           class:
-            "prose prose-sm max-w-none focus:outline-none min-h-full px-8 py-6",
+            "prose prose-sm max-w-[740px] mx-auto w-full focus:outline-none min-h-full px-12 pt-10 pb-24 bear-prose",
         },
         // ProseMirror's default clipboard serializer joins block nodes with
         // "\n\n" (a blank line between every paragraph), which makes copied

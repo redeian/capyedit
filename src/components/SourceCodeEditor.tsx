@@ -221,7 +221,7 @@ export const SourceCodeEditor = forwardRef<SourceCodeHandle, SourceCodeEditorPro
     );
 
     const sharedClasses =
-      "absolute inset-0 w-full h-full p-4 font-mono text-[13px] leading-relaxed whitespace-pre break-words";
+      "absolute inset-0 w-full h-full px-6 py-5 font-mono text-[13px] leading-relaxed whitespace-pre break-words";
 
     return (
       <div className="flex-1 overflow-hidden bg-bg-editor relative">
