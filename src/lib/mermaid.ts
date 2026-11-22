@@ -1,6 +1,7 @@
 // Lazy-load mermaid only when first diagram is rendered
 let mermaidModule: typeof import("mermaid")["default"] | null = null;
 let initialized = false;
+let initializedTheme: string | null = null;
 
 // Hidden container used for all mermaid renders so it never touches document.body
 let renderContainer: HTMLDivElement | null = null;
@@ -57,6 +58,7 @@ async function getMermaid() {
 // Exported for testing — allows tests to reset module state between runs
 export function __resetMermaidInit(): void {
   initialized = false;
+  initializedTheme = null;
   mermaidModule = null;
   if (renderContainer && renderContainer.parentNode) {
     renderContainer.remove();
@@ -64,7 +66,7 @@ export function __resetMermaidInit(): void {
   renderContainer = null;
 }
 
-type AppTheme = "light" | "green";
+type AppTheme = "light" | "dark" | "green";
 
 /**
  * Modern, clean Apple-like palettes (light-blue nodes, neutral surfaces,
@@ -95,6 +97,28 @@ const THEME_VARIABLES: Record<AppTheme, Record<string, string>> = {
     noteBkgColor: "#FEF3C7",
     noteTextColor: "#78350F",
     noteBorderColor: "#FDE68A",
+  },
+  dark: {
+    background: "#1C1C1F",
+    primaryColor: "#1E2B3C",
+    primaryTextColor: "#F2F2F5",
+    primaryBorderColor: "#3B82F6",
+    secondaryColor: "#26262B",
+    secondaryTextColor: "#E4E4E8",
+    secondaryBorderColor: "#3A3A42",
+    tertiaryColor: "#1F1F24",
+    tertiaryTextColor: "#F2F2F5",
+    tertiaryBorderColor: "#32323A",
+    lineColor: "#787886",
+    textColor: "#F2F2F5",
+    fontSize: "14px",
+    edgeLabelBackground: "#1C1C1F",
+    clusterBkg: "#232328",
+    clusterBorder: "#3A3A42",
+    nodeBorder: "#3B82F6",
+    noteBkgColor: "#332B1A",
+    noteTextColor: "#FDE68A",
+    noteBorderColor: "#854D0E",
   },
   green: {
     background: "#FFFFFF",
@@ -144,10 +168,12 @@ export async function initMermaid(theme: string = "light"): Promise<void> {
   const mermaid = await getMermaid();
   mermaid.initialize(buildInitConfig(theme, true));
   initialized = true;
+  initializedTheme = theme;
 }
 
 export async function reinitMermaid(theme: string): Promise<void> {
   initialized = false;
+  initializedTheme = null;
   await initMermaid(theme);
 }
 
@@ -176,7 +202,11 @@ export async function renderMermaid(
   source: string,
   theme: string = "light",
 ): Promise<MermaidRenderResult> {
-  await initMermaid(theme);
+  if (initialized && initializedTheme !== theme) {
+    await reinitMermaid(theme);
+  } else {
+    await initMermaid(theme);
+  }
   const mermaid = await getMermaid();
   const container = getRenderContainer();
   try {
@@ -214,6 +244,7 @@ export async function renderMermaidForExport(
   initialized = false;
   mermaid.initialize(buildInitConfig(theme, false));
   initialized = true;
+  initializedTheme = theme;
 
   try {
     const { svg } = await mermaid.render(id, source, container);
@@ -227,6 +258,7 @@ export async function renderMermaidForExport(
     initialized = false;
     mermaid.initialize(buildInitConfig(theme, true));
     initialized = true;
+    initializedTheme = theme;
   }
 }
 

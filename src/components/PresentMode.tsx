@@ -3,11 +3,12 @@ import { ChevronLeft, ChevronRight, X, MousePointer } from "lucide-react";
 import { parseSlides } from "../lib/present";
 import { resolveMarkdownImages } from "../lib/imageManager";
 import { renderMermaid, reinitMermaid } from "../lib/mermaid";
+import type { Theme } from "../hooks/useTheme";
 
 
 interface PresentModeProps {
   content: string;
-  theme: "light" | "green";
+  theme: Theme;
   onExit: () => void;
   fileDir?: string | null;
   className?: string;

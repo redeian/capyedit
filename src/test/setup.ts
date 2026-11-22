@@ -33,6 +33,7 @@ vi.mock("@tauri-apps/api/webviewWindow", () => ({
     listen: vi.fn().mockResolvedValue(() => {}),
     onCloseRequested: vi.fn().mockResolvedValue(() => {}),
     setTitle: vi.fn().mockResolvedValue(undefined),
+    setTheme: vi.fn().mockResolvedValue(undefined),
     close: vi.fn().mockResolvedValue(undefined),
   }),
   getAllWebviewWindows: vi.fn().mockResolvedValue([]),

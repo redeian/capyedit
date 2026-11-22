@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
 import PdfPreview from "./PdfPreview";
+import type { Theme } from "../hooks/useTheme";
 import {
   PDF_THEME_OPTIONS,
   PDF_FONT_OPTIONS,
@@ -79,7 +80,7 @@ interface AISettingsPanelProps {
   // General settings
   recentFilesCount: number;
   onSetRecentFilesCount: (n: number) => void;
-  theme: "light" | "green";
+  theme: Theme;
   onToggleTheme: () => void;
   onOpenShortcutsHelp: () => void;
   showStatusBar?: boolean;

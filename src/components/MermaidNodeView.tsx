@@ -24,7 +24,10 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
 
   // Detect theme from the DOM
   const getTheme = useCallback(() => {
-    return document.documentElement.classList.contains("theme-green") ? "green" : "light";
+    const cl = document.documentElement.classList;
+    if (cl.contains("theme-dark")) return "dark";
+    if (cl.contains("theme-green")) return "green";
+    return "light";
   }, []);
 
   // Render the diagram
@@ -244,7 +247,7 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
                   onClick={handleCopyImage}
                   disabled={exporting}
                   title="Copy rendered diagram as PNG (3×)"
-                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-black/[0.05] hover:bg-black/10 text-text-muted hover:text-text-primary transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-hover-bg hover:bg-active-bg text-text-muted hover:text-text-primary transition-colors disabled:opacity-50"
                 >
                   {copied ? (
                     <Check size={11} className="text-green-600" />
@@ -258,14 +261,14 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
                   onClick={handleDownloadImage}
                   disabled={exporting}
                   title="Download rendered diagram as PNG (3×)"
-                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-black/[0.05] hover:bg-black/10 text-text-muted hover:text-text-primary transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-md bg-hover-bg hover:bg-active-bg text-text-muted hover:text-text-primary transition-colors disabled:opacity-50"
                 >
                   <Download size={11} className={exporting ? "animate-pulse" : ""} />
                   {exporting ? "Exporting…" : "Download"}
                 </button>
               </div>
             )}
-            <div className="flex items-center bg-black/[0.05] rounded-lg p-0.5 border border-border/60">
+            <div className="flex items-center bg-hover-bg rounded-lg p-0.5 border border-border/60">
               <button
                 type="button"
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowSource(false); }}
@@ -311,7 +314,7 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
             <div className="flex gap-1.5">
               <button
                 onClick={handleCancel}
-                className="text-[11px] px-3 py-1.5 rounded-md bg-black/[0.05] hover:bg-black/10 text-text-muted transition-colors"
+                className="text-[11px] px-3 py-1.5 rounded-md bg-hover-bg hover:bg-active-bg text-text-muted transition-colors"
               >
                 Cancel
               </button>
@@ -337,7 +340,7 @@ export function MermaidNodeView({ node, editor, selected, getPos }: NodeViewProp
           {/* Error state */}
           {error && !showSource && (
             <div className="p-4 text-center">
-              <div className="text-xs text-red-500 bg-red-50 border border-red-200 rounded-lg p-3 inline-block">
+              <div className="text-xs text-red-500 bg-red-500/10 border border-red-500/25 rounded-lg p-3 inline-block">
                 <p className="font-medium mb-1">Mermaid render error</p>
                 <p className="font-mono text-[11px]">{error}</p>
               </div>

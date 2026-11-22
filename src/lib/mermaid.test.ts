@@ -47,6 +47,20 @@ describe("mermaid", () => {
       );
     });
 
+    it("initializes mermaid with dark theme", async () => {
+      await initMermaid("dark");
+      expect(mockInitialize).toHaveBeenCalledWith(
+        expect.objectContaining({
+          theme: "base",
+          themeVariables: expect.objectContaining({
+            background: "#1C1C1F",
+            primaryColor: "#1E2B3C",
+            textColor: "#F2F2F5",
+          }),
+        }),
+      );
+    });
+
     it("does not re-initialize if already initialized", async () => {
       await initMermaid("light");
       const callCount = mockInitialize.mock.calls.length;
@@ -90,6 +104,24 @@ describe("mermaid", () => {
 
       const result = await renderMermaid("flow-3", "invalid", "light");
       expect(result).toEqual({ svg: null, error: "string error" });
+    });
+
+    it("re-initializes mermaid automatically when theme changes", async () => {
+      mockRender.mockResolvedValue({ svg: "<svg>...</svg>" });
+
+      await renderMermaid("flow-4", "graph TD; A-->B;", "light");
+      await renderMermaid("flow-5", "graph TD; A-->B;", "dark");
+      expect(mockInitialize).toHaveBeenCalledTimes(2);
+      expect(mockInitialize).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          theme: "base",
+          themeVariables: expect.objectContaining({
+            background: "#1C1C1F",
+            primaryColor: "#1E2B3C",
+            textColor: "#F2F2F5",
+          }),
+        }),
+      );
     });
   });
 
