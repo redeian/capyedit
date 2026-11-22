@@ -1,0 +1,516 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { renderHook, act, waitFor } from "@testing-library/react";
+import {
+  createMemoryVirtualFsDriver,
+  type FsDriver,
+  type WorkspaceMetadata,
+} from "../lib/workspaceFs";
+import { DIA_MOOD_PRESETS } from "../lib/diaTint";
+import { useWorkspace } from "./useWorkspace";
+
+describe("useWorkspace", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    delete (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
+  });
+
+  it("initializes workspace on mount with default Personal profile and General project containing Welcome.md", async () => {
+    const driver = createMemoryVirtualFsDriver("ws-init");
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.homePath).toBe("/CapyEditHome");
+    expect(result.current.profiles).toHaveLength(1);
+    expect(result.current.activeProfile?.name).toBe("Personal");
+    expect(result.current.activeProfileId).toBe(result.current.profiles[0].id);
+    expect(result.current.activeProjectName).toBe("General");
+    expect(result.current.projects).toHaveLength(1);
+    expect(result.current.visibleProjects).toHaveLength(1);
+    expect(result.current.visibleProjects[0].name).toBe("General");
+    expect(result.current.visibleProjects[0].notes.map((n) => n.name)).toEqual([
+      "Welcome.md",
+    ]);
+    expect(result.current.totalProjectCount).toBe(1);
+    expect(result.current.totalNoteCount).toBe(1);
+  });
+
+  it("createProfile activates a new profile with custom emoji & tint and updateActiveProfileTint debounces and persists changes", async () => {
+    vi.useFakeTimers();
+    const driver = createMemoryVirtualFsDriver("ws-profiles");
+    const writeSpy = vi.spyOn(driver, "writeTextFile");
+
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver }),
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.loading).toBe(false);
+
+    const peachTint = DIA_MOOD_PRESETS.find((p) => p.id === "peach")!.tint;
+    await act(async () => {
+      await result.current.createProfile({
+        name: "Work",
+        emoji: "💼",
+        tint: peachTint,
+      });
+    });
+
+    expect(result.current.profiles).toHaveLength(2);
+    expect(result.current.activeProfile?.name).toBe("Work");
+    expect(result.current.activeProfile?.emoji).toBe("💼");
+    expect(result.current.activeProfile?.tint).toEqual(peachTint);
+    expect(result.current.visibleProjects).toEqual([]);
+
+    // Update profile metadata directly
+    await act(async () => {
+      await result.current.updateProfile(result.current.activeProfileId, {
+        name: "Studio",
+        emoji: "🎨",
+      });
+    });
+    expect(result.current.activeProfile?.name).toBe("Studio");
+    expect(result.current.activeProfile?.emoji).toBe("🎨");
+
+    writeSpy.mockClear();
+
+    // Simulate rapid 60fps Theme Dial drags
+    act(() => {
+      result.current.updateActiveProfileTint({ hue: 100, saturation: 70, intensity: 40 });
+      result.current.updateActiveProfileTint({ hue: 140, saturation: 75, intensity: 50 });
+      result.current.updateActiveProfileTint({ hue: 264, saturation: 74, intensity: 48 });
+    });
+
+    // React state updates immediately while disk write is debounced
+    expect(result.current.activeProfile?.tint).toEqual({
+      hue: 264,
+      saturation: 74,
+      intensity: 48,
+    });
+    expect(writeSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+
+    expect(writeSpy).toHaveBeenCalledTimes(1);
+    const saved = JSON.parse(
+      await driver.readTextFile("/CapyEditHome/.capyedit.json"),
+    ) as WorkspaceMetadata;
+    const savedStudio = saved.profiles.find((p) => p.id === result.current.activeProfileId);
+    expect(savedStudio?.tint).toEqual({ hue: 264, saturation: 74, intensity: 48 });
+    expect(savedStudio?.name).toBe("Studio");
+  });
+
+  it("deleteProfile removes non-last profile, reassigns its projects safely without deleting disk files, and refuses to delete last profile", async () => {
+    const driver = createMemoryVirtualFsDriver("ws-delete-profile");
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    // Cannot delete the last remaining profile
+    const defaultProfileId = result.current.activeProfileId;
+    let deletedLast = true;
+    await act(async () => {
+      deletedLast = await result.current.deleteProfile(defaultProfileId);
+    });
+    expect(deletedLast).toBe(false);
+    expect(result.current.profiles).toHaveLength(1);
+
+    // Create a second profile with a project and a note
+    let workId = "";
+    await act(async () => {
+      const created = await result.current.createProfile({ name: "Work", emoji: "💼" });
+      workId = created.id;
+      await result.current.createProject("Client Alpha");
+      await result.current.createNote("Client Alpha", {
+        baseName: "Brief",
+        content: "# Client Brief",
+      });
+    });
+
+    expect(result.current.activeProfileId).toBe(workId);
+    expect(result.current.visibleProjects.map((p) => p.name)).toEqual(["Client Alpha"]);
+
+    // Switching back to Personal updates activeProfileId and activeProjectName
+    await act(async () => {
+      await result.current.switchProfile(defaultProfileId);
+    });
+    expect(result.current.activeProfileId).toBe(defaultProfileId);
+    expect(result.current.activeProjectName).toBe("General");
+
+    // Delete Work profile while Personal is active
+    let deletedWork = false;
+    await act(async () => {
+      deletedWork = await result.current.deleteProfile(workId);
+    });
+
+    expect(deletedWork).toBe(true);
+    expect(result.current.profiles).toHaveLength(1);
+    expect(result.current.activeProfileId).toBe(defaultProfileId);
+    // Project was safely reassigned back to Personal and files remain on disk
+    expect(result.current.visibleProjects.map((p) => p.name)).toContain("Client Alpha");
+    expect(await driver.exists("/CapyEditHome/Client Alpha/Brief.md")).toBe(true);
+    expect(await driver.readTextFile("/CapyEditHome/Client Alpha/Brief.md")).toBe(
+      "# Client Brief",
+    );
+  });
+
+  it("createProject, renameProject, toggleProjectCollapsed, setActiveProject, and deleteProject update state and metadata cleanly", async () => {
+    const driver = createMemoryVirtualFsDriver("ws-projects");
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    await act(async () => {
+      const proj = await result.current.createProject("Design");
+      expect(proj.name).toBe("Design");
+    });
+
+    expect(result.current.activeProjectName).toBe("Design");
+    expect(result.current.visibleProjects.map((p) => p.name)).toEqual([
+      "General",
+      "Design",
+    ]);
+
+    // Collapse Design, create a note in it, then rename Design -> Design Lab
+    await act(async () => {
+      await result.current.toggleProjectCollapsed("Design");
+      await result.current.createNote("Design", { baseName: "Specs", content: "v1" });
+    });
+    expect(result.current.collapsedProjects).toContain("Design");
+
+    await act(async () => {
+      const renamed = await result.current.renameProject("Design", "Design Lab");
+      expect(renamed.newName).toBe("Design Lab");
+    });
+
+    expect(result.current.activeProjectName).toBe("Design Lab");
+    expect(result.current.collapsedProjects).toContain("Design Lab");
+    expect(result.current.collapsedProjects).not.toContain("Design");
+    const designLab = result.current.visibleProjects.find((p) => p.name === "Design Lab");
+    expect(designLab?.notes[0].path).toBe("/CapyEditHome/Design Lab/Specs.md");
+    expect(designLab?.notes[0].projectName).toBe("Design Lab");
+
+    await act(async () => {
+      await result.current.setActiveProject("General");
+    });
+    expect(result.current.activeProjectName).toBe("General");
+
+    await act(async () => {
+      await result.current.setActiveProject("Design Lab");
+      await result.current.deleteProject("Design Lab");
+    });
+
+    expect(result.current.visibleProjects.map((p) => p.name)).toEqual(["General"]);
+    expect(result.current.activeProjectName).toBe("General");
+    expect(result.current.collapsedProjects).not.toContain("Design Lab");
+    expect(await driver.exists("/CapyEditHome/Design Lab")).toBe(false);
+  });
+
+  it("createNote, renameNote, readNote, writeNote, and deleteNote manage project notes accurately", async () => {
+    const driver = createMemoryVirtualFsDriver("ws-notes");
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    let note1Path = "";
+    let note2Path = "";
+    await act(async () => {
+      const created1 = await result.current.createNote();
+      note1Path = created1.path;
+      expect(created1).toMatchObject({
+        path: "/CapyEditHome/General/Untitled.md",
+        name: "Untitled.md",
+        content: "",
+        projectName: "General",
+      });
+
+      const created2 = await result.current.createNote("General", {
+        content: "# Second",
+      });
+      note2Path = created2.path;
+      expect(created2).toMatchObject({
+        path: "/CapyEditHome/General/Untitled 2.md",
+        name: "Untitled 2.md",
+        content: "# Second",
+        projectName: "General",
+      });
+    });
+
+    expect(result.current.totalNoteCount).toBe(3);
+
+    await act(async () => {
+      await result.current.writeNote(note1Path, "# Updated Note 1");
+    });
+    expect(await result.current.readNote(note1Path)).toBe("# Updated Note 1");
+
+    let renamedPath = "";
+    await act(async () => {
+      const renamed = await result.current.renameNote(note1Path, "Architecture");
+      renamedPath = renamed.newPath;
+      expect(renamed.newName).toBe("Architecture.md");
+      expect(renamed.title).toBe("Architecture");
+    });
+
+    const general = result.current.projects.find((p) => p.name === "General");
+    expect(general?.notes.map((n) => n.name)).toContain("Architecture.md");
+    expect(general?.notes.map((n) => n.name)).not.toContain("Untitled.md");
+
+    await act(async () => {
+      await result.current.deleteNote(note2Path);
+    });
+
+    expect(result.current.totalNoteCount).toBe(2);
+    expect(await driver.exists(note2Path)).toBe(false);
+    expect(await driver.exists(renamedPath)).toBe(true);
+
+    // Creating a note in a newly created profile with no projects auto-creates a starter project
+    await act(async () => {
+      await result.current.createProfile({ name: "Scratch", emoji: "📝" });
+      const createdInEmptyProfile = await result.current.createNote();
+      expect(createdInEmptyProfile.projectName).toBe("General 2");
+      expect(createdInEmptyProfile.name).toBe("Untitled.md");
+    });
+    expect(result.current.activeProjectName).toBe("General 2");
+    expect(result.current.visibleProjects.map((p) => p.name)).toEqual(["General 2"]);
+  });
+
+  it("moveNote moves a note between projects, updates both projects' note lists, and returns MoveNoteResult", async () => {
+    const driver = createMemoryVirtualFsDriver("ws-move");
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    await act(async () => {
+      await result.current.createProject("Archive");
+      await result.current.setActiveProject("General");
+    });
+
+    let movedResult: Awaited<ReturnType<typeof result.current.moveNote>> | null = null;
+    await act(async () => {
+      movedResult = await result.current.moveNote(
+        "/CapyEditHome/General/Welcome.md",
+        "Archive",
+      );
+    });
+
+    expect(movedResult).toEqual({
+      oldPath: "/CapyEditHome/General/Welcome.md",
+      newPath: "/CapyEditHome/Archive/Welcome.md",
+      newName: "Welcome.md",
+      sourceProject: "General",
+      targetProject: "Archive",
+    });
+
+    const general = result.current.projects.find((p) => p.name === "General");
+    const archive = result.current.projects.find((p) => p.name === "Archive");
+    expect(general?.notes).toEqual([]);
+    expect(archive?.notes.map((n) => n.name)).toEqual(["Welcome.md"]);
+    expect(archive?.notes[0].path).toBe("/CapyEditHome/Archive/Welcome.md");
+    expect(archive?.notes[0].projectName).toBe("Archive");
+  });
+
+  it("reloads workspace when customHomeFolder changes and cancels pending tint timers cleanly without writing stale metadata to new folder", async () => {
+    const driver = createMemoryVirtualFsDriver("ws-switch-home");
+    await driver.mkdir("/CustomHome", { recursive: true });
+    await driver.mkdir("/CustomHome/Research", { recursive: true });
+    await driver.writeTextFile("/CustomHome/Research/Paper.md", "# Research Paper");
+
+    const { result, rerender } = renderHook(
+      ({ customHomeFolder }: { customHomeFolder: string | null }) =>
+        useWorkspace({ customHomeFolder, driver }),
+      { initialProps: { customHomeFolder: null as string | null } },
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(result.current.homePath).toBe("/CapyEditHome");
+
+    // Schedule a debounced tint update in /CapyEditHome right before switching home folder
+    const roseTint = DIA_MOOD_PRESETS.find((p) => p.id === "rose")!.tint;
+    act(() => {
+      result.current.updateActiveProfileTint(roseTint);
+    });
+
+    rerender({ customHomeFolder: "/CustomHome" });
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+      expect(result.current.homePath).toBe("/CustomHome");
+    });
+
+    expect(result.current.projects.map((p) => p.name)).toEqual(["Research"]);
+    expect(result.current.projects[0].notes.map((n) => n.name)).toEqual(["Paper.md"]);
+
+    // Wait longer than the 250ms debounce to verify /CustomHome did NOT receive /CapyEditHome's rose tint
+    await new Promise((resolve) => setTimeout(resolve, 320));
+    const customMeta = JSON.parse(
+      await driver.readTextFile("/CustomHome/.capyedit.json"),
+    ) as WorkspaceMetadata;
+    expect(customMeta.profiles[0].tint).not.toEqual(roseTint);
+
+    // /CapyEditHome should have flushed its rose tint cleanly before switching
+    const defaultMeta = JSON.parse(
+      await driver.readTextFile("/CapyEditHome/.capyedit.json"),
+    ) as WorkspaceMetadata;
+    expect(defaultMeta.profiles[0].tint).toEqual(roseTint);
+  });
+
+  it("ignores stale load results when customHomeFolder changes rapidly and cleans up timers on unmount", async () => {
+    vi.useFakeTimers();
+    const baseDriver = createMemoryVirtualFsDriver("ws-race");
+    let resolveSlowReadDir: (() => void) | null = null;
+    let slowedOnce = false;
+
+    const racyDriver: FsDriver = {
+      ...baseDriver,
+      async readDir(path) {
+        if (path === "/SlowHome" && !slowedOnce) {
+          slowedOnce = true;
+          await new Promise<void>((resolve) => {
+            resolveSlowReadDir = resolve;
+          });
+        }
+        return baseDriver.readDir(path);
+      },
+    };
+
+    await baseDriver.mkdir("/SlowHome/OldProj", { recursive: true });
+    await baseDriver.mkdir("/FastHome/NewProj", { recursive: true });
+
+    const { result, rerender, unmount } = renderHook(
+      ({ customHomeFolder }: { customHomeFolder: string | null }) =>
+        useWorkspace({ customHomeFolder, driver: racyDriver }),
+      { initialProps: { customHomeFolder: "/SlowHome" as string | null } },
+    );
+
+    // Let async mkdir/exists finish up to readDir
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Switch rapidly to /FastHome before /SlowHome finishes
+    rerender({ customHomeFolder: "/FastHome" });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.homePath).toBe("/FastHome");
+    expect(result.current.projects.map((p) => p.name)).toEqual(["NewProj"]);
+
+    // Now resolve the stale /SlowHome load — it must NOT clobber /FastHome
+    await act(async () => {
+      resolveSlowReadDir?.();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(result.current.homePath).toBe("/FastHome");
+    expect(result.current.projects.map((p) => p.name)).toEqual(["NewProj"]);
+
+    // Schedule tint update and unmount before debounce expires; advancing timers should stay clean
+    act(() => {
+      result.current.updateActiveProfileTint({ hue: 120, saturation: 70, intensity: 45 });
+    });
+    unmount();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(500);
+    });
+  });
+
+  it("refreshes workspace silently on window focus without clobbering active profile or project selection", async () => {
+    const driver = createMemoryVirtualFsDriver("ws-focus");
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    // Create second profile with two projects and select the second project
+    let studyId = "";
+    await act(async () => {
+      const created = await result.current.createProfile({ name: "Study", emoji: "📚" });
+      studyId = created.id;
+      await result.current.createProject("Physics");
+      await result.current.createProject("Biology");
+      await result.current.setActiveProject("Biology");
+    });
+
+    expect(result.current.activeProfileId).toBe(studyId);
+    expect(result.current.activeProjectName).toBe("Biology");
+
+    // Simulate external folder & note added in Finder
+    await driver.mkdir("/CapyEditHome/ExternalInbox", { recursive: true });
+    await driver.writeTextFile("/CapyEditHome/ExternalInbox/Idea.md", "# Idea");
+
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    // Silent refresh should not flip loading back to true and should discover ExternalInbox
+    expect(result.current.loading).toBe(false);
+
+    await waitFor(() => {
+      expect(result.current.projects.map((p) => p.name)).toContain("ExternalInbox");
+    });
+
+    expect(result.current.activeProfileId).toBe(studyId);
+    expect(result.current.activeProjectName).toBe("Biology");
+    const inbox = result.current.projects.find((p) => p.name === "ExternalInbox");
+    expect(inbox?.notes.map((n) => n.name)).toEqual(["Idea.md"]);
+  });
+
+  it("surfaces initialization errors cleanly when workspace folder fails to load", async () => {
+    const baseDriver = createMemoryVirtualFsDriver("ws-error");
+    const failingDriver: FsDriver = {
+      ...baseDriver,
+      async readDir() {
+        throw new Error("Permission denied");
+      },
+    };
+
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: "/LockedFolder", driver: failingDriver }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    expect(result.current.error).toBe("Permission denied");
+    expect(result.current.projects).toEqual([]);
+  });
+});
