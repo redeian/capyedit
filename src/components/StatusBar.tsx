@@ -37,7 +37,7 @@ export const StatusBar = memo(function StatusBar({
   return (
     <footer
       data-testid="status-bar"
-      className="h-6 border-t border-border bg-bg-sidebar/95 text-[11px] text-text-muted flex items-center justify-between px-3 select-none shrink-0 z-20"
+      className="h-7 bg-bg-chrome text-[11px] text-text-muted flex items-center justify-between px-4 select-none shrink-0 z-20"
     >
       {/* Document Stats (Left) */}
       <div data-testid="status-bar-stats" className="font-mono tracking-tight text-text-muted truncate">
@@ -52,7 +52,7 @@ export const StatusBar = memo(function StatusBar({
           aria-label="Zoom out"
           onClick={onZoomOut}
           disabled={zoom <= 50}
-          className="p-0.5 rounded text-text-muted hover:text-text-primary hover:bg-black/5 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+          className="p-1 rounded-full text-text-muted hover:text-text-primary hover:bg-hover-bg disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
           title="Zoom out (⌘-)"
         >
           <Minus size={11} strokeWidth={2.5} />
@@ -67,7 +67,7 @@ export const StatusBar = memo(function StatusBar({
           step={5}
           value={zoom}
           onChange={(e) => onZoomChange(Number(e.target.value))}
-          className="w-20 md:w-28 h-1 bg-border rounded-lg appearance-none cursor-pointer accent-accent"
+          className="w-20 md:w-28 macos-range"
           title={`Zoom: ${zoom}%`}
         />
 
@@ -77,7 +77,7 @@ export const StatusBar = memo(function StatusBar({
           aria-label="Zoom in"
           onClick={onZoomIn}
           disabled={zoom >= 200}
-          className="p-0.5 rounded text-text-muted hover:text-text-primary hover:bg-black/5 disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+          className="p-1 rounded-full text-text-muted hover:text-text-primary hover:bg-hover-bg disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
           title="Zoom in (⌘+)"
         >
           <Plus size={11} strokeWidth={2.5} />
@@ -87,7 +87,7 @@ export const StatusBar = memo(function StatusBar({
           type="button"
           data-testid="zoom-reset-btn"
           onClick={onResetZoom}
-          className="w-10 text-right font-mono hover:text-text-primary hover:underline cursor-pointer ml-0.5"
+          className="min-w-[2.75rem] px-1.5 py-0.5 rounded-full text-center font-mono tabular-nums hover:text-text-primary hover:bg-hover-bg transition-colors cursor-pointer"
           title="Reset zoom to 100% (⌘0)"
         >
           {zoom}%

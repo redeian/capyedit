@@ -45,7 +45,7 @@ function MenuPanel({ position, setPosition, editor, onClose }: MenuPanelProps) {
   return (
     <div
       data-testid="table-context-menu"
-      className="fixed z-50 w-48 py-1 rounded-lg glass-pop text-sm"
+      className="fixed z-50 w-48 py-1.5 px-1 rounded-2xl glass-pop text-sm"
       style={{ top: position.y, left: position.x }}
       contentEditable={false}
     >

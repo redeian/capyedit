@@ -689,15 +689,15 @@ export const AIChatSidebar = memo(function AIChatSidebar({
   };
 
   return (
-    <div className="flex flex-col h-full bg-bg-sidebar select-none">
+    <div className="flex flex-col h-full bg-transparent select-none">
       {/* Top Header */}
-      <div className="px-3.5 py-2.5 border-b border-border flex items-center justify-between gap-2 bg-bg-primary/50 shrink-0">
+      <div className="px-3.5 py-2.5 border-b border-border flex items-center justify-between gap-2 shrink-0">
         {/* Backend switcher */}
-        <div className="flex items-center p-0.5 rounded-lg bg-black/5 border border-border/60">
+        <div className="flex items-center p-0.5 rounded-full bg-hover-bg border border-border">
           <button
             onClick={() => onSelectBackend("ollama")}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-              backend === "ollama" ? "bg-bg-primary text-text-primary shadow-xs" : "text-text-muted hover:text-text-primary"
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+              backend === "ollama" ? "bg-surface text-text-primary shadow-xs" : "text-text-muted hover:text-text-primary"
             }`}
           >
             <Sparkles size={13} className={backend === "ollama" ? "text-accent" : ""} />
@@ -705,8 +705,8 @@ export const AIChatSidebar = memo(function AIChatSidebar({
           </button>
           <button
             onClick={() => onSelectBackend("hermes")}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-              backend === "hermes" ? "bg-bg-primary text-text-primary shadow-xs" : "text-text-muted hover:text-text-primary"
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+              backend === "hermes" ? "bg-surface text-text-primary shadow-xs" : "text-text-muted hover:text-text-primary"
             }`}
           >
             <Bot size={13} className={backend === "hermes" ? "text-accent" : ""} />
@@ -723,7 +723,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
                 ? onSelectOllamaModel(e.target.value)
                 : onSelectHermesModel(e.target.value)
             }
-            className="px-2 py-1 rounded border border-border bg-bg-primary text-[11px] font-medium text-text-primary outline-none max-w-[110px] truncate cursor-pointer"
+            className="px-2 py-1 rounded-lg border border-border bg-surface-subtle text-[11px] font-medium text-text-primary outline-none max-w-[110px] truncate cursor-pointer"
           >
             {(backend === "ollama" ? ollamaModels : hermesModels).map((m) => (
               <option key={m} value={m}>
@@ -735,8 +735,8 @@ export const AIChatSidebar = memo(function AIChatSidebar({
           {backend === "ollama" && (
             <button
               onClick={onToggleWebSearch}
-              className={`p-1.5 rounded transition-colors cursor-pointer ${
-                webSearchEnabled ? "text-accent bg-accent/10" : "text-text-muted hover:bg-black/5"
+              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                webSearchEnabled ? "text-accent bg-accent-soft" : "text-text-muted hover:bg-hover-bg"
               }`}
               title={`Web search: ${webSearchEnabled ? "Enabled" : "Disabled"}`}
             >
@@ -761,7 +761,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
           {/* New Chat / Clear buttons */}
           <button
             onClick={handleClearHistory}
-            className="p-1.5 rounded text-text-muted hover:bg-black/5 hover:text-text-primary transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-text-muted hover:bg-hover-bg hover:text-text-primary transition-colors cursor-pointer"
             title="New chat / Clear conversation"
           >
             <Plus size={14} />
@@ -769,7 +769,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
 
           <button
             onClick={onOpenSettings}
-            className="p-1.5 rounded text-text-muted hover:bg-black/5 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-text-muted hover:bg-hover-bg hover:text-text-primary transition-colors cursor-pointer"
             title="AI Settings"
           >
             <Settings size={14} />
@@ -777,7 +777,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded text-text-muted hover:bg-black/5 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-text-muted hover:bg-hover-bg hover:text-text-primary transition-colors cursor-pointer"
             title="Close sidebar"
           >
             <X size={14} />
@@ -789,7 +789,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         {messages.length === 0 && !effectiveIsGenerating && (
           <div className="py-6 px-2 flex flex-col items-center text-center">
-            <div className="w-10 h-10 rounded-2xl bg-accent/10 text-accent flex items-center justify-center mb-3">
+            <div className="w-10 h-10 rounded-2xl bg-accent-soft text-accent flex items-center justify-center mb-3">
               {backend === "ollama" ? <Sparkles size={20} /> : <Bot size={20} />}
             </div>
             <h3 className="text-sm font-semibold text-text-primary">
@@ -804,7 +804,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
                 <button
                   key={qp}
                   onClick={() => handleSend(qp)}
-                  className="w-full text-left px-3 py-2 rounded-lg border border-border/70 bg-bg-primary text-xs text-text-secondary hover:border-accent/40 hover:text-accent transition-colors cursor-pointer"
+                  className="w-full text-left px-3 py-2 rounded-xl border border-border bg-surface/80 hover:bg-surface text-xs text-text-secondary hover:border-accent/40 hover:text-accent transition-colors cursor-pointer"
                 >
                   {qp}
                 </button>
@@ -819,12 +819,12 @@ export const AIChatSidebar = memo(function AIChatSidebar({
             className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
           >
             {msg.role === "user" ? (
-              <div className="rounded-xl px-3.5 py-2.5 text-xs max-w-[92%] break-words whitespace-pre-wrap select-text bg-accent text-white">
+              <div className="rounded-2xl rounded-br-md px-3.5 py-2.5 text-xs max-w-[92%] break-words whitespace-pre-wrap select-text bg-accent text-white shadow-xs">
                 {msg.content}
               </div>
             ) : (
               <div
-                className="rounded-xl px-3.5 py-2.5 text-xs max-w-[92%] break-words select-text bg-bg-primary border border-border text-text-primary shadow-xs chat-markdown"
+                className="rounded-2xl rounded-bl-md px-3.5 py-2.5 text-xs max-w-[92%] break-words select-text bg-surface border border-border text-text-primary shadow-2xs chat-markdown"
                 dangerouslySetInnerHTML={{ __html: markdownToHtml(msg.content) }}
               />
             )}
@@ -833,7 +833,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
               <div className="flex items-center gap-1 mt-1 text-[11px] text-text-muted">
                 <button
                   onClick={() => onInsertAtCursor(msg.content)}
-                  className="p-1 rounded hover:bg-black/5 text-text-muted hover:text-text-primary flex items-center gap-1 transition-colors cursor-pointer"
+                  className="p-1 rounded-md hover:bg-hover-bg text-text-muted hover:text-text-primary flex items-center gap-1 transition-colors cursor-pointer"
                   title="Insert at cursor"
                 >
                   <ArrowDownToLine size={12} />
@@ -842,7 +842,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
                 {selectedText && (
                   <button
                     onClick={() => onReplaceSelection(msg.content)}
-                    className="p-1 rounded hover:bg-black/5 text-text-muted hover:text-text-primary flex items-center gap-1 transition-colors cursor-pointer"
+                    className="p-1 rounded-md hover:bg-hover-bg text-text-muted hover:text-text-primary flex items-center gap-1 transition-colors cursor-pointer"
                     title="Replace selection"
                   >
                     <Check size={12} />
@@ -851,21 +851,21 @@ export const AIChatSidebar = memo(function AIChatSidebar({
                 )}
                 <button
                   onClick={() => handleCopy(msg.id, msg.content)}
-                  className="p-1 rounded hover:bg-black/5 text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                  className="p-1 rounded-md hover:bg-hover-bg text-text-muted hover:text-text-primary transition-colors cursor-pointer"
                   title="Copy to clipboard"
                 >
                   {copiedId === msg.id ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
                 </button>
                 <button
                   onClick={() => handleRetry(index)}
-                  className="p-1 rounded hover:bg-black/5 text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+                  className="p-1 rounded-md hover:bg-hover-bg text-text-muted hover:text-text-primary transition-colors cursor-pointer"
                   title="Retry"
                 >
                   <RotateCcw size={12} />
                 </button>
                 <button
                   onClick={() => handleDeleteMessage(msg.id)}
-                  className="p-1 rounded hover:bg-black/5 text-text-muted hover:text-rose-500 transition-colors cursor-pointer"
+                  className="p-1 rounded-md hover:bg-hover-bg text-text-muted hover:text-rose-500 transition-colors cursor-pointer"
                   title="Delete message"
                 >
                   <Trash2 size={12} />
@@ -878,14 +878,14 @@ export const AIChatSidebar = memo(function AIChatSidebar({
         {streamingContent && (
           <div className="flex flex-col items-start">
             <div
-              className="rounded-xl px-3.5 py-2.5 text-xs max-w-[92%] bg-bg-primary border border-border text-text-primary chat-markdown"
+              className="rounded-2xl rounded-bl-md px-3.5 py-2.5 text-xs max-w-[92%] bg-surface border border-border text-text-primary shadow-2xs chat-markdown"
               dangerouslySetInnerHTML={{ __html: markdownToHtml(streamingContent) }}
             />
           </div>
         )}
 
         {activeError && (
-          <div className="p-2.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 text-xs">
+          <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/25 text-red-500 text-xs">
             {activeError}
           </div>
         )}
@@ -894,14 +894,14 @@ export const AIChatSidebar = memo(function AIChatSidebar({
       </div>
 
       {/* Context attachment bar */}
-      <div className="px-3 py-1.5 border-t border-border/70 flex items-center gap-2 bg-bg-primary/30 flex-wrap">
+      <div className="px-3 py-1.5 border-t border-border flex items-center gap-2 flex-wrap">
         {selectedText.trim() && (
           <button
             onClick={() => setIncludeSelection((v) => !v)}
-            className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] transition-colors border cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] transition-colors border cursor-pointer ${
               includeSelection
                 ? "bg-accent/10 border-accent/30 text-accent font-medium"
-                : "border-border text-text-muted hover:bg-black/5"
+                : "border-border bg-surface/60 text-text-muted hover:bg-hover-bg"
             }`}
             title="Attach highlighted editor text"
           >
@@ -912,10 +912,10 @@ export const AIChatSidebar = memo(function AIChatSidebar({
 
         <button
           onClick={() => setIncludeDoc((v) => !v)}
-          className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] transition-colors border cursor-pointer ${
+          className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] transition-colors border cursor-pointer ${
             includeDoc
               ? "bg-accent/10 border-accent/30 text-accent font-medium"
-              : "border-border text-text-muted hover:bg-black/5"
+              : "border-border bg-surface/60 text-text-muted hover:bg-hover-bg"
           }`}
           title="Attach entire document markdown as background context"
         >
@@ -925,16 +925,16 @@ export const AIChatSidebar = memo(function AIChatSidebar({
       </div>
 
       {/* Input Composer */}
-      <div ref={composerRef} className="p-3 border-t border-border bg-bg-primary space-y-2 relative">
+      <div ref={composerRef} className="p-3 border-t border-border space-y-2 relative">
         {/* Autocomplete Popover */}
         {isPopoverOpen && (
           <div
             ref={popoverRef}
             data-testid="autocomplete-popover"
             role="listbox"
-            className="absolute bottom-full left-3 right-3 mb-1.5 max-h-60 overflow-y-auto rounded-xl border border-border bg-bg-sidebar shadow-xl z-30 py-1"
+            className="absolute bottom-full left-3 right-3 mb-1.5 max-h-60 overflow-y-auto glass-pop rounded-2xl z-30 py-1.5 px-1"
           >
-            <div className="px-2.5 py-1 text-[10px] font-semibold tracking-wider text-text-muted uppercase border-b border-border/50 mb-1">
+            <div className="px-2.5 py-1 text-[10px] font-semibold tracking-wider text-text-muted uppercase border-b border-border mb-1">
               {triggerInfo?.trigger === "/" ? "Slash Commands" : "Mentions & Context"}
             </div>
             {filteredItems.map((item, index) => {
@@ -952,16 +952,16 @@ export const AIChatSidebar = memo(function AIChatSidebar({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleSelectAutocomplete(item)}
                   onMouseEnter={() => setHighlightedIndex(index)}
-                  className={`w-full text-left px-2.5 py-1.5 flex items-center justify-between gap-2 transition-colors cursor-pointer rounded-lg mx-auto ${
+                  className={`w-full text-left px-2.5 py-1.5 flex items-center justify-between gap-2 transition-colors cursor-pointer rounded-xl mx-auto ${
                     isHighlighted
-                      ? "bg-accent/15 text-accent font-medium"
-                      : "text-text-primary hover:bg-black/5 dark:hover:bg-white/5"
+                      ? "bg-accent-soft text-accent font-medium"
+                      : "text-text-primary hover:bg-hover-bg"
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       className={`p-1 rounded-md shrink-0 ${
-                        isHighlighted ? "bg-accent/20 text-accent" : "bg-black/5 dark:bg-white/5 text-text-muted"
+                        isHighlighted ? "bg-accent-soft text-accent" : "bg-hover-bg text-text-muted"
                       }`}
                     >
                       <Icon size={12} />
@@ -992,7 +992,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
                 onClick={() => handleQuickPillClick(pill)}
                 disabled={effectiveIsGenerating}
                 title={pill.prompt}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border/70 bg-bg-sidebar hover:bg-bg-primary hover:border-accent/40 text-text-secondary hover:text-accent text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border bg-surface/80 hover:bg-surface hover:border-accent/40 text-text-secondary hover:text-accent text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
               >
                 <Icon size={12} className="shrink-0" />
                 <span>{pill.label}</span>
@@ -1001,7 +1001,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
           })}
         </div>
 
-        <div className="relative flex items-end gap-1.5 border border-border rounded-xl bg-bg-sidebar focus-within:border-accent px-2.5 py-1.5 transition-colors">
+        <div className="relative flex items-end gap-1.5 border border-border rounded-2xl bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20 px-2.5 py-1.5 transition-colors">
           <textarea
             ref={textareaRef}
             value={input}

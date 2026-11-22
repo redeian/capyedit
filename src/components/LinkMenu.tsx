@@ -98,7 +98,7 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose, isZenMode }: L
       className={
         isZenMode
           ? "zen-edit-dropdown rounded py-1.5 w-64 z-50"
-          : "glass-pop rounded-xl py-1.5 w-64 z-50"
+          : "glass-pop rounded-2xl py-1.5 w-64 z-50"
       }
       onMouseDown={(e) => e.preventDefault()}
     >
@@ -117,7 +117,7 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose, isZenMode }: L
           className={`ml-auto p-0.5 rounded transition-colors ${
             isZenMode
               ? "hover:bg-amber-200/10 text-[#dfcfb0]/70 hover:text-[#dfcfb0]"
-              : "hover:bg-black/5 text-text-muted"
+              : "hover:bg-hover-bg text-text-muted hover:text-text-primary rounded-lg"
           }`}
           title="Close (Esc)"
         >
@@ -133,10 +133,10 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose, isZenMode }: L
             mode === "external"
               ? isZenMode
                 ? "bg-amber-200/20 text-[#fff8e7] border border-amber-200/40"
-                : "bg-accent/15 text-accent"
+                : "bg-accent-soft text-accent"
               : isZenMode
               ? "text-[#dfcfb0]/70 hover:bg-amber-200/10 hover:text-[#dfcfb0]"
-              : "text-text-muted hover:bg-black/5"
+              : "text-text-muted hover:bg-hover-bg"
           }`}
         >
           <Globe size={11} />
@@ -148,10 +148,10 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose, isZenMode }: L
             mode === "internal"
               ? isZenMode
                 ? "bg-amber-200/20 text-[#fff8e7] border border-amber-200/40"
-                : "bg-accent/15 text-accent"
+                : "bg-accent-soft text-accent"
               : isZenMode
               ? "text-[#dfcfb0]/70 hover:bg-amber-200/10 hover:text-[#dfcfb0]"
-              : "text-text-muted hover:bg-black/5"
+              : "text-text-muted hover:bg-hover-bg"
           }`}
         >
           <Heading size={11} />
@@ -176,7 +176,7 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose, isZenMode }: L
               className={`flex-1 px-2 py-1 rounded-md text-xs outline-none ${
                 isZenMode
                   ? "bg-black/60 border border-amber-200/30 text-[#dfcfb0] placeholder:text-[#dfcfb0]/40 focus:border-amber-200/70"
-                  : "border border-border bg-surface text-text-primary focus:border-accent"
+                  : "border border-border bg-surface-subtle text-text-primary placeholder:text-text-muted focus:border-accent"
               }`}
             />
             <button
@@ -205,7 +205,7 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose, isZenMode }: L
                   className={`flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-left text-xs transition-colors active:scale-[0.99] ${
                     isZenMode
                       ? "text-[#dfcfb0] hover:bg-amber-200/10 hover:text-white"
-                      : "text-text-primary hover:bg-black/5"
+                      : "text-text-primary hover:bg-hover-bg"
                   }`}
                   title={`Link to "${h.text}"`}
                 >

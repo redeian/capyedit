@@ -341,8 +341,8 @@ export const FindReplaceBar = memo(function FindReplaceBar({
     <AnimatedPresence open={open} origin="top center">
       {/* Fixed overlay so the bar floats above the editor instead of pushing
           it down. Centered horizontally; outer wrapper is click-through. */}
-      <div className="fixed top-[44px] left-0 right-0 z-50 flex justify-center px-3 pointer-events-none">
-      <div className="pointer-events-auto flex items-center gap-2 px-3 py-2 glass-pop text-sm shadow-lg">
+      <div className="fixed top-[58px] left-0 right-0 z-50 flex justify-center px-3 pointer-events-none">
+      <div className="pointer-events-auto flex items-center gap-2 rounded-2xl glass-pop px-3 py-2 text-sm">
       {/* Find */}
       <div className="flex items-center gap-1">
         <input
@@ -352,12 +352,12 @@ export const FindReplaceBar = memo(function FindReplaceBar({
           onChange={(e) => setSearchQuery(e.target.value)}
           onKeyDown={handleSearchKeyDown}
           placeholder="Find"
-          className="w-48 px-2 py-1 rounded border border-border bg-surface text-text-primary text-sm outline-none focus:border-accent"
+          className="w-48 px-2.5 py-1 rounded-lg border border-border bg-surface-subtle text-text-primary text-sm outline-none focus:border-accent"
         />
         <button
           onClick={() => setCaseSensitive((v) => !v)}
-          className={`p-1 rounded transition-colors active:scale-[0.97] ${
-            caseSensitive ? "bg-accent text-white" : "hover:bg-black/5 text-text-muted"
+          className={`p-1 rounded-lg transition-colors active:scale-[0.97] ${
+            caseSensitive ? "bg-accent text-white" : "hover:bg-hover-bg text-text-muted"
           }`}
           title="Match case"
         >
@@ -367,7 +367,7 @@ export const FindReplaceBar = memo(function FindReplaceBar({
         <button
           onClick={() => goToMatch(currentIndex - 1)}
           disabled={matches.length === 0}
-          className="p-1 rounded hover:bg-black/5 disabled:opacity-30 transition-colors active:scale-[0.97]"
+          className="p-1 rounded-lg hover:bg-hover-bg disabled:opacity-30 transition-colors active:scale-[0.97]"
           title="Previous (Shift+Enter)"
         >
           <ChevronUp size={14} />
@@ -375,7 +375,7 @@ export const FindReplaceBar = memo(function FindReplaceBar({
         <button
           onClick={() => goToMatch(currentIndex + 1)}
           disabled={matches.length === 0}
-          className="p-1 rounded hover:bg-black/5 disabled:opacity-30 transition-colors active:scale-[0.97]"
+          className="p-1 rounded-lg hover:bg-hover-bg disabled:opacity-30 transition-colors active:scale-[0.97]"
           title="Next (Enter)"
         >
           <ChevronDown size={14} />
@@ -392,12 +392,12 @@ export const FindReplaceBar = memo(function FindReplaceBar({
           onChange={(e) => setReplaceQuery(e.target.value)}
           onKeyDown={handleReplaceKeyDown}
           placeholder="Replace"
-          className="w-40 px-2 py-1 rounded border border-border bg-surface text-text-primary text-sm outline-none focus:border-accent"
+          className="w-40 px-2.5 py-1 rounded-lg border border-border bg-surface-subtle text-text-primary text-sm outline-none focus:border-accent"
         />
         <button
           onClick={replaceCurrent}
           disabled={matches.length === 0}
-          className="p-1 rounded hover:bg-black/5 disabled:opacity-30 transition-colors active:scale-[0.97] text-xs"
+          className="p-1 rounded-lg hover:bg-hover-bg disabled:opacity-30 transition-colors active:scale-[0.97] text-xs"
           title="Replace current (Enter)"
         >
           <Replace size={14} />
@@ -405,7 +405,7 @@ export const FindReplaceBar = memo(function FindReplaceBar({
         <button
           onClick={replaceAll}
           disabled={!searchQuery}
-          className="px-2 py-1 rounded hover:bg-black/5 disabled:opacity-30 transition-colors active:scale-[0.97] text-xs text-text-muted"
+          className="px-2 py-1 rounded-lg hover:bg-hover-bg disabled:opacity-30 transition-colors active:scale-[0.97] text-xs text-text-muted"
           title="Replace all"
         >
           All
@@ -414,7 +414,7 @@ export const FindReplaceBar = memo(function FindReplaceBar({
 
       <div className="flex-1" />
 
-      <button onClick={onClose} className="p-1 rounded hover:bg-black/5 transition-colors active:scale-[0.97]" title="Close (Esc)">
+      <button onClick={onClose} className="p-1 rounded-lg hover:bg-hover-bg transition-colors active:scale-[0.97]" title="Close (Esc)">
         <X size={14} />
       </button>
       </div>

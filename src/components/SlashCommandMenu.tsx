@@ -327,7 +327,7 @@ export function SlashCommandMenu({
     <AnimatedPresence open={!!position} origin="top left">
       <div
         ref={menuRef}
-        className="fixed z-[100] w-[280px] glass-pop rounded-xl overflow-hidden"
+        className="fixed z-[100] w-[280px] glass-pop rounded-2xl overflow-hidden"
         style={{ top: position!.top, left: position!.left }}
         onMouseDown={(e) => e.preventDefault()}
       >
@@ -345,7 +345,7 @@ export function SlashCommandMenu({
       </div>
 
       {/* Items list */}
-      <div className="max-h-[280px] overflow-y-auto pb-1.5">
+      <div className="max-h-[280px] overflow-y-auto px-1.5 pb-1.5">
         {filtered.length === 0 ? (
           <div className="px-3 py-4 text-center text-xs text-text-muted">
             No results
@@ -361,15 +361,15 @@ export function SlashCommandMenu({
               onMouseEnter={() => setSelectedIndex(index)}
               className={`glass-pop-item transition-colors ${
                 index === selectedIndex
-                  ? "bg-accent/10 !text-accent"
-                  : "text-text-primary hover:bg-black/5"
+                  ? "bg-accent-soft !text-accent"
+                  : "text-text-primary hover:bg-hover-bg"
               }`}
             >
               <span
-                className={`flex items-center justify-center w-7 h-7 rounded-md shrink-0 ${
+                className={`flex items-center justify-center w-7 h-7 rounded-lg shrink-0 ${
                   index === selectedIndex
-                    ? "bg-accent/15 text-accent"
-                    : "bg-black/5 text-text-muted"
+                    ? "bg-accent-soft text-accent"
+                    : "bg-hover-bg text-text-muted"
                 }`}
               >
                 {item.icon}

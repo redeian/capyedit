@@ -114,8 +114,8 @@ const FormatButton = memo(function FormatButton({
           ? `zen-edit-btn active:scale-[0.97] ${isActive ? "active" : ""}`
           : `flex items-center justify-center w-7 h-7 rounded-md transition-colors active:scale-[0.97] ${
               isActive
-                ? "bg-accent/15 text-accent"
-                : "text-text-muted hover:bg-black/8 hover:text-text-primary"
+                ? "bg-accent-soft text-accent"
+                : "text-text-muted hover:bg-hover-bg hover:text-text-primary"
             }`
       }
     >
@@ -624,10 +624,10 @@ export const AIEditToolbar = memo(function AIEditToolbar({
       <AnimatedPresence open={expanded && !!dialogPos} origin="top center">
         <div
           ref={toolbarRef}
-          className={`fixed z-50 shadow-2xl rounded-2xl w-[600px] max-w-[calc(100vw-24px)] flex flex-col overflow-hidden ${
+          className={`fixed z-50 rounded-2xl w-[600px] max-w-[calc(100vw-24px)] flex flex-col overflow-hidden ${
             isZenMode
-              ? "zen-edit-dialog border border-amber-200/35"
-              : "bg-bg-primary border border-border"
+              ? "zen-edit-dialog border border-amber-200/35 shadow-2xl"
+              : "glass-pop"
           }`}
           style={{
             top: dialogPos.top,
@@ -641,7 +641,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             className={`shrink-0 px-4 py-3 border-b flex items-center justify-between gap-3 ${
               isZenMode
                 ? "border-amber-200/20 bg-black/40"
-                : "border-border bg-surface/40"
+                : "border-border bg-surface-subtle/50"
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -649,7 +649,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                 className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                   isZenMode
                     ? "bg-amber-200/15 text-[#dfcfb0]"
-                    : "bg-accent/10 text-accent"
+                    : "bg-accent-soft text-accent"
                 }`}
               >
                 <Wand2 size={16} />
@@ -678,7 +678,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                   <select
                     value={model}
                     onChange={(e) => onSelectModel(e.target.value)}
-                    className="text-[11px] text-text-muted bg-black/5 px-2 py-1 rounded-lg border border-border outline-none cursor-pointer hover:bg-black/10 transition-colors appearance-none pr-6 max-w-[160px] truncate"
+                    className="text-[11px] text-text-primary bg-surface-subtle px-2 py-1 rounded-lg border border-border outline-none cursor-pointer hover:bg-hover-bg transition-colors appearance-none pr-6 max-w-[160px] truncate"
                     title="Change model"
                   >
                     {models.map((m) => (
@@ -688,7 +688,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                   <ChevronDown size={11} className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
                 </div>
               ) : model ? (
-                <span className="text-[11px] text-text-muted bg-black/5 px-2 py-1 rounded-lg border border-border">
+                <span className="text-[11px] text-text-muted bg-surface-subtle px-2 py-1 rounded-lg border border-border">
                   {model}
                 </span>
               ) : null}
@@ -697,8 +697,8 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                 onClick={onToggleWebSearch}
                 className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors border ${
                   webSearchEnabled
-                    ? "bg-accent/15 text-accent border-accent/30"
-                    : "bg-black/5 text-text-muted border-border hover:bg-black/10"
+                    ? "bg-accent-soft text-accent border-accent/30"
+                    : "bg-hover-bg text-text-muted border-border hover:bg-active-bg"
                 }`}
                 title={webSearchEnabled ? "Web search is ON — click to disable" : "Web search is OFF — click to enable"}
                 onMouseDown={(e) => e.preventDefault()}
@@ -713,7 +713,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                     onSetExpanded(false);
                     onOpenSidebar();
                   }}
-                  className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors border bg-black/5 text-text-muted border-border hover:bg-black/10 hover:text-text-primary"
+                  className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-medium transition-colors border bg-hover-bg text-text-muted border-border hover:bg-active-bg hover:text-text-primary"
                   title="Ask AI in Sidebar"
                   onMouseDown={(e) => e.preventDefault()}
                 >
@@ -724,7 +724,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
 
               <button
                 onClick={() => onSetExpanded(false)}
-                className="w-7 h-7 rounded-lg flex items-center justify-center text-text-muted hover:bg-black/5 hover:text-text-primary transition-colors active:scale-[0.97]"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-text-muted hover:bg-hover-bg hover:text-text-primary transition-colors active:scale-[0.97]"
                 title="Close (Esc)"
               >
                 <X size={16} />
@@ -749,7 +749,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                         handleGenerate(action.prompt);
                       }}
                       disabled={isGenerating}
-                      className="text-[11px] px-2.5 py-1.5 rounded-lg bg-black/5 hover:bg-accent/10 hover:text-accent text-text-muted transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="text-[11px] px-2.5 py-1.5 rounded-lg bg-hover-bg hover:bg-accent-soft hover:text-accent text-text-secondary transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {action.label}
                     </button>
@@ -763,7 +763,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                         handleGenerate(action.prompt);
                       }}
                       disabled={isGenerating}
-                      className="text-[11px] px-2.5 py-1.5 rounded-lg bg-accent/8 hover:bg-accent/15 text-accent border border-accent/20 transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="text-[11px] px-2.5 py-1.5 rounded-lg bg-accent-soft hover:bg-accent/20 text-accent border border-accent/20 transition-colors active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {action.label}
                     </button>
@@ -774,7 +774,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
 
             {/* Web search status */}
             {searchingWeb && (
-              <div className="flex items-center gap-2 text-xs text-text-muted bg-black/5 rounded-lg px-3 py-2">
+              <div className="flex items-center gap-2 text-xs text-text-muted bg-surface-subtle rounded-lg px-3 py-2">
                 <Loader2 size={13} className="animate-spin text-accent" />
                 <span>Searching the web for context…</span>
               </div>
@@ -798,7 +798,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                       : "e.g. a paragraph about cats…"
                   }
                   disabled={isGenerating}
-                  className="flex-1 px-3 py-2 rounded-lg border border-border bg-bg-primary text-sm text-text-primary outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:opacity-50 transition-shadow"
+                  className="flex-1 px-3 py-2 rounded-lg border border-border bg-surface-subtle text-sm text-text-primary outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:opacity-50 transition-shadow"
                 />
                 <button
                   onClick={() => {
@@ -856,7 +856,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                   </div>
                 </div>
                 <div
-                  className="text-sm text-text-primary bg-black/5 dark:bg-white/5 border border-border/50 rounded-xl p-3 max-h-[40vh] overflow-y-auto select-text leading-relaxed chat-markdown"
+                  className="text-sm text-text-primary bg-surface-subtle border border-border rounded-xl p-3 max-h-[40vh] overflow-y-auto select-text leading-relaxed chat-markdown"
                   dangerouslySetInnerHTML={{ __html: markdownToHtml(aiResult || streamingText) }}
                 />
               </div>
@@ -864,7 +864,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
 
             {/* Error */}
             {error && (
-              <div className="flex items-start gap-2 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30 px-3 py-2">
+              <div className="flex items-start gap-2 rounded-xl bg-red-500/10 border border-red-500/25 px-3 py-2">
                 <AlertCircle size={14} className="shrink-0 mt-0.5 text-red-500" />
                 <span className="text-xs text-red-500">{error}</span>
               </div>
@@ -878,12 +878,12 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                     <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider mb-1.5">
                       Selected ({selectedText.length.toLocaleString()} chars)
                     </div>
-                    <div className="text-xs text-text-muted bg-black/5 dark:bg-white/5 border border-border/50 rounded-lg p-2.5 max-h-24 overflow-y-auto whitespace-pre-wrap leading-relaxed">
+                    <div className="text-xs text-text-muted bg-surface-subtle border border-border rounded-xl p-2.5 max-h-24 overflow-y-auto whitespace-pre-wrap leading-relaxed">
                       {selectedText.slice(0, 300)}{selectedText.length > 300 ? "…" : ""}
                     </div>
                   </>
                 ) : (
-                  <div className="text-xs text-text-muted bg-black/5 dark:bg-white/5 border border-border/50 rounded-lg p-2.5 leading-relaxed">
+                  <div className="text-xs text-text-muted bg-surface-subtle border border-border rounded-xl p-2.5 leading-relaxed">
                     No text selected — the AI will generate new text from your instruction and insert it at the cursor.
                   </div>
                 )}
@@ -908,7 +908,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                 onMouseDown={(e) => e.preventDefault()}
                 className={`px-3 py-2 rounded-lg text-sm font-medium transition-opacity flex items-center justify-center gap-1.5 active:scale-[0.97] ${
                   hasSelection
-                    ? "bg-black/5 text-text-primary hover:bg-black/10"
+                    ? "bg-hover-bg text-text-primary hover:bg-active-bg"
                     : "flex-1 bg-accent text-white hover:opacity-90"
                 }`}
               >
@@ -917,7 +917,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
               <button
                 onClick={handleRegenerate}
                 onMouseDown={(e) => e.preventDefault()}
-                className="px-3 py-2 rounded-lg bg-black/5 text-text-muted hover:bg-black/10 hover:text-text-primary text-sm font-medium transition-colors flex items-center justify-center gap-1.5 active:scale-[0.97]"
+                className="px-3 py-2 rounded-lg bg-hover-bg text-text-muted hover:bg-active-bg hover:text-text-primary text-sm font-medium transition-colors flex items-center justify-center gap-1.5 active:scale-[0.97]"
               >
                 <RefreshCw size={13} />
                 <span>Redo</span>
@@ -953,7 +953,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             className={
               isZenMode
                 ? "zen-edit-toolbar"
-                : "glass-pop-toolbar bg-bg-primary border border-border shadow-lg"
+                : "glass-pop-toolbar glass-pop rounded-xl"
             }
             style={{ width: "fit-content" }}
           >
@@ -973,8 +973,8 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                     }`
                   : `flex items-center gap-0.5 px-1.5 h-7 rounded-md transition-colors active:scale-[0.97] ${
                       activeHeadingLevel > 0
-                        ? "bg-accent/15 text-accent"
-                        : "text-text-muted hover:bg-black/8 hover:text-text-primary"
+                        ? "bg-accent-soft text-accent"
+                        : "text-text-muted hover:bg-hover-bg hover:text-text-primary"
                     }`
               }
             >
@@ -988,8 +988,10 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             {/* Heading dropdown menu */}
             {headingMenuOpen && (
               <div
-                className={`absolute top-full left-0 mt-1 rounded-lg py-1 min-w-[120px] z-50 ${
-                  isZenMode ? "zen-edit-dropdown" : "glass-pop"
+                className={`absolute top-full left-0 mt-1 py-1 z-50 ${
+                  isZenMode
+                    ? "zen-edit-dropdown rounded-lg min-w-[120px]"
+                    : "glass-pop rounded-xl px-1 min-w-[132px]"
                 }`}
               >
                 <button
@@ -998,7 +1000,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                   className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs transition-colors active:scale-[0.97] ${
                     isZenMode
                       ? activeHeadingLevel === 0 ? "text-[#fff8e7] bg-amber-200/15" : "text-[#dfcfb0]/80 hover:bg-amber-200/10 hover:text-[#dfcfb0]"
-                      : activeHeadingLevel === 0 ? "text-accent hover:bg-black/8" : "text-text-muted hover:bg-black/8"
+                      : activeHeadingLevel === 0 ? "bg-accent-soft text-accent rounded-lg" : "text-text-muted hover:bg-hover-bg hover:text-text-primary rounded-lg"
                   }`}
                 >
                   <Type size={13} />
@@ -1012,7 +1014,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                   className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs transition-colors active:scale-[0.97] ${
                     isZenMode
                       ? isHeadingActive(1) ? "text-[#fff8e7] bg-amber-200/15" : "text-[#dfcfb0]/80 hover:bg-amber-200/10 hover:text-[#dfcfb0]"
-                      : isHeadingActive(1) ? "text-accent hover:bg-black/8" : "text-text-muted hover:bg-black/8"
+                      : isHeadingActive(1) ? "bg-accent-soft text-accent rounded-lg" : "text-text-muted hover:bg-hover-bg hover:text-text-primary rounded-lg"
                   }`}
                 >
                   <Heading1 size={13} />
@@ -1024,7 +1026,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                   className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs transition-colors active:scale-[0.97] ${
                     isZenMode
                       ? isHeadingActive(2) ? "text-[#fff8e7] bg-amber-200/15" : "text-[#dfcfb0]/80 hover:bg-amber-200/10 hover:text-[#dfcfb0]"
-                      : isHeadingActive(2) ? "text-accent hover:bg-black/8" : "text-text-muted hover:bg-black/8"
+                      : isHeadingActive(2) ? "bg-accent-soft text-accent rounded-lg" : "text-text-muted hover:bg-hover-bg hover:text-text-primary rounded-lg"
                   }`}
                 >
                   <Heading2 size={13} />
@@ -1036,7 +1038,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
                   className={`flex items-center gap-2 w-full px-2.5 py-1.5 text-xs transition-colors active:scale-[0.97] ${
                     isZenMode
                       ? isHeadingActive(3) ? "text-[#fff8e7] bg-amber-200/15" : "text-[#dfcfb0]/80 hover:bg-amber-200/10 hover:text-[#dfcfb0]"
-                      : isHeadingActive(3) ? "text-accent hover:bg-black/8" : "text-text-muted hover:bg-black/8"
+                      : isHeadingActive(3) ? "bg-accent-soft text-accent rounded-lg" : "text-text-muted hover:bg-hover-bg hover:text-text-primary rounded-lg"
                   }`}
                 >
                   <Heading3 size={13} />
