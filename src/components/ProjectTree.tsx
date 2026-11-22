@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ChevronRight,
   FileText,
@@ -145,6 +146,7 @@ export function ProjectTree({
   onToggleProjectCollapsedRef.current = onToggleProjectCollapsed;
   const collapsedProjectsRef = useRef(collapsedProjects);
   collapsedProjectsRef.current = collapsedProjects;
+  const expandingProjectsRef = useRef<Set<string>>(new Set());
 
   const clearAutoExpandTimer = useCallback(() => {
     if (autoExpandTimerRef.current !== null) {
@@ -441,10 +443,43 @@ export function ProjectTree({
     void onSelectNote(note);
   };
 
-  const handleProjectClick = async (projectName: string, isCollapsed: boolean) => {
-    await onSelectProject(projectName);
-    if (isCollapsed) {
+  const expandProjectIfCollapsed = async (projectName: string) => {
+    if (
+      !collapsedProjectsRef.current.includes(projectName) ||
+      expandingProjectsRef.current.has(projectName)
+    ) {
+      return;
+    }
+    expandingProjectsRef.current.add(projectName);
+    try {
       await onToggleProjectCollapsed(projectName);
+    } catch {
+      // Parent handler surfaces/logs toggle errors
+    } finally {
+      expandingProjectsRef.current.delete(projectName);
+    }
+  };
+
+  const handleProjectClick = async (projectName: string, isCollapsed: boolean) => {
+    try {
+      await onSelectProject(projectName);
+    } catch {
+      return;
+    }
+    if (isCollapsed) {
+      await expandProjectIfCollapsed(projectName);
+    }
+  };
+
+  const handleCreateNoteInProject = async (projectName?: string) => {
+    try {
+      await onCreateNote(projectName);
+    } catch {
+      return;
+    }
+    const targetProject = projectName?.trim();
+    if (targetProject) {
+      await expandProjectIfCollapsed(targetProject);
     }
   };
 
@@ -540,7 +575,7 @@ export function ProjectTree({
         <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
-            onClick={() => void onCreateNote(activeProjectName || undefined)}
+            onClick={() => void handleCreateNoteInProject(activeProjectName || undefined)}
             title="New note in active project"
             aria-label="New note in active project"
             className="p-1 rounded-[7px] text-text-muted hover:text-text-primary hover:bg-hover-bg transition-colors"
@@ -714,7 +749,7 @@ export function ProjectTree({
                     >
                       <button
                         type="button"
-                        onClick={() => void onCreateNote(project.name)}
+                        onClick={() => void handleCreateNoteInProject(project.name)}
                         title={`New note in ${project.name}`}
                         aria-label={`New note in ${project.name}`}
                         className="p-1 rounded-[5px] text-text-muted hover:text-text-primary hover:bg-hover-bg transition-colors"
@@ -880,18 +915,22 @@ export function ProjectTree({
       )}
 
       {/* Floating Liquid Glass pointer-drag preview chip */}
-      {dragPreview && (
-        <div
-          data-testid="drag-note-chip"
-          className="glass-pop animate-drag-chip rounded-xl px-3 py-1.5 shadow-xl pointer-events-none fixed z-[90] flex items-center gap-2 text-xs font-medium text-text-primary max-w-[200px]"
-          style={{ left: dragPreview.x + 12, top: dragPreview.y - 12 }}
-        >
-          <FileText size={13} className="text-accent shrink-0" />
-          <span className="truncate">
-            {stripMdExtension(dragPreview.note.title || dragPreview.note.name)}
-          </span>
-        </div>
-      )}
+      {dragPreview &&
+        (() => {
+          const chip = (
+            <div
+              data-testid="drag-note-chip"
+              className="glass-pop animate-drag-chip rounded-xl px-3 py-1.5 shadow-xl pointer-events-none fixed z-[90] flex items-center gap-2 text-xs font-medium text-text-primary max-w-[200px]"
+              style={{ left: dragPreview.x + 12, top: dragPreview.y - 12 }}
+            >
+              <FileText size={13} className="text-accent shrink-0" />
+              <span className="truncate">
+                {stripMdExtension(dragPreview.note.title || dragPreview.note.name)}
+              </span>
+            </div>
+          );
+          return typeof document !== "undefined" ? createPortal(chip, document.body) : chip;
+        })()}
     </div>
   );
 }

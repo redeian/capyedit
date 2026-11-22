@@ -191,6 +191,11 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
   const activeNonSilentLoadIdRef = useRef<number | null>(null);
   const pendingSaveRef = useRef<PendingMetadataSave | null>(null);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingDefaultProjectRef = useRef<{
+    key: string;
+    promise: Promise<WorkspaceProject>;
+  } | null>(null);
+  const noteCreateQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
   const commitMetadata = useCallback(
     (updater: (prev: WorkspaceMetadata) => WorkspaceMetadata): WorkspaceMetadata => {
@@ -762,14 +767,29 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
         "";
 
       if (!targetProject) {
-        const createdProject = await createProject(DEFAULT_PROJECT_NAME);
+        const profileKey = `${opHomePath}::${currentActiveProfile?.id ?? ""}`;
+        let pending = pendingDefaultProjectRef.current;
+        if (!pending || pending.key !== profileKey) {
+          const promise = createProject(DEFAULT_PROJECT_NAME).finally(() => {
+            if (pendingDefaultProjectRef.current?.promise === promise) {
+              pendingDefaultProjectRef.current = null;
+            }
+          });
+          pending = { key: profileKey, promise };
+          pendingDefaultProjectRef.current = pending;
+        }
+        const createdProject = await pending.promise;
         if (!mountedRef.current || homePathRef.current !== opHomePath) {
           return createNoteInProject(opHomePath, createdProject.name, noteOptions, driver);
         }
         targetProject = createdProject.name;
       }
 
-      const created = await createNoteInProject(opHomePath, targetProject, noteOptions, driver);
+      const createTask = noteCreateQueueRef.current
+        .catch(() => {})
+        .then(() => createNoteInProject(opHomePath, targetProject, noteOptions, driver));
+      noteCreateQueueRef.current = createTask;
+      const created = await createTask;
       if (!mountedRef.current || homePathRef.current !== opHomePath) {
         return created;
       }
@@ -797,11 +817,11 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
             },
           ]);
         }
-        return prev.map((proj) =>
-          proj.name === created.projectName
-            ? { ...proj, notes: sortNotes([...proj.notes, newNote]) }
-            : proj,
-        );
+        return prev.map((proj) => {
+          if (proj.name !== created.projectName) return proj;
+          if (proj.notes.some((n) => n.path === newNote.path)) return proj;
+          return { ...proj, notes: sortNotes([...proj.notes, newNote]) };
+        });
       });
 
       if (projectMissingFromMeta) {

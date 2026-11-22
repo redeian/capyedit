@@ -574,7 +574,13 @@ function App() {
   );
 
   const prepareForDocumentSwitch = useCallback(
-    async (confirmMessage: string): Promise<boolean> => {
+    async (
+      confirmMessage: string,
+      options?: { preserveSelectRequestId?: boolean },
+    ): Promise<boolean> => {
+      if (!options?.preserveSelectRequestId) {
+        selectNoteRequestIdRef.current += 1;
+      }
       const current = fileStateRef.current;
       if (isWorkspaceNotePath(current.path)) {
         if (!current.isDirty && !flushInFlightRef.current && autoSaveTimerRef.current === null) {
@@ -743,30 +749,40 @@ function App() {
 
   const handleLoadFile = useCallback(
     async (path: string) => {
+      const requestId = ++selectNoteRequestIdRef.current;
       const ok = await prepareForDocumentSwitch(
         "You have unsaved changes. Open another file anyway?",
+        { preserveSelectRequestId: true },
       );
-      if (!ok) return;
-      selectNoteRequestIdRef.current += 1;
+      if (!ok || selectNoteRequestIdRef.current !== requestId) return;
       try {
-        await loadFile(path);
+        await loadFile(path, {
+          shouldCommit: () => selectNoteRequestIdRef.current === requestId,
+        });
       } catch (err) {
-        setNotification({ message: `Failed to open file: ${err}`, kind: "error" });
+        if (selectNoteRequestIdRef.current === requestId) {
+          setNotification({ message: `Failed to open file: ${err}`, kind: "error" });
+        }
       }
     },
     [loadFile, prepareForDocumentSwitch],
   );
 
   const handleOpenFile = useCallback(async () => {
+    const requestId = ++selectNoteRequestIdRef.current;
     const ok = await prepareForDocumentSwitch(
       "You have unsaved changes. Open another file anyway?",
+      { preserveSelectRequestId: true },
     );
-    if (!ok) return;
-    selectNoteRequestIdRef.current += 1;
+    if (!ok || selectNoteRequestIdRef.current !== requestId) return;
     try {
-      await openFile();
+      await openFile({
+        shouldCommit: () => selectNoteRequestIdRef.current === requestId,
+      });
     } catch (err) {
-      setNotification({ message: `Failed to open file: ${err}`, kind: "error" });
+      if (selectNoteRequestIdRef.current === requestId) {
+        setNotification({ message: `Failed to open file: ${err}`, kind: "error" });
+      }
     }
   }, [openFile, prepareForDocumentSwitch]);
 
@@ -1053,20 +1069,24 @@ function App() {
   // Create a new Markdown note inside the active project (falling back to blank document)
   const handleCreateWorkspaceNote = useCallback(
     async (projectName?: string) => {
+      const requestId = ++selectNoteRequestIdRef.current;
       const ok = await prepareForDocumentSwitch(
         "You have unsaved changes. Create a new note anyway?",
+        { preserveSelectRequestId: true },
       );
-      if (!ok) return;
+      if (!ok || selectNoteRequestIdRef.current !== requestId) return;
 
-      selectNoteRequestIdRef.current += 1;
       if (workspaceHomePathRef.current) {
         try {
           const created = await workspace.createNote(projectName);
+          if (selectNoteRequestIdRef.current !== requestId) return;
           shouldFocusEditorRef.current = true;
           openCreatedFile(created.path, created.name, created.content);
           return;
         } catch (err) {
-          setNotification({ message: `Failed to create note: ${err}`, kind: "error" });
+          if (selectNoteRequestIdRef.current === requestId) {
+            setNotification({ message: `Failed to create note: ${err}`, kind: "error" });
+          }
           return;
         }
       }
@@ -1099,6 +1119,7 @@ function App() {
       }
       const ok = await prepareForDocumentSwitch(
         "You have unsaved changes. Open another note anyway?",
+        { preserveSelectRequestId: true },
       );
       if (!ok || selectNoteRequestIdRef.current !== requestId) return;
 
@@ -1179,8 +1200,18 @@ function App() {
         await workspace.deleteNote(notePath);
         if (isCurrentOpen) {
           if (nextNote) {
-            const content = await workspace.readNote(nextNote.path);
-            openCreatedFile(nextNote.path, nextNote.name, content);
+            const requestId = ++selectNoteRequestIdRef.current;
+            try {
+              const content = await workspace.readNote(nextNote.path);
+              if (selectNoteRequestIdRef.current === requestId) {
+                openCreatedFile(nextNote.path, nextNote.name, content);
+              }
+            } catch (readErr) {
+              if (selectNoteRequestIdRef.current === requestId) {
+                newFile();
+                setNotification({ message: `Failed to open note: ${readErr}`, kind: "error" });
+              }
+            }
           } else {
             newFile();
           }
@@ -1385,6 +1416,7 @@ function App() {
 
   const prepareForHomeFolderChange = useCallback(
     async (confirmMessage: string): Promise<boolean> => {
+      selectNoteRequestIdRef.current += 1;
       const current = fileStateRef.current;
       if (isWorkspaceNotePath(current.path)) {
         const flushed = await flushWorkspaceAutoSave();
@@ -2042,7 +2074,7 @@ function App() {
         {!zenMode && aiPanelVisible && (
           <aside
             data-testid="ai-chat-sidebar-container"
-            className="w-80 lg:w-96 mr-2.5 mb-2 rounded-[16px] liquid-glass-panel border-l border-border flex flex-col shrink-0 overflow-hidden"
+            className="w-80 lg:w-96 mr-2.5 mb-2 rounded-[16px] liquid-glass-panel border-l flex flex-col shrink-0 overflow-hidden"
           >
             <AIChatSidebar
               backend={aiBackend}

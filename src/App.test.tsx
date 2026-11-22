@@ -1,13 +1,16 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, cleanup } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 import { closeHistory } from "@tiptap/pm/history";
 import { open as openDialog, confirm as confirmDialog } from "@tauri-apps/plugin-dialog";
-import { writeTextFile } from "@tauri-apps/plugin-fs";
+import * as pluginFs from "@tauri-apps/plugin-fs";
 import { WebviewWindow, getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import App from "./App";
+import { createMemoryVirtualFsDriver } from "./lib/workspaceFs";
 import { skyrimAudioEngine } from "./lib/skyrimAudio";
 import { clearProfileTint } from "./lib/diaTint";
+
+const { writeTextFile } = pluginFs;
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({
   open: vi.fn().mockResolvedValue("/mock/path/test.md"),
@@ -260,6 +263,8 @@ describe("AI Chat Sidebar integration", () => {
     expect(container.tagName.toLowerCase()).toBe("aside");
     expect(container.className).toContain("w-80");
     expect(container.className).toContain("border-l");
+    expect(container).toHaveClass("liquid-glass-panel");
+    expect(container).not.toHaveClass("border-border");
   });
 
   it("hides AIChatSidebar when Zen Mode is entered and restores it when exiting Zen Mode", async () => {
@@ -1138,6 +1143,366 @@ describe("Dia Workspace & Theme Dial integration", () => {
     expect(screen.getByText("Untitled")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Recent/i })).not.toBeInTheDocument();
     expect(localStorage.getItem("capyedit-recent-files")).toBeNull();
+  });
+
+  it("invalidates slow readNote immediately on Cmd+N, Cmd+O, and prevents stale OS Open dialog from overwriting newer note selection", async () => {
+    const vfs = createMemoryVirtualFsDriver("app-slow-read-race");
+    (window as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+
+    const origImpls = {
+      exists: pluginFs.exists.getMockImplementation(),
+      mkdir: pluginFs.mkdir.getMockImplementation(),
+      readDir: pluginFs.readDir.getMockImplementation(),
+      readTextFile: pluginFs.readTextFile.getMockImplementation(),
+      writeTextFile: pluginFs.writeTextFile.getMockImplementation(),
+      rename: pluginFs.rename.getMockImplementation(),
+      remove: pluginFs.remove.getMockImplementation(),
+      copyFile: pluginFs.copyFile.getMockImplementation(),
+      stat: pluginFs.stat.getMockImplementation(),
+      openDialog: vi.mocked(openDialog).getMockImplementation(),
+      confirmDialog: vi.mocked(confirmDialog).getMockImplementation(),
+    };
+
+    let welcomeReadPromiseFactory: ((path: string) => Promise<string>) | null = null;
+
+    vi.mocked(pluginFs.exists).mockImplementation((p) => vfs.exists(String(p)));
+    vi.mocked(pluginFs.mkdir).mockImplementation((p, opts) => vfs.mkdir(String(p), opts));
+    vi.mocked(pluginFs.readDir).mockImplementation((p) =>
+      vfs.readDir(String(p)) as ReturnType<typeof pluginFs.readDir>,
+    );
+    vi.mocked(pluginFs.writeTextFile).mockImplementation((p, c) =>
+      vfs.writeTextFile(String(p), String(c)),
+    );
+    vi.mocked(pluginFs.rename).mockImplementation((o, n) => vfs.rename(String(o), String(n)));
+    vi.mocked(pluginFs.remove).mockImplementation((p, opts) => vfs.remove(String(p), opts));
+    vi.mocked(pluginFs.copyFile).mockImplementation((f, t) => vfs.copyFile(String(f), String(t)));
+    vi.mocked(pluginFs.stat).mockImplementation(async (p) => {
+      const s = await vfs.stat(String(p));
+      return {
+        ...s,
+        mtime: s.mtimeMs !== null ? new Date(s.mtimeMs) : null,
+      } as Awaited<ReturnType<typeof pluginFs.stat>>;
+    });
+    vi.mocked(pluginFs.readTextFile).mockImplementation(async (p) => {
+      const target = String(p);
+      if (target === "/mock/path/test.md") {
+        return "# External Opened\n\nOpened via dialog.";
+      }
+      if (target.endsWith("/Welcome.md") && welcomeReadPromiseFactory) {
+        return welcomeReadPromiseFactory(target);
+      }
+      return vfs.readTextFile(target);
+    });
+
+    try {
+      render(<App />);
+
+      const welcomeBtn = await screen.findByRole("button", { name: /^Welcome$/i });
+
+      // Part 1: Slow readNote in flight, user edits scratchpad & presses Cmd+O; readNote resolves during confirm
+      let resolveSlowRead!: (val: string) => void;
+      welcomeReadPromiseFactory = () =>
+        new Promise<string>((resolve) => {
+          resolveSlowRead = resolve;
+        });
+
+      fireEvent.click(welcomeBtn);
+      await waitFor(() => {
+        expect(resolveSlowRead).toBeTypeOf("function");
+      });
+
+      const ed = getMountedEditor();
+      act(() => {
+        ed.chain().focus().insertContent("Dirty scratchpad").run();
+      });
+
+      let resolveConfirm!: (val: boolean) => void;
+      vi.mocked(confirmDialog).mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveConfirm = resolve;
+          }),
+      );
+
+      fireEvent.keyDown(window, { key: "o", metaKey: true });
+      await waitFor(() => {
+        expect(resolveConfirm).toBeTypeOf("function");
+      });
+
+      // Delayed readNote resolves while Cmd+O confirm is still open — MUST NOT overwrite
+      await act(async () => {
+        resolveSlowRead("# Stale Welcome Overwrite");
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(screen.queryByText("Welcome.md")).not.toBeInTheDocument();
+
+      // Confirm Cmd+O and let openFile finish
+      await act(async () => {
+        resolveConfirm(true);
+      });
+      await waitFor(() => {
+        expect(screen.getByText("test.md")).toBeInTheDocument();
+      });
+      expect(document.querySelector(".ProseMirror")).toHaveTextContent("External Opened");
+
+      // Part 2: Slow readNote in flight, user edits & presses Cmd+N; readNote resolves during confirm
+      let resolveSlowRead2!: (val: string) => void;
+      welcomeReadPromiseFactory = () =>
+        new Promise<string>((resolve) => {
+          resolveSlowRead2 = resolve;
+        });
+
+      fireEvent.click(screen.getByRole("button", { name: /^Welcome$/i }));
+      await waitFor(() => {
+        expect(resolveSlowRead2).toBeTypeOf("function");
+      });
+
+      act(() => {
+        getMountedEditor().chain().focus().insertContent(" Dirty before Cmd+N").run();
+      });
+
+      let resolveConfirm2!: (val: boolean) => void;
+      vi.mocked(confirmDialog).mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolveConfirm2 = resolve;
+          }),
+      );
+
+      fireEvent.keyDown(window, { key: "n", metaKey: true });
+      await waitFor(() => {
+        expect(resolveConfirm2).toBeTypeOf("function");
+      });
+
+      await act(async () => {
+        resolveSlowRead2("# Stale Welcome Overwrite 2");
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(screen.queryByText("Welcome.md")).not.toBeInTheDocument();
+
+      await act(async () => {
+        resolveConfirm2(true);
+      });
+      await waitFor(() => {
+        expect(screen.getByText("Untitled.md")).toBeInTheDocument();
+      });
+      expect(document.querySelector(".ProseMirror")).not.toHaveTextContent("Stale Welcome Overwrite");
+
+      // Part 3: OS Open dialog is pending, user clicks Welcome in sidebar, then OS Open dialog resolves
+      welcomeReadPromiseFactory = null;
+      let resolvePicker!: (val: string | null) => void;
+      vi.mocked(openDialog).mockImplementationOnce(
+        () =>
+          new Promise<string | null>((resolve) => {
+            resolvePicker = resolve;
+          }),
+      );
+
+      fireEvent.keyDown(window, { key: "o", metaKey: true });
+      await waitFor(() => {
+        expect(resolvePicker).toBeTypeOf("function");
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /^Welcome$/i }));
+      });
+      await waitFor(() => {
+        expect(screen.getByText("Welcome.md")).toBeInTheDocument();
+      });
+
+      await act(async () => {
+        resolvePicker("/mock/path/test.md");
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      // Sidebar note selection wins; late-resolving OS Open dialog must NOT clobber Welcome.md
+      expect(screen.getByText("Welcome.md")).toBeInTheDocument();
+      expect(screen.queryByText("test.md")).not.toBeInTheDocument();
+
+      // Part 4: handleLoadFile (via Recent tab) invalidates slow readNote and yields to newer note click
+      localStorage.setItem(
+        "capyedit-recent-files",
+        JSON.stringify([{ path: "/mock/path/recent.md", name: "recent.md", openedAt: Date.now() }]),
+      );
+      let resolveRecentRead!: (val: string) => void;
+      vi.mocked(pluginFs.readTextFile).mockImplementation(async (p) => {
+        const target = String(p);
+        if (target === "/mock/path/recent.md") {
+          return new Promise<string>((resolve) => {
+            resolveRecentRead = resolve;
+          });
+        }
+        if (target.endsWith("/Welcome.md") && welcomeReadPromiseFactory) {
+          return welcomeReadPromiseFactory(target);
+        }
+        return vfs.readTextFile(target);
+      });
+
+      cleanup();
+      render(<App />);
+      const recentTab = await screen.findByRole("button", { name: /Recent/i });
+      fireEvent.click(recentTab);
+      fireEvent.click(await screen.findByTitle("/mock/path/recent.md"));
+      await waitFor(() => {
+        expect(resolveRecentRead).toBeTypeOf("function");
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: /^Welcome$/i }));
+      });
+      await waitFor(() => {
+        expect(screen.getByText("Welcome.md")).toBeInTheDocument();
+      });
+
+      await act(async () => {
+        resolveRecentRead("# Late Recent Content");
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(screen.getByText("Welcome.md")).toBeInTheDocument();
+      expect(screen.queryByText("recent.md")).not.toBeInTheDocument();
+    } finally {
+      vi.mocked(pluginFs.exists).mockImplementation(
+        origImpls.exists ?? (() => Promise.resolve(false)),
+      );
+      vi.mocked(pluginFs.mkdir).mockImplementation(
+        origImpls.mkdir ?? (() => Promise.resolve()),
+      );
+      vi.mocked(pluginFs.readDir).mockImplementation(
+        origImpls.readDir ?? (() => Promise.resolve([])),
+      );
+      vi.mocked(pluginFs.readTextFile).mockImplementation(
+        origImpls.readTextFile ?? (() => Promise.resolve("# Mock Content\n\nThis is test content.")),
+      );
+      vi.mocked(pluginFs.writeTextFile).mockImplementation(
+        origImpls.writeTextFile ?? (() => Promise.resolve()),
+      );
+      vi.mocked(pluginFs.rename).mockImplementation(
+        origImpls.rename ?? (() => Promise.resolve()),
+      );
+      vi.mocked(pluginFs.remove).mockImplementation(
+        origImpls.remove ?? (() => Promise.resolve()),
+      );
+      vi.mocked(pluginFs.copyFile).mockImplementation(
+        origImpls.copyFile ?? (() => Promise.resolve()),
+      );
+      vi.mocked(pluginFs.stat).mockImplementation(
+        origImpls.stat ??
+          (() => Promise.resolve({ isDirectory: false, isFile: true, mtime: null } as never)),
+      );
+      vi.mocked(openDialog).mockImplementation(
+        origImpls.openDialog ?? (() => Promise.resolve("/mock/path/test.md")),
+      );
+      vi.mocked(confirmDialog).mockImplementation(
+        origImpls.confirmDialog ?? (() => Promise.resolve(true)),
+      );
+    }
+  });
+
+  it("handles post-delete readNote failure by resetting to blank Untitled and toasting Failed to open note", async () => {
+    const vfs = createMemoryVirtualFsDriver("app-post-delete-read-fail");
+    (window as Record<string, unknown>).__TAURI_INTERNALS__ = {};
+
+    const origImpls = {
+      exists: pluginFs.exists.getMockImplementation(),
+      mkdir: pluginFs.mkdir.getMockImplementation(),
+      readDir: pluginFs.readDir.getMockImplementation(),
+      readTextFile: pluginFs.readTextFile.getMockImplementation(),
+      writeTextFile: pluginFs.writeTextFile.getMockImplementation(),
+      rename: pluginFs.rename.getMockImplementation(),
+      remove: pluginFs.remove.getMockImplementation(),
+      copyFile: pluginFs.copyFile.getMockImplementation(),
+      stat: pluginFs.stat.getMockImplementation(),
+    };
+
+    let failWelcomeRead = false;
+
+    vi.mocked(pluginFs.exists).mockImplementation((p) => vfs.exists(String(p)));
+    vi.mocked(pluginFs.mkdir).mockImplementation((p, opts) => vfs.mkdir(String(p), opts));
+    vi.mocked(pluginFs.readDir).mockImplementation((p) =>
+      vfs.readDir(String(p)) as ReturnType<typeof pluginFs.readDir>,
+    );
+    vi.mocked(pluginFs.writeTextFile).mockImplementation((p, c) =>
+      vfs.writeTextFile(String(p), String(c)),
+    );
+    vi.mocked(pluginFs.rename).mockImplementation((o, n) => vfs.rename(String(o), String(n)));
+    vi.mocked(pluginFs.remove).mockImplementation((p, opts) => vfs.remove(String(p), opts));
+    vi.mocked(pluginFs.copyFile).mockImplementation((f, t) => vfs.copyFile(String(f), String(t)));
+    vi.mocked(pluginFs.stat).mockImplementation(async (p) => {
+      const s = await vfs.stat(String(p));
+      return {
+        ...s,
+        mtime: s.mtimeMs !== null ? new Date(s.mtimeMs) : null,
+      } as Awaited<ReturnType<typeof pluginFs.stat>>;
+    });
+    vi.mocked(pluginFs.readTextFile).mockImplementation(async (p) => {
+      const target = String(p);
+      if (failWelcomeRead && target.endsWith("/Welcome.md")) {
+        throw new Error("Disk read error");
+      }
+      return vfs.readTextFile(target);
+    });
+
+    try {
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText("General")).toBeInTheDocument();
+        expect(screen.getByText("Welcome")).toBeInTheDocument();
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "New note in General" }));
+      });
+      await waitFor(() => {
+        expect(screen.getByText("Untitled.md")).toBeInTheDocument();
+      });
+
+      failWelcomeRead = true;
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete Untitled" }));
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Confirm delete Untitled" }));
+      });
+
+      const toast = await screen.findByRole("status");
+      expect(toast).toHaveTextContent(/Failed to open note:/i);
+      expect(toast).not.toHaveTextContent(/Failed to delete note:/i);
+      expect(screen.getByText("Untitled")).toBeInTheDocument();
+      expect(screen.queryByText("Untitled.md")).not.toBeInTheDocument();
+    } finally {
+      vi.mocked(pluginFs.exists).mockImplementation(
+        origImpls.exists ?? (() => Promise.resolve(false)),
+      );
+      vi.mocked(pluginFs.mkdir).mockImplementation(
+        origImpls.mkdir ?? (() => Promise.resolve()),
+      );
+      vi.mocked(pluginFs.readDir).mockImplementation(
+        origImpls.readDir ?? (() => Promise.resolve([])),
+      );
+      vi.mocked(pluginFs.readTextFile).mockImplementation(
+        origImpls.readTextFile ?? (() => Promise.resolve("# Mock Content\n\nThis is test content.")),
+      );
+      vi.mocked(pluginFs.writeTextFile).mockImplementation(
+        origImpls.writeTextFile ?? (() => Promise.resolve()),
+      );
+      vi.mocked(pluginFs.rename).mockImplementation(
+        origImpls.rename ?? (() => Promise.resolve()),
+      );
+      vi.mocked(pluginFs.remove).mockImplementation(
+        origImpls.remove ?? (() => Promise.resolve()),
+      );
+      vi.mocked(pluginFs.copyFile).mockImplementation(
+        origImpls.copyFile ?? (() => Promise.resolve()),
+      );
+      vi.mocked(pluginFs.stat).mockImplementation(
+        origImpls.stat ??
+          (() => Promise.resolve({ isDirectory: false, isFile: true, mtime: null } as never)),
+      );
+    }
   });
 });
 

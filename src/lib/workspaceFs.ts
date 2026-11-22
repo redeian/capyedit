@@ -174,12 +174,14 @@ function resolveLexicalPath(rawPath: string): string {
   return joined || prefix || ".";
 }
 
-function dirName(targetPath: string): string {
+export function dirName(targetPath: string): string {
   const normalized = normalizePath(targetPath);
   if (!normalized || normalized === "/") return normalized;
+  if (/^[a-zA-Z]:\/$/.test(normalized)) return normalized;
   const idx = normalized.lastIndexOf("/");
   if (idx < 0) return "";
   if (idx === 0) return "/";
+  if (idx === 2 && /^[a-zA-Z]:\//.test(normalized)) return normalized.slice(0, 3);
   return normalized.slice(0, idx);
 }
 
@@ -1094,19 +1096,33 @@ export async function renameNoteFile(
   if (!isPathInsideDir(normalizedOldPath, normalizedHome)) {
     throw new Error(`Refusing to rename note outside workspace home: "${notePath}"`);
   }
+  if (baseName(normalizedOldPath) === METADATA_FILENAME) {
+    throw new Error("Refusing to rename workspace metadata file");
+  }
   if (!(await driver.exists(normalizedOldPath))) {
     throw new Error(`Source note does not exist: "${notePath}"`);
   }
 
+  const info = await driver.stat(normalizedOldPath);
+  if (!info.isFile) {
+    throw new Error(`Refusing to rename non-file as note: "${notePath}"`);
+  }
+
   const parentDir = dirName(normalizedOldPath);
+  if (!isPathInsideDir(parentDir, normalizedHome) || dirName(parentDir) !== normalizedHome) {
+    throw new Error(`Note must reside directly inside a project folder: "${notePath}"`);
+  }
+
   const oldName = baseName(normalizedOldPath);
   const oldExtMatch = NOTE_EXT_PATTERN.exec(oldName);
   const currentExt = oldExtMatch ? oldExtMatch[0] : ".md";
+  const fallbackStem = stripMdExtension(oldName) || "Untitled";
 
   const trimmedInput = newRawName.trim();
-  const targetWithExt = NOTE_EXT_PATTERN.test(trimmedInput)
-    ? trimmedInput
-    : `${sanitizeEntryName(trimmedInput, stripMdExtension(oldName))}${currentExt}`;
+  const inputExtMatch = NOTE_EXT_PATTERN.exec(trimmedInput);
+  const targetExt = inputExtMatch ? inputExtMatch[0] : currentExt;
+  const rawStem = inputExtMatch ? trimmedInput.slice(0, inputExtMatch.index) : trimmedInput;
+  const targetWithExt = `${sanitizeEntryName(rawStem, fallbackStem)}${targetExt}`;
 
   const sanitizedTarget = generateUniqueFileName([], targetWithExt, "paren");
   if (sanitizedTarget === oldName) {

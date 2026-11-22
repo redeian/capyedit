@@ -306,4 +306,99 @@ describe("Sidebar with Dia workspace", () => {
     expect(screen.getByRole("button", { name: /Recent/i })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("File 0")).not.toBeInTheDocument();
   });
+
+  it("resets drawerTab to outline when removing last individual recent file, uses type=button, and disarms Clear? on pointerdown/Escape", () => {
+    const onRemoveRecent = vi.fn();
+    const workspace = {
+      homePath: "/home",
+      loading: false,
+      error: null,
+      profiles: [
+        {
+          id: "personal",
+          name: "Personal",
+          emoji: "✨",
+          tint: { hue: 212, saturation: 82, intensity: 48 },
+          projectNames: ["General"],
+        },
+      ],
+      activeProfile: {
+        id: "personal",
+        name: "Personal",
+        emoji: "✨",
+        tint: { hue: 212, saturation: 82, intensity: 48 },
+        projectNames: ["General"],
+      },
+      activeProjectName: "General",
+      projects: [],
+      collapsedProjects: [],
+      theme: "light" as const,
+      onSelectTheme: vi.fn(),
+      onSwitchProfile: vi.fn(),
+      onCreateProfile: vi.fn(),
+      onUpdateProfile: vi.fn(),
+      onDeleteProfile: vi.fn(),
+      onChangeTint: vi.fn(),
+      onSelectProject: vi.fn(),
+      onToggleProjectCollapsed: vi.fn(),
+      onCreateProject: vi.fn(),
+      onRenameProject: vi.fn(),
+      onDeleteProject: vi.fn(),
+      onSelectNote: vi.fn(),
+      onCreateNote: vi.fn(),
+      onRenameNote: vi.fn(),
+      onDeleteNote: vi.fn(),
+      onMoveNote: vi.fn(),
+    };
+
+    const { rerender } = render(
+      <Sidebar
+        {...baseProps}
+        onRemoveRecent={onRemoveRecent}
+        recentFiles={makeFiles(1)}
+        workspace={workspace}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Recent/i }));
+    const clearBtn = screen.getByRole("button", { name: "Clear all" });
+    expect(clearBtn).toHaveAttribute("type", "button");
+
+    // Arm Clear?, verify Escape and outside pointerdown disarm it cleanly
+    fireEvent.click(clearBtn);
+    expect(screen.getByRole("button", { name: "Clear?" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("button", { name: "Clear all" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(screen.getByRole("button", { name: "Clear?" })).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.getByRole("button", { name: "Clear all" })).toBeInTheDocument();
+
+    // Remove the last individual recent file
+    fireEvent.click(screen.getByTitle("Remove"));
+    expect(onRemoveRecent).toHaveBeenCalledWith("/path/file-0.md");
+
+    rerender(
+      <Sidebar
+        {...baseProps}
+        onRemoveRecent={onRemoveRecent}
+        recentFiles={[]}
+        workspace={workspace}
+      />,
+    );
+
+    rerender(
+      <Sidebar
+        {...baseProps}
+        onRemoveRecent={onRemoveRecent}
+        recentFiles={makeFiles(1)}
+        workspace={workspace}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /Outline/i })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /Recent/i })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("File 0")).not.toBeInTheDocument();
+  });
 });

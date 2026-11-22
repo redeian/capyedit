@@ -39,6 +39,15 @@ describe("diaTint", () => {
       saturation: 50,
       intensity: 60,
     });
+    expect(
+      normalizeTint({ hue: Number.NaN, saturation: Infinity, intensity: -Infinity }),
+    ).toEqual(DEFAULT_PROFILE_TINT);
+    expect(normalizeTint({})).toEqual(DEFAULT_PROFILE_TINT);
+    expect(normalizeTint({ hue: 100 })).toEqual({
+      hue: 100,
+      saturation: DEFAULT_PROFILE_TINT.saturation,
+      intensity: DEFAULT_PROFILE_TINT.intensity,
+    });
   });
 
   it("returns empty overrides when intensity is 0 (neutral monochrome)", () => {
@@ -75,6 +84,7 @@ describe("diaTint", () => {
   it("returns crisp swatch preview colors", () => {
     expect(tintSwatchColor({ hue: 212, saturation: 0, intensity: 0 }, "light")).toBe("#007AFF");
     expect(tintSwatchColor({ hue: 212, saturation: 0, intensity: 0 }, "dark")).toBe("#0A84FF");
+    expect(tintSwatchColor({ hue: 212, saturation: 0, intensity: 0 }, "green")).toBe("#2D8A4E");
     expect(tintSwatchColor({ hue: 264, saturation: 74, intensity: 48 }, "light")).toContain("hsl(264");
   });
 });

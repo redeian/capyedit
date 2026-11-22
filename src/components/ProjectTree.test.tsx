@@ -165,6 +165,7 @@ describe("ProjectTree", () => {
 
     const chip = screen.getByTestId("drag-note-chip");
     expect(chip).toHaveTextContent("Welcome");
+    expect(chip.parentElement).toBe(document.body);
     expect(workTarget).toHaveAttribute("data-drop-active", "true");
     expect(generalTarget).not.toHaveAttribute("data-drop-active");
 
@@ -392,5 +393,62 @@ describe("ProjectTree", () => {
     expect(removeSpy).toHaveBeenCalledWith("blur", expect.any(Function));
     expect(removeSpy).toHaveBeenCalledWith("keydown", expect.any(Function));
     removeSpy.mockRestore();
+  });
+
+  it("auto-expands a collapsed project when creating a note via row '+' or header '+'", async () => {
+    const user = userEvent.setup();
+    const onCreateNote = vi.fn().mockResolvedValue(undefined);
+    const onToggleProjectCollapsed = vi.fn().mockResolvedValue(undefined);
+
+    renderTree({
+      activeProjectName: "General",
+      collapsedProjects: ["General", "Work"],
+      onCreateNote,
+      onToggleProjectCollapsed,
+    });
+
+    await user.click(screen.getByRole("button", { name: "New note in Work" }));
+    expect(onCreateNote).toHaveBeenCalledWith("Work");
+    expect(onToggleProjectCollapsed).toHaveBeenCalledWith("Work");
+
+    onCreateNote.mockClear();
+    onToggleProjectCollapsed.mockClear();
+
+    await user.click(screen.getByRole("button", { name: "New note in active project" }));
+    expect(onCreateNote).toHaveBeenCalledWith("General");
+    expect(onToggleProjectCollapsed).toHaveBeenCalledWith("General");
+  });
+
+  it("does not expand then immediately re-collapse on rapid double-click during async onSelectProject", async () => {
+    let resolveFirst!: () => void;
+    let resolveSecond!: () => void;
+    const onSelectProject = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<void>((r) => { resolveFirst = r; }))
+      .mockImplementationOnce(() => new Promise<void>((r) => { resolveSecond = r; }));
+    const onToggleProjectCollapsed = vi.fn();
+
+    renderTree({
+      collapsedProjects: ["Work"],
+      onSelectProject,
+      onToggleProjectCollapsed,
+    });
+
+    const workBtn = screen.getByRole("button", { name: /Work\s*1/ });
+    fireEvent.click(workBtn);
+    fireEvent.click(workBtn);
+
+    expect(onSelectProject).toHaveBeenCalledTimes(2);
+    expect(onToggleProjectCollapsed).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveFirst();
+      resolveSecond();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(onToggleProjectCollapsed).toHaveBeenCalledTimes(1);
+    expect(onToggleProjectCollapsed).toHaveBeenCalledWith("Work");
   });
 });

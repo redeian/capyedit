@@ -72,7 +72,7 @@ export function useFileOps() {
     return true;
   }, [historyRedo]);
 
-  const openFile = useCallback(async () => {
+  const openFile = useCallback(async (opts?: { shouldCommit?: () => boolean }) => {
     try {
       const selected = await open({
         multiple: false,
@@ -86,6 +86,7 @@ export function useFileOps() {
 
       const path = selected as string;
       const content = await readTextFile(path);
+      if (opts?.shouldCommit && !opts.shouldCommit()) return;
       const name = path.split("/").pop() || path.split("\\").pop() || "Untitled";
 
       reset(content);
@@ -189,9 +190,10 @@ export function useFileOps() {
     });
   }, [reset]);
 
-  const loadFile = useCallback(async (path: string) => {
+  const loadFile = useCallback(async (path: string, opts?: { shouldCommit?: () => boolean }) => {
     try {
       const content = await readTextFile(path);
+      if (opts?.shouldCommit && !opts.shouldCommit()) return;
       const name = path.split("/").pop() || path.split("\\").pop() || "Untitled";
       reset(content);
       setDocSessionId((n) => n + 1);

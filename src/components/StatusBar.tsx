@@ -37,7 +37,7 @@ export const StatusBar = memo(function StatusBar({
   return (
     <footer
       data-testid="status-bar"
-      className="h-7 bg-bg-chrome text-[11px] text-text-muted flex items-center justify-between px-4 select-none shrink-0 z-20"
+      className="h-7 bg-transparent text-[11px] text-text-muted flex items-center justify-between px-4 select-none shrink-0 z-20"
     >
       {/* Document Stats (Left) */}
       <div data-testid="status-bar-stats" className="font-mono tracking-tight text-text-muted truncate">

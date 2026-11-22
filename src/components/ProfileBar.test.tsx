@@ -210,4 +210,51 @@ describe("ProfileBar", () => {
 
     await waitForElementToBeRemoved(() => screen.queryByText("Manage Profile"));
   });
+
+  it("guards async submit and delete with isSubmitting so rapid double-clicks cannot duplicate mutations", async () => {
+    let resolveCreate!: () => void;
+    const onCreateProfile = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+    let resolveDelete!: () => void;
+    const onDeleteProfile = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDelete = resolve;
+        }),
+    );
+
+    renderBar({ onCreateProfile, onDeleteProfile });
+
+    fireEvent.click(screen.getByRole("button", { name: "Create profile" }));
+    fireEvent.change(screen.getByLabelText("Profile name"), { target: { value: "Studio" } });
+
+    const createBtn = screen.getByRole("button", { name: "Create" });
+    const form = createBtn.closest("form")!;
+    fireEvent.click(createBtn);
+    fireEvent.submit(form);
+
+    expect(onCreateProfile).toHaveBeenCalledTimes(1);
+    expect(createBtn).toBeDisabled();
+
+    resolveCreate();
+    await waitForElementToBeRemoved(() => screen.queryByText("New Profile"));
+
+    // Now verify Delete button guard while async delete is in-flight
+    fireEvent.click(screen.getByRole("button", { name: /Manage profile Personal/i }));
+    const deleteBtn = screen.getByRole("button", { name: "Delete profile" });
+    const saveBtn = screen.getByRole("button", { name: "Save" });
+    fireEvent.click(deleteBtn);
+    fireEvent.click(deleteBtn);
+
+    expect(onDeleteProfile).toHaveBeenCalledTimes(1);
+    expect(deleteBtn).toBeDisabled();
+    expect(saveBtn).toBeDisabled();
+
+    resolveDelete();
+    await waitForElementToBeRemoved(() => screen.queryByText("Manage Profile"));
+  });
 });

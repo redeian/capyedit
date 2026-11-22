@@ -203,4 +203,73 @@ describe("ThemeDialPopover", () => {
     expect(medallionStyle).toContain("radial-gradient(circle, color-mix(in srgb,");
     expect(medallionStyle).toContain("box-shadow: 0 0 22px color-mix(in srgb,");
   });
+
+  it("resets dragging state when popover closes mid-drag so reopening ignores stale pointerMove", () => {
+    const onChangeTint = vi.fn();
+    const props: React.ComponentProps<typeof ThemeDialPopover> = {
+      open: true,
+      onClose: vi.fn(),
+      profileName: "Personal",
+      profileEmoji: "✨",
+      tint: DEFAULT_TINT,
+      onChangeTint,
+      theme: "light",
+      onSelectTheme: vi.fn(),
+    };
+    const { rerender } = render(<ThemeDialPopover {...props} />);
+
+    const hueSlider = screen.getByRole("slider", { name: "Profile tint hue" });
+    vi.spyOn(hueSlider, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 144,
+      bottom: 144,
+      width: 144,
+      height: 144,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.pointerDown(hueSlider, { clientX: 130, clientY: 72, pointerId: 1 });
+    expect(onChangeTint).toHaveBeenCalledTimes(1);
+
+    // Close mid-drag without pointerUp, then reopen
+    rerender(<ThemeDialPopover {...props} open={false} />);
+    rerender(<ThemeDialPopover {...props} open={true} />);
+    onChangeTint.mockClear();
+
+    fireEvent.pointerMove(screen.getByRole("slider", { name: "Profile tint hue" }), {
+      clientX: 72,
+      clientY: 130,
+      pointerId: 1,
+    });
+    expect(onChangeTint).not.toHaveBeenCalled();
+  });
+
+  it("restores saturation to DEFAULT_PROFILE_TINT.saturation (82) when raising intensity from Neutral", () => {
+    const onChangeTint = vi.fn();
+    renderDial({ tint: { hue: 212, saturation: 0, intensity: 0 }, onChangeTint });
+
+    const intensitySlider = screen.getByRole("slider", { name: "Tint wash intensity" });
+    fireEvent.change(intensitySlider, { target: { value: "40" } });
+    expect(onChangeTint).toHaveBeenCalledWith({
+      hue: 212,
+      saturation: 82,
+      intensity: 40,
+    });
+
+    cleanup();
+    onChangeTint.mockClear();
+
+    renderDial({ tint: { hue: 212, saturation: 60, intensity: 0 }, onChangeTint });
+    fireEvent.change(screen.getByRole("slider", { name: "Tint wash intensity" }), {
+      target: { value: "40" },
+    });
+    expect(onChangeTint).toHaveBeenCalledWith({
+      hue: 212,
+      saturation: 60,
+      intensity: 40,
+    });
+  });
 });

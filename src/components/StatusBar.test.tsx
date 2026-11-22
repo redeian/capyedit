@@ -97,6 +97,23 @@ describe("StatusBar", () => {
     expect(onZoomOut).toHaveBeenCalledTimes(1);
   });
 
+  it("renders transparent footer so .dia-chrome-backdrop ambient glow flows seamlessly", () => {
+    render(
+      <StatusBar
+        content="Test"
+        zoom={100}
+        onZoomChange={vi.fn()}
+        onZoomIn={vi.fn()}
+        onZoomOut={vi.fn()}
+        onResetZoom={vi.fn()}
+      />
+    );
+
+    const footer = screen.getByTestId("status-bar");
+    expect(footer).toHaveClass("bg-transparent");
+    expect(footer).not.toHaveClass("bg-bg-chrome");
+  });
+
   it("updates slider and calls onZoomChange", () => {
     const onZoomChange = vi.fn();
     render(

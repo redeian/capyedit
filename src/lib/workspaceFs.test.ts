@@ -5,6 +5,7 @@ import {
   isPathInsideDir,
   extractReferencedAssets,
   joinPath,
+  dirName,
   resolveDefaultHomeFolder,
   loadWorkspace,
   saveWorkspaceMetadata,
@@ -88,6 +89,16 @@ describe("workspaceFs", () => {
       );
       expect(joinPath("C:\\Users\\me\\", "CapyEditHome")).toBe("C:/Users/me/CapyEditHome");
       expect(joinPath("C:\\")).toBe("C:/");
+    });
+
+    it("dirName handles POSIX roots and Windows drive roots cleanly", () => {
+      expect(dirName("/")).toBe("/");
+      expect(dirName("/Users")).toBe("/");
+      expect(dirName("/Users/me/CapyEditHome")).toBe("/Users/me");
+      expect(dirName("C:/")).toBe("C:/");
+      expect(dirName("C:\\")).toBe("C:/");
+      expect(dirName("C:/CapyEditHome")).toBe("C:/");
+      expect(dirName("C:\\Users\\CapyEditHome")).toBe("C:/Users");
     });
 
     it("extractReferencedAssets extracts assets/ and ./assets/ references without duplicates", () => {
@@ -287,9 +298,64 @@ describe("workspaceFs", () => {
       await expect(deleteNoteFile(HOME, "/Outside/secret.md", driver)).rejects.toThrow();
       await expect(renameNoteFile(HOME, "/Outside/secret.md", "x", driver)).rejects.toThrow();
     });
+
+    it("enforces renameNoteFile metadata/non-file/direct-parent guards and falls back extension-only names to existing stem", async () => {
+      const driver = createMemoryVirtualFsDriver("test-rename-guards");
+      await loadWorkspace(HOME, driver);
+      await driver.mkdir(`${HOME}/General/nested`, { recursive: true });
+      await driver.writeTextFile(`${HOME}/General/Roadmap.md`, "# Roadmap");
+      await driver.writeTextFile(`${HOME}/General/nested/deep.md`, "# Deep");
+      await driver.writeTextFile(`${HOME}/root.md`, "# Root");
+
+      await expect(renameNoteFile(HOME, `${HOME}/.capyedit.json`, "bad", driver)).rejects.toThrow(
+        /metadata/i,
+      );
+      await expect(renameNoteFile(HOME, `${HOME}/General`, "bad", driver)).rejects.toThrow(
+        /non-file/i,
+      );
+      await expect(renameNoteFile(HOME, `${HOME}/General/nested/deep.md`, "bad", driver)).rejects.toThrow(
+        /project folder/i,
+      );
+      await expect(renameNoteFile(HOME, `${HOME}/root.md`, "bad", driver)).rejects.toThrow(
+        /project folder/i,
+      );
+
+      // Extension-only inputs should fall back to stripMdExtension(oldName), not "Untitled.md"
+      const extOnly = await renameNoteFile(HOME, `${HOME}/General/Roadmap.md`, ".md", driver);
+      expect(extOnly.newName).toBe("Roadmap.md");
+      expect(extOnly.title).toBe("Roadmap");
+
+      const strippedExtOnly = await renameNoteFile(
+        HOME,
+        `${HOME}/General/Roadmap.md`,
+        "///:::.md",
+        driver,
+      );
+      expect(strippedExtOnly.newName).toBe("Roadmap.md");
+      expect(await driver.exists(`${HOME}/General/Roadmap.md`)).toBe(true);
+      expect(await driver.exists(`${HOME}/General/Untitled.md`)).toBe(false);
+    });
   });
 
   describe("moveNoteToProject", () => {
+    it("moves notes cleanly without suffix when target project has no filename collision", async () => {
+      const driver = createMemoryVirtualFsDriver("test-move-nocollision");
+      await loadWorkspace(HOME, driver);
+      await createProjectFolder(HOME, "Work", driver);
+      await driver.writeTextFile(`${HOME}/General/Plan.md`, "# Clean Plan");
+
+      const moved = await moveNoteToProject(HOME, `${HOME}/General/Plan.md`, "Work", driver);
+      expect(moved).toEqual({
+        oldPath: `${HOME}/General/Plan.md`,
+        newPath: `${HOME}/Work/Plan.md`,
+        newName: "Plan.md",
+        sourceProject: "General",
+        targetProject: "Work",
+      });
+      expect(await driver.exists(`${HOME}/General/Plan.md`)).toBe(false);
+      expect(await readNoteContent(`${HOME}/Work/Plan.md`, driver)).toBe("# Clean Plan");
+    });
+
     it("moves notes across projects, resolves collisions with paren suffix, and copies referenced assets", async () => {
       const driver = createMemoryVirtualFsDriver("test-move");
       await loadWorkspace(HOME, driver);

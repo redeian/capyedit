@@ -151,6 +151,13 @@ body {
   background: var(--scrollbar-thumb-hover);
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* ── Liquid Glass materials & elevated surfaces ── */
 @layer components {
   .liquid-glass-capsule {

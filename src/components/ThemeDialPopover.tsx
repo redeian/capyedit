@@ -56,7 +56,10 @@ export function ThemeDialPopover({
   const draggingRef = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      draggingRef.current = false;
+      return;
+    }
 
     const handleMouseDown = (e: MouseEvent) => {
       const target = e.target;
@@ -77,6 +80,7 @@ export function ThemeDialPopover({
     document.addEventListener("mousedown", handleMouseDown);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
+      draggingRef.current = false;
       document.removeEventListener("mousedown", handleMouseDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
@@ -242,12 +246,16 @@ export function ThemeDialPopover({
             max={100}
             value={tint.intensity}
             aria-label="Tint wash intensity"
-            onChange={(e) =>
+            onChange={(e) => {
+              const nextIntensity = Number(e.target.value);
+              const fromNeutral =
+                tint.intensity === 0 && tint.saturation === 0 && nextIntensity > 0;
               onChangeTint({
                 ...tint,
-                intensity: Number(e.target.value),
-              })
-            }
+                saturation: fromNeutral ? DEFAULT_PROFILE_TINT.saturation : tint.saturation,
+                intensity: nextIntensity,
+              });
+            }}
             className="macos-range w-full"
           />
         </div>

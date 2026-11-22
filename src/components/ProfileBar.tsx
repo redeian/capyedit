@@ -48,8 +48,10 @@ export function ProfileBar({
   const [draftName, setDraftName] = useState("");
   const [draftEmoji, setDraftEmoji] = useState<string>(PROFILE_EMOJIS[0]);
   const [draftTint, setDraftTint] = useState<ProfileTint>(DEFAULT_PROFILE_TINT);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const profilePopoverRef = useRef<HTMLDivElement>(null);
+  const submittingRef = useRef(false);
 
   const activeTint = activeProfile?.tint ?? DEFAULT_PROFILE_TINT;
   const activeSwatch = tintSwatchColor(activeTint, theme);
@@ -116,29 +118,45 @@ export function ProfileBar({
 
   const handleSubmitProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     const trimmed = draftName.trim();
     if (!trimmed) return;
 
-    if (profileMode === "create") {
-      await onCreateProfile({
-        name: trimmed,
-        emoji: draftEmoji,
-        tint: draftTint,
-      });
-    } else if (profileMode === "manage" && activeProfile) {
-      await onUpdateProfile(activeProfile.id, {
-        name: trimmed,
-        emoji: draftEmoji,
-        tint: draftTint,
-      });
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      if (profileMode === "create") {
+        await onCreateProfile({
+          name: trimmed,
+          emoji: draftEmoji,
+          tint: draftTint,
+        });
+      } else if (profileMode === "manage" && activeProfile) {
+        await onUpdateProfile(activeProfile.id, {
+          name: trimmed,
+          emoji: draftEmoji,
+          tint: draftTint,
+        });
+      }
+      setProfileMode("closed");
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
-    setProfileMode("closed");
   };
 
   const handleDeleteActiveProfile = async () => {
+    if (submittingRef.current) return;
     if (!activeProfile || profiles.length <= 1) return;
-    await onDeleteProfile(activeProfile.id);
-    setProfileMode("closed");
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      await onDeleteProfile(activeProfile.id);
+      setProfileMode("closed");
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -302,8 +320,9 @@ export function ProfileBar({
                 <button
                   type="button"
                   onClick={handleDeleteActiveProfile}
+                  disabled={isSubmitting}
                   aria-label="Delete profile"
-                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-red-500 hover:bg-red-500/10 transition-colors"
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-red-500 hover:bg-red-500/10 disabled:opacity-40 transition-colors"
                 >
                   <Trash2 size={12} />
                   <span>Delete</span>
@@ -314,7 +333,7 @@ export function ProfileBar({
 
               <button
                 type="submit"
-                disabled={!draftName.trim()}
+                disabled={isSubmitting || !draftName.trim()}
                 className="px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-white disabled:opacity-40 transition-opacity"
               >
                 {displayedProfileMode === "manage" ? "Save" : "Create"}

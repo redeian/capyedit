@@ -123,7 +123,7 @@ export const TitleBar = memo(function TitleBar({
   return (
     <div
       data-tauri-drag-region
-      className="h-[52px] flex items-center justify-between px-3 bg-bg-chrome select-none shrink-0"
+      className="h-[52px] flex items-center justify-between px-3 bg-transparent select-none shrink-0"
     >
       {/* Left: traffic light clearance + Liquid Glass capsules */}
       <div className="macos-traffic-inset flex items-center gap-2 shrink-0">

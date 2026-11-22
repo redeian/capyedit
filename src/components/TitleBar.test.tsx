@@ -273,6 +273,13 @@ describe("TitleBar", () => {
     expect(onToggleAiPanel).toHaveBeenCalledTimes(1);
   });
 
+  it("renders transparent root so .dia-chrome-backdrop ambient glow shows through", () => {
+    const { container } = render(<TitleBar {...defaultProps} />);
+    const root = container.firstElementChild as HTMLElement;
+    expect(root).toHaveClass("bg-transparent");
+    expect(root).not.toHaveClass("bg-bg-chrome");
+  });
+
   it("applies active styling when aiPanelOpen is true", () => {
     render(<TitleBar {...defaultProps} aiPanelOpen={true} />);
     const aiBtn = screen.getByTitle("AI Assistant (Cmd+J)");

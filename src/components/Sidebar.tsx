@@ -98,6 +98,40 @@ export const Sidebar = memo(function Sidebar({
   const activeDrawerTab =
     drawerTab === "recent" && recentFiles.length > 0 ? "recent" : "outline";
 
+  useEffect(() => {
+    if (recentFiles.length === 0) {
+      setDrawerTab("outline");
+      setConfirmClear(false);
+    }
+  }, [recentFiles.length]);
+
+  useEffect(() => {
+    if (!confirmClear) return;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target;
+      if (target instanceof Element && target.closest("[data-clear-recent-confirm]")) {
+        return;
+      }
+      setConfirmClear(false);
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setConfirmClear(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [confirmClear]);
+
   const renderFileItem = (file: RecentFile) => {
     const isActive = Boolean(currentFilePath && file.path === currentFilePath);
     return (
@@ -236,6 +270,8 @@ export const Sidebar = memo(function Sidebar({
 
   const renderClearRecentButton = () => (
     <button
+      type="button"
+      data-clear-recent-confirm="true"
       onClick={() => {
         if (confirmClear) {
           onClearRecent();

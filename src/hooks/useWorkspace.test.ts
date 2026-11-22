@@ -829,4 +829,81 @@ describe("useWorkspace", () => {
     expect(result.current.homePath).toBe("/BrokenHome");
     expect(result.current.projects).toEqual([]);
   });
+
+  it("coalesces concurrent createNote() calls on an empty profile into one starter project and distinct notes", async () => {
+    const baseDriver = createMemoryVirtualFsDriver("ws-concurrent-empty-profile-create");
+    let holdStarterMkdir = false;
+    let starterMkdirPaused = false;
+    let releaseStarterMkdir!: () => void;
+    const mkdirPaths: string[] = [];
+
+    const racyDriver: FsDriver = {
+      ...baseDriver,
+      async mkdir(path, opts) {
+        mkdirPaths.push(path);
+        await baseDriver.mkdir(path, opts);
+        if (holdStarterMkdir && path.startsWith("/CapyEditHome/General")) {
+          holdStarterMkdir = false;
+          starterMkdirPaused = true;
+          await new Promise<void>((resolve) => {
+            releaseStarterMkdir = resolve;
+          });
+        }
+      },
+    };
+
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver: racyDriver }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    // Create an empty second profile with 0 projects
+    await act(async () => {
+      await result.current.createProfile({ name: "Empty", emoji: "🚀" });
+    });
+
+    expect(result.current.activeProfile?.name).toBe("Empty");
+    expect(result.current.visibleProjects).toEqual([]);
+
+    mkdirPaths.length = 0;
+    holdStarterMkdir = true;
+    let notePromise1!: ReturnType<typeof result.current.createNote>;
+    let notePromise2!: ReturnType<typeof result.current.createNote>;
+
+    act(() => {
+      notePromise1 = result.current.createNote();
+    });
+
+    await waitFor(() => {
+      expect(starterMkdirPaused).toBe(true);
+    });
+
+    // Second concurrent createNote arrives while first starter project creation is still in flight
+    act(() => {
+      notePromise2 = result.current.createNote();
+    });
+    // Yield a couple microtasks so uncoalesced second createNote would run readDir/mkdir
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+
+    let createdNotes: Array<{ path: string; name: string; projectName: string }> = [];
+    await act(async () => {
+      releaseStarterMkdir();
+      createdNotes = await Promise.all([notePromise1, notePromise2]);
+    });
+
+    expect(mkdirPaths).toEqual(["/CapyEditHome/General 2"]);
+    expect(result.current.visibleProjects).toHaveLength(1);
+    expect(createdNotes[0].projectName).toBe("General 2");
+    expect(createdNotes[1].projectName).toBe("General 2");
+    expect(createdNotes[0].name).not.toBe(createdNotes[1].name);
+    expect(result.current.visibleProjects[0].notes.map((n) => n.name).sort()).toEqual([
+      "Untitled 2.md",
+      "Untitled.md",
+    ]);
+  });
 });
