@@ -1,14 +1,31 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import type { Editor } from "@tiptap/react";
+import { closeHistory } from "@tiptap/pm/history";
 import App from "./App";
 import { skyrimAudioEngine } from "./lib/skyrimAudio";
 
+vi.mock("@tauri-apps/plugin-dialog", () => ({
+  open: vi.fn().mockResolvedValue("/mock/path/test.md"),
+  save: vi.fn().mockResolvedValue("/mock/path/saved.md"),
+  confirm: vi.fn().mockResolvedValue(true),
+}));
+
 beforeAll(() => {
   // jsdom lacks getClientRects; ProseMirror needs it for scrollToSelection
-  // when a cursor selection is placed.
+  // and coordsAtPos when a cursor selection is placed.
+  const mockRects = () => [{ width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 }];
   Object.defineProperty(window.HTMLElement.prototype, "getClientRects", {
     configurable: true,
-    value: () => [{ width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 }],
+    value: mockRects,
+  });
+  Object.defineProperty(window.Range.prototype, "getClientRects", {
+    configurable: true,
+    value: mockRects,
+  });
+  Object.defineProperty(window.Range.prototype, "getBoundingClientRect", {
+    configurable: true,
+    value: () => ({ width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 }),
   });
 
   vi.spyOn(globalThis, "fetch").mockImplementation(() =>
@@ -357,6 +374,159 @@ describe("StatusBar and Zoom Integration", () => {
 
     // Hidden initially due to stored setting
     expect(screen.queryByTestId("status-bar")).not.toBeInTheDocument();
+  });
+});
+
+function getMountedEditor(): Editor {
+  const el = document.querySelector(".ProseMirror") as (HTMLElement & { editor?: Editor }) | null;
+  if (!el?.editor) throw new Error("Expected mounted .ProseMirror editor");
+  return el.editor;
+}
+
+describe("Undo/Redo in WYSIWYG & across mode switches", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("undoes and redoes exactly once per shortcut in WYSIWYG without double-undoing", () => {
+    render(<App />);
+    const ed = getMountedEditor();
+    const editable = document.querySelector<HTMLElement>(".ProseMirror")!;
+
+    act(() => {
+      ed.chain().focus().insertContent("first").run();
+      ed.view.dispatch(closeHistory(ed.state.tr));
+      ed.chain().focus().insertContent(" second").run();
+    });
+    expect(editable).toHaveTextContent("first second");
+
+    // Ctrl+Z undoes exactly one step (not two).
+    fireEvent.keyDown(editable, { key: "z", ctrlKey: true });
+    expect(editable).toHaveTextContent("first");
+
+    // Meta+Z undoes the remaining step (not before it).
+    fireEvent.keyDown(editable, { key: "z", metaKey: true });
+    expect(editable.textContent?.trim()).toBe("");
+
+    // Meta+Shift+Z redoes one step.
+    fireEvent.keyDown(editable, { key: "z", metaKey: true, shiftKey: true });
+    expect(editable).toHaveTextContent("first");
+
+    // Ctrl+Y redoes the second step.
+    fireEvent.keyDown(editable, { key: "y", ctrlKey: true });
+    expect(editable).toHaveTextContent("first second");
+  });
+
+  it("preserves WYSIWYG undo history when toggling to Source mode without edits and back", async () => {
+    render(<App />);
+    const ed = getMountedEditor();
+
+    act(() => {
+      ed.chain().focus().insertContent("alpha").run();
+      ed.view.dispatch(closeHistory(ed.state.tr));
+      ed.chain().focus().insertContent(" beta").run();
+    });
+    expect(document.querySelector(".ProseMirror")).toHaveTextContent("alpha beta");
+
+    // Toggle to Source mode (only one .ProseMirror exists).
+    fireEvent.keyDown(window, { key: "M", metaKey: true, shiftKey: true });
+    await waitFor(() => expect(inMarkdownEditor()).toBe(false));
+    expect(document.querySelectorAll(".ProseMirror").length).toBe(1);
+    expect(document.querySelector(".ProseMirror")).toHaveTextContent("alpha beta");
+
+    // Toggle back to Visual mode without editing in Source.
+    fireEvent.keyDown(window, { key: "M", metaKey: true, shiftKey: true });
+    await waitFor(() => expect(inMarkdownEditor()).toBe(true));
+    expect(document.querySelectorAll(".ProseMirror").length).toBe(1);
+
+    // WYSIWYG history is still intact: Cmd+Z undoes " beta", keeping "alpha".
+    const editable = document.querySelector<HTMLElement>(".ProseMirror")!;
+    fireEvent.keyDown(editable, { key: "z", metaKey: true });
+    expect(editable).toHaveTextContent("alpha");
+  });
+
+  it("records Source edits as an isolated undo step on top of prior WYSIWYG history", async () => {
+    render(<App />);
+    const wysEd = getMountedEditor();
+
+    act(() => {
+      wysEd.chain().focus().insertContent("hello").run();
+    });
+
+    // Switch to Source mode and append " world".
+    fireEvent.keyDown(window, { key: "M", metaKey: true, shiftKey: true });
+    await waitFor(() => expect(inMarkdownEditor()).toBe(false));
+    const rawEd = getMountedEditor();
+    act(() => {
+      rawEd.chain().focus().setTextSelection(rawEd.state.doc.content.size - 1).insertContent(" world").run();
+    });
+    expect(document.querySelector(".ProseMirror")).toHaveTextContent("hello world");
+
+    // Return to Visual mode.
+    fireEvent.keyDown(window, { key: "M", metaKey: true, shiftKey: true });
+    await waitFor(() => expect(inMarkdownEditor()).toBe(true));
+    const editable = document.querySelector<HTMLElement>(".ProseMirror")!;
+    await waitFor(() => expect(editable).toHaveTextContent("hello world"));
+
+    // 1st Cmd+Z undoes the Source edit (" world").
+    fireEvent.keyDown(editable, { key: "z", metaKey: true });
+    expect(editable).toHaveTextContent("hello");
+
+    // 2nd Cmd+Z undoes the earlier WYSIWYG edit ("hello").
+    fireEvent.keyDown(editable, { key: "z", metaKey: true });
+    expect(editable.textContent?.trim()).toBe("");
+  });
+
+  it("falls back to undoing/redoing prior WYSIWYG edits while still in Source mode", async () => {
+    render(<App />);
+    const wysEd = getMountedEditor();
+
+    act(() => {
+      wysEd.chain().focus().insertContent("visual-one").run();
+      wysEd.view.dispatch(closeHistory(wysEd.state.tr));
+      wysEd.chain().focus().insertContent(" visual-two").run();
+    });
+
+    // Switch to Source mode.
+    fireEvent.keyDown(window, { key: "M", metaKey: true, shiftKey: true });
+    await waitFor(() => expect(inMarkdownEditor()).toBe(false));
+    const sourceEditable = document.querySelector<HTMLElement>(".ProseMirror")!;
+    expect(sourceEditable).toHaveTextContent("visual-one visual-two");
+
+    // Press Cmd+Z in Source (with no local Source edits) -> undoes prior WYSIWYG step.
+    fireEvent.keyDown(sourceEditable, { key: "z", metaKey: true });
+    await waitFor(() => expect(sourceEditable).toHaveTextContent("visual-one"));
+    expect(sourceEditable.textContent).not.toContain("visual-two");
+
+    // Redo in Source restores the cross-mode undone WYSIWYG step.
+    fireEvent.keyDown(sourceEditable, { key: "z", metaKey: true, shiftKey: true });
+    await waitFor(() => expect(sourceEditable).toHaveTextContent("visual-one visual-two"));
+  });
+
+  it("resets undo history when loading a file so Cmd+Z does not wipe the loaded document", async () => {
+    render(<App />);
+    const ed = getMountedEditor();
+
+    act(() => {
+      ed.chain().focus().insertContent("scratch text").run();
+    });
+    expect(document.querySelector(".ProseMirror")).toHaveTextContent("scratch text");
+
+    // Open a file via Cmd+O (mocked open returns /mock/path/test.md with "# Mock Content\n\nThis is test content.").
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "o", metaKey: true });
+    });
+
+    const editable = document.querySelector<HTMLElement>(".ProseMirror")!;
+    await waitFor(() => {
+      expect(editable).toHaveTextContent("Mock Content");
+      expect(editable).toHaveTextContent("This is test content.");
+    });
+
+    // Pressing Cmd+Z immediately after file load must NOT wipe the loaded document.
+    fireEvent.keyDown(editable, { key: "z", metaKey: true });
+    expect(editable).toHaveTextContent("Mock Content");
+    expect(editable).toHaveTextContent("This is test content.");
   });
 });
 

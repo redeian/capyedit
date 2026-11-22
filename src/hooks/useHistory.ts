@@ -15,6 +15,7 @@ export interface HistoryState {
  * new step.
  */
 const COALESCE_MS = 800;
+const MAX_HISTORY = 200;
 
 /** A compact description of one recorded edit, used to decide coalescing. */
 interface EditOp {
@@ -65,25 +66,15 @@ function sameEdit(a: EditOp, b: EditOp): boolean {
     // (the common case for continuous typing at a fixed caret).
     return b.pos === a.pos || b.pos === a.pos + a.len;
   }
-  // delete: consecutive backspaces share a position.
-  return b.pos === a.pos;
+  // delete: consecutive Forward-Deletes share a position (`b.pos === a.pos`),
+  // while consecutive Backspaces step backward (`b.pos + b.len === a.pos`).
+  return b.pos === a.pos || b.pos + b.len === a.pos;
 }
 
 /**
- * Document-level undo/redo history shared by every editor view (WYSIWYG
- * TipTap, raw source, etc.).
- *
- * The key idea behind Option A: undo history belongs to the *document* (its
- * text content), not to whichever editor widget is currently mounted. TipTap
- * and ProseMirror keep their history inside per-editor plugin state, which is
- * destroyed whenever the component unmounts (e.g. switching between editing
- * and source mode). By keeping a single stack of content snapshots here and
- * feeding every edit through it, undo/redo works seamlessly across mode
- * switches, file loads, and AI inserts.
- *
- * Applying a step is done surgically (see `applySurgicalContent`) so only the
- * changed region is rewritten — undo/redo no longer replaces the whole
- * document or resets the caret to the end.
+ * Plain-text undo/redo history for the source code/data editor
+ * (`SourceCodeEditor`). Markdown WYSIWYG and Raw ProseMirror editors use
+ * ProseMirror's native step-based `prosemirror-history` instead.
  */
 export function useHistory(initialContent = "") {
   const undoStackRef = useRef<string[]>([]);
@@ -110,6 +101,9 @@ export function useHistory(initialContent = "") {
 
     if (!coalescing) {
       undoStackRef.current.push(prev);
+      if (undoStackRef.current.length > MAX_HISTORY) {
+        undoStackRef.current.shift();
+      }
       redoStackRef.current = [];
     }
     lastEditRef.current = edit;

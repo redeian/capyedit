@@ -112,4 +112,40 @@ describe("useHistory", () => {
     expect(result.current.undo()).toBe("base text");
     expect(result.current.undo()).toBe("");
   });
+
+  it("coalesces consecutive Backspaces into a single undo step", () => {
+    const { result } = renderHook(() => useHistory("hello"));
+    act(() => result.current.record("hell"));
+    act(() => result.current.record("hel"));
+    act(() => result.current.record("he"));
+
+    expect(result.current.undo()).toBe("hello");
+    expect(result.current.undo()).toBeNull();
+  });
+
+  it("coalesces consecutive Forward-Deletes into a single undo step", () => {
+    const { result } = renderHook(() => useHistory("abcd"));
+    act(() => result.current.record("bcd"));
+    act(() => result.current.record("cd"));
+    act(() => result.current.record("d"));
+
+    expect(result.current.undo()).toBe("abcd");
+    expect(result.current.undo()).toBeNull();
+  });
+
+  it("caps undo stack size at MAX_HISTORY (200)", () => {
+    const { result } = renderHook(() => useHistory("0"));
+    for (let i = 1; i <= 250; i++) {
+      act(() => vi.advanceTimersByTime(1000));
+      act(() => result.current.record(String(i)));
+    }
+    expect(result.current.getState().undoCount).toBe(200);
+    // Oldest retained baseline should be "50" (250 - 200).
+    let last: string | null = null;
+    let next: string | null;
+    while ((next = result.current.undo()) !== null) {
+      last = next;
+    }
+    expect(last).toBe("50");
+  });
 });

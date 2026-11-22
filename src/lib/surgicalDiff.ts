@@ -1,37 +1,13 @@
 import type { Editor } from "@tiptap/react";
+import { closeHistory } from "@tiptap/pm/history";
 
-/**
- * Surgical application of content to a ProseMirror/TipTap editor.
- *
- * Undo/redo and external content syncs used to rebuild the *entire* document
- * (a full `replaceWith(0, doc.size, ...)`), which visually flashes the whole
- * page and resets the caret to the end. Instead we diff the current document
- * against a freshly parsed target and replace only the region that actually
- * differs — the change is applied in place, the rest of the document and the
- * caret are left untouched.
- */
-
-interface WalkItem {
-  /** Canonical, order-stable serialization of the node (for equality). */
-  key: string;
-  /** Position of the node in its document. */
-  pos: number;
-  node: unknown & { nodeSize: number };
-}
-
-/** Canonical, order-stable key for comparing two nodes. */
-function nodeKey(node: { toJSON(): unknown }): string {
-  return JSON.stringify(node.toJSON());
-}
-
-/** Pre-order list of every descendant node (excluding the doc root). */
-function walk(root: { descendants(cb: (node: unknown & { nodeSize: number }, pos: number) => boolean): void }): WalkItem[] {
-  const out: WalkItem[] = [];
-  root.descendants((node, pos) => {
-    out.push({ key: nodeKey(node as unknown as { toJSON(): unknown }), pos, node });
-    return true;
-  });
-  return out;
+export interface SurgicalApplyOptions {
+  /** Record this change in ProseMirror's undo history. Defaults to false. */
+  addToHistory?: boolean;
+  /** When addToHistory is true, isolate this change as its own undo group. Defaults to false. */
+  closeHistoryGroup?: boolean;
+  /** Suppress TipTap's onUpdate callback echo. Defaults to true. */
+  preventUpdate?: boolean;
 }
 
 /**
@@ -60,49 +36,68 @@ function parseTarget(editor: Editor, text: string) {
 }
 
 /**
- * Apply `targetText` to `editor`, replacing only the divergent region instead
- * of the whole document. The transaction is marked `addToHistory: false` (so
- * it never re-enters the history stacks) and `preventUpdate: true` (so it
- * doesn't echo back through the editor's `onUpdate`).
+ * Apply `targetText` to `editor`, replacing only the divergent region using
+ * ProseMirror's structural `findDiffStart` / `findDiffEnd` instead of replacing
+ * the rest of the document. Preserves unrelated nodes, React NodeViews, and
+ * selections outside the changed span.
  *
  * @returns true when the document actually changed.
  */
-export function applySurgicalContent(editor: Editor, targetText: string): boolean {
+export function applySurgicalContent(
+  editor: Editor,
+  targetText: string,
+  options: SurgicalApplyOptions = {},
+): boolean {
   if (!editor || editor.isDestroyed) return false;
   const target = parseTarget(editor, targetText);
   const a = editor.state.doc;
   if (a.eq(target)) return false;
 
-  const aWalk = walk(a);
-  const bWalk = walk(target);
-  const al = aWalk.length;
-  const bl = bWalk.length;
+  const {
+    addToHistory = false,
+    closeHistoryGroup = false,
+    preventUpdate = true,
+  } = options;
 
-  // Longest common prefix over pre-order node keys.
-  let p = 0;
-  while (p < al && p < bl && aWalk[p].key === bWalk[p].key) p++;
-  // Longest common suffix (never overlapping the prefix).
-  let s = 0;
-  while (s < al - p && s < bl - p && aWalk[al - 1 - s].key === bWalk[bl - 1 - s].key) s++;
+  const start = a.content.findDiffStart(target.content);
+  if (start === null) return false;
+  const diffEnd = a.content.findDiffEnd(target.content);
+  if (!diffEnd) return false;
 
-  const lastA = al > 0 ? aWalk[al - 1] : null;
-  const lastB = bl > 0 ? bWalk[bl - 1] : null;
+  let endA = diffEnd.a;
+  let endB = diffEnd.b;
+  // Adjust overlapping bounds for pure insertions/deletions in repeated content (e.g. "aaa" -> "aaaa").
+  const overlap = start - Math.min(endA, endB);
+  if (overlap > 0) {
+    endA += overlap;
+    endB += overlap;
+  }
 
-  const fromA = p < al ? aWalk[p].pos : (lastA ? lastA.pos + lastA.node.nodeSize : 0);
-  const fromB = p < bl ? bWalk[p].pos : (lastB ? lastB.pos + lastB.node.nodeSize : 0);
-  const toA = lastA ? lastA.pos + lastA.node.nodeSize : 0;
-  const toB = lastB ? lastB.pos + lastB.node.nodeSize : 0;
+  let tr = editor.state.tr;
+  try {
+    tr.replace(start, endA, target.slice(start, endB));
+  } catch {
+    tr = editor.state.tr.replaceWith(0, a.content.size, target.content);
+  }
+  // Defensive guarantee: fall back to full replace only if an exotic schema boundary prevented exact match.
+  if (!tr.doc.eq(target)) {
+    tr = editor.state.tr.replaceWith(0, a.content.size, target.content);
+  }
 
-  // No actual difference (defensive; a.eq already guards most cases).
-  if (fromA === toA && fromB === toB) return false;
+  if (!addToHistory) {
+    tr.setMeta("addToHistory", false);
+  } else if (closeHistoryGroup) {
+    // Closes the previous history group BEFORE this transaction's steps.
+    closeHistory(tr);
+  }
+  if (preventUpdate) {
+    tr.setMeta("preventUpdate", true);
+  }
 
-  const replacement = target.slice(fromB, toB).content;
-  const tr = editor.state.tr;
-  tr.replaceWith(fromA, toA, replacement);
-  tr.setMeta("addToHistory", false);
-  tr.setMeta("preventUpdate", true);
-  // The selection is mapped through the transaction automatically, keeping the
-  // caret anchored to its surrounding text instead of jumping to the end.
   editor.view.dispatch(tr);
+  // Close AFTER this transaction as well so subsequent typing won't merge into this checkpoint.
+  if (addToHistory && closeHistoryGroup) {
+    editor.view.dispatch(closeHistory(editor.state.tr));
+  }
   return true;
 }

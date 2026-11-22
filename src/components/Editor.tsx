@@ -1,52 +1,25 @@
-import { useEditor, EditorContent, type Editor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import { ResizableImage } from "../extensions/ResizableImage";
-import { Table } from "@tiptap/extension-table";
-import { TableRow } from "@tiptap/extension-table-row";
-import { TableCell } from "@tiptap/extension-table-cell";
-import { TableHeader } from "@tiptap/extension-table-header";
-import { Markdown } from "@tiptap/markdown";
-import { TaskItem } from "@tiptap/extension-task-item";
-import { CheckboxTaskList } from "../extensions/TaskList";
-import { CopyableCodeBlock } from "../extensions/CodeBlock";
-import { MermaidBlock } from "../extensions/MermaidBlock";
+import { EditorContent, type Editor } from "@tiptap/react";
 import { TableContextMenu } from "./TableContextMenu";
 import { SlashCommandMenu } from "./SlashCommandMenu";
 import { useEffect, useRef, useState, useCallback } from "react";
-import {
-  clearBlobUrlCache,
-  resolveMarkdownImages,
-  relativizeMarkdownImages,
-} from "../lib/imageManager";
 import { slugify } from "../lib/slug";
-import { applySurgicalContent } from "../lib/surgicalDiff";
-import { applyCursorAnchor, scrollToCursor, type CursorAnchor } from "../lib/cursor";
+import type { CursorAnchor } from "../lib/cursor";
+import type { WysiwygEditorUIHandlers } from "../hooks/useWysiwygEditor";
 
 interface EditorProps {
-  content: string;
-  onUpdate: (markdown: string) => void;
+  editor: Editor | null;
   editorRef: React.MutableRefObject<Editor | null>;
-  fileDir?: string | null;
+  uiHandlersRef: React.MutableRefObject<WysiwygEditorUIHandlers>;
   onEditorReady?: (editor: Editor | null) => void;
   scrollRef?: React.RefObject<HTMLDivElement | null>;
   initialScrollTop?: number;
   slashMenuTrigger?: number;
   onOpenAI?: () => void;
   onOpenHermes?: () => void;
-  /** Cursor anchor to restore after a mode switch. */
+  /** Cursor anchor being restored after a mode switch. */
   initialAnchor?: CursorAnchor | null;
-  onAnchorApplied?: () => void;
   /** Editor zoom percentage (50 - 200). Defaults to 100. */
   zoom?: number;
-}
-
-// Load content into the editor WITHOUT adding to the undo history, and apply
-// it surgically (only the divergent region is rewritten) so undo/redo, mode
-// switches, and external syncs never rebuild the whole document or reset the
-// caret to the end. TipTap's setContent() would always add to history and do a
-// full replace, so we route through applySurgicalContent instead.
-function loadContentWithoutHistory(editor: Editor, content: string) {
-  applySurgicalContent(editor, content);
 }
 
 // ── Internal anchor links (#slug → jump to heading) ─────────────────────────
@@ -78,10 +51,9 @@ function scrollEditorToPos(
 }
 
 export function TipTapEditor({
-  content,
-  onUpdate,
+  editor,
   editorRef,
-  fileDir,
+  uiHandlersRef,
   onEditorReady,
   scrollRef,
   initialScrollTop,
@@ -89,21 +61,13 @@ export function TipTapEditor({
   onOpenAI,
   onOpenHermes,
   initialAnchor,
-  onAnchorApplied,
   zoom = 100,
 }: EditorProps) {
-  const lastResolvedFileDirRef = useRef<string | null>(null);
-  // Track whether the latest content prop change originated from the
-  // editor's own onUpdate (typing, paste, etc.). When true, the content
-  // loading effect should skip — otherwise it would reload the editor
-  // with the storage-format markdown (relative paths instead of blob
-  // URLs), breaking image display.
-  const isInternalChange = useRef(false);
-
   // ── Slash command menu state ──
   const [slashMenuPos, setSlashMenuPos] = useState<{ top: number; left: number } | null>(null);
-  const slashQueryRef = useRef("");
   const slashHadTriggerRef = useRef(false);
+  const slashMenuOpenRef = useRef(false);
+  slashMenuOpenRef.current = Boolean(slashMenuPos);
   // Track the last trigger value we processed. Without this, remounting
   // TipTapEditor (e.g. toggling between render and source modes) would see
   // the persisted counter value and reopen the slash menu.
@@ -111,162 +75,9 @@ export function TipTapEditor({
 
   const closeSlashMenu = useCallback(() => {
     setSlashMenuPos(null);
-    slashQueryRef.current = "";
   }, []);
 
-  // Ref so the slash-menu positioning helper can be used both inside the
-  // useEditor handleKeyDown closure (which is created before the helper is
-  // declared) and in the Cmd+/ effect below.
   const positionSlashMenuRef = useRef<(selectionFrom: number) => { top: number; left: number } | null>(null);
-
-  const editor = useEditor({
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [1, 2, 3, 4, 5, 6] },
-        codeBlock: false,
-        // Undo/redo is handled by the shared document-level history in
-        // useFileOps (Option A), so it survives mode switches. Disable TipTap's
-        // native per-editor undo/redo to avoid two conflicting undo stacks.
-        undoRedo: false,
-      }),
-      CopyableCodeBlock,
-      ResizableImage.configure({
-        inline: false,
-        allowBase64: false,
-      }),
-      Markdown.configure({
-        indentation: { style: "space", size: 2 },
-      }),
-      Table.configure({
-        resizable: true,
-      }),
-      TableRow,
-      TableCell,
-      TableHeader,
-      CheckboxTaskList,
-      TaskItem.configure({
-        nested: true,
-      }),
-      MermaidBlock,
-    ],
-    content: "",
-    contentType: "markdown",
-    onUpdate: ({ editor: ed }) => {
-      let md = (ed as any).getMarkdown?.() || "";
-      // Convert blob URLs back to relative paths for storage
-      md = relativizeMarkdownImages(md);
-      isInternalChange.current = true;
-      onUpdate(md);
-    },
-    editorProps: {
-      attributes: {
-        class:
-          "prose prose-sm max-w-none focus:outline-none min-h-full px-8 py-6",
-      },
-      // ProseMirror's default clipboard serializer joins block nodes with
-      // "\n\n" (a blank line between every paragraph), which makes copied
-      // text come out with extra blank lines. Join with a single "\n" so
-      // the copy matches what's on screen.
-      clipboardTextSerializer: (slice) =>
-        slice.content.textBetween(0, slice.content.size, "\n"),
-      // Internal anchor links: #[slug] → jump to the matching heading.
-      // Returning true stops the Link extension's default window.open().
-      handleClickOn: (_view, _pos, _node, _nodePos, event) => {
-        if (event.button !== 0) return false;
-        const anchor = (event.target as HTMLElement | null)?.closest?.("a");
-        const href = anchor?.getAttribute("href") ?? "";
-        if (!href.startsWith("#") || href.length <= 1) return false;
-        // Internal link — we own it (prevents a useless window.open("#...")).
-        event.preventDefault();
-        const ed = editorRef.current;
-        if (!ed || ed.isDestroyed) return true;
-        const targetPos = headingSlugIndex(ed).get(href.slice(1));
-        if (targetPos === undefined) return true; // no matching heading; no-op
-        ed.commands.focus();
-        ed.commands.setTextSelection({ from: targetPos, to: targetPos });
-        scrollEditorToPos(ed, scrollRef, targetPos);
-        return true;
-      },
-      handleKeyDown: (view, event) => {
-        // ── Undo/redo keys are handled by the shared history in App.tsx ──
-        // Swallow them here so ProseMirror never also fires a native undo on
-        // the contenteditable (which would fight the shared stack). The App
-        // window handler still receives the event (preventDefault does not stop
-        // propagation) and runs the shared undo/redo.
-        const mod = event.metaKey || event.ctrlKey;
-        if (mod && (event.key.toLowerCase() === "z" || event.key.toLowerCase() === "y")) {
-          event.preventDefault();
-          return true;
-        }
-
-        // ── Tab / Shift-Tab: keep focus inside the editor ──
-        // The browser's default Tab action moves focus to the next focusable
-        // element (checkboxes, copy buttons, etc.). We prevent that and use
-        // Tab for list indentation instead. For non-list contexts we just
-        // swallow it so focus stays put.
-        if (event.key === "Tab") {
-          event.preventDefault();
-          const ed = editorRef.current;
-          if (ed && !ed.isDestroyed) {
-            const { $from } = view.state.selection;
-            let itemType: "listItem" | "taskItem" | null = null;
-            for (let d = $from.depth; d > 0; d--) {
-              const name = $from.node(d).type.name;
-              if (name === "listItem" || name === "taskItem") {
-                itemType = name;
-                break;
-              }
-            }
-            if (itemType) {
-              if (event.shiftKey) {
-                ed.chain().focus().liftListItem(itemType).run();
-              } else {
-                ed.chain().focus().sinkListItem(itemType).run();
-              }
-            }
-          }
-          return true;
-        }
-
-        // ── Slash command: "/" at start of paragraph ──
-        if (
-          event.key === "/" &&
-          !event.shiftKey &&
-          !event.metaKey &&
-          !event.ctrlKey &&
-          !event.altKey
-        ) {
-          const { state } = view;
-          const { selection } = state;
-          const { $from } = selection;
-
-          // Only trigger at the start of a paragraph
-          const isAtStart = $from.parentOffset === 0;
-          const isParagraph = $from.parent.type.name === "paragraph";
-
-          if (isAtStart && isParagraph) {
-            event.preventDefault();
-
-            const pos = positionSlashMenuRef.current?.(selection.from);
-            if (pos) {
-              slashHadTriggerRef.current = true;
-              setSlashMenuPos(pos);
-              slashQueryRef.current = "";
-            }
-            return true;
-          }
-        }
-
-        // Close slash menu on Escape if it's open
-        if (event.key === "Escape" && slashMenuPos) {
-          closeSlashMenu();
-          return true;
-        }
-
-        return false;
-      },
-    },
-  });
 
   useEffect(() => {
     editorRef.current = editor;
@@ -277,7 +88,7 @@ export function TipTapEditor({
     };
   }, [editor, editorRef, onEditorReady]);
 
-  // Assign the positioning helper now that `editor` is declared.
+  // Assign the positioning helper using the current `editor`.
   positionSlashMenuRef.current = (selectionFrom: number) => {
     const view = editor?.view;
     if (!view) return null;
@@ -302,6 +113,34 @@ export function TipTapEditor({
     return { top, left };
   };
 
+  // Register UI callbacks consumed by the persistent TipTap editor instance.
+  useEffect(() => {
+    uiHandlersRef.current = {
+      onHeadingAnchorClick: (pos: number) => {
+        if (editor && !editor.isDestroyed) {
+          scrollEditorToPos(editor, scrollRef, pos);
+        }
+      },
+      onSlashTrigger: (selectionFrom: number) => {
+        const pos = positionSlashMenuRef.current?.(selectionFrom);
+        if (pos) {
+          slashHadTriggerRef.current = true;
+          setSlashMenuPos(pos);
+        }
+      },
+      onEscape: () => {
+        if (slashMenuOpenRef.current) {
+          closeSlashMenu();
+          return true;
+        }
+        return false;
+      },
+    };
+    return () => {
+      uiHandlersRef.current = {};
+    };
+  }, [editor, scrollRef, uiHandlersRef, closeSlashMenu]);
+
   // Open the slash menu from an external trigger (e.g. Cmd+/).
   useEffect(() => {
     if (!editor || !slashMenuTrigger) return;
@@ -315,74 +154,15 @@ export function TipTapEditor({
     if (pos) {
       slashHadTriggerRef.current = false;
       setSlashMenuPos(pos);
-      slashQueryRef.current = "";
     }
   }, [editor, slashMenuTrigger]);
 
-  // Clean up blob URLs when fileDir changes or component unmounts
-  useEffect(() => {
-    return () => {
-      clearBlobUrlCache();
-      lastResolvedFileDirRef.current = null;
-    };
-  }, []);
-
-  // Re-resolve images only when fileDir changes (not on every keystroke)
-  useEffect(() => {
-    if (!editor || !fileDir) return;
-    if (lastResolvedFileDirRef.current === fileDir) return;
-    lastResolvedFileDirRef.current = fileDir;
-
-    const resolveImages = async () => {
-      const currentMd = (editor as any).getMarkdown?.() || "";
-      const resolved = await resolveMarkdownImages(currentMd, fileDir);
-      if (resolved !== currentMd) {
-        loadContentWithoutHistory(editor, resolved);
-      }
-    };
-    resolveImages();
-  }, [editor, fileDir]);
-
-  // Load content (without re-resolving images on every edit)
-  useEffect(() => {
-    if (!editor || content === undefined) return;
-
-    // Skip if this content change originated from the editor's own
-    // onUpdate (typing, paste, etc.) — reloading would replace blob
-    // URLs with relative paths and break image display.
-    if (isInternalChange.current) {
-      isInternalChange.current = false;
-      return;
-    }
-
-    const loadContent = async () => {
-      let resolvedContent = content || "";
-      // Always resolve images for external content changes (file open,
-      // mode switch). The isInternalChange ref above ensures this only
-      // runs for external changes, not on every keystroke.
-      if (fileDir) {
-        resolvedContent = await resolveMarkdownImages(resolvedContent, fileDir);
-      }
-      const currentMd = (editor as any).getMarkdown?.() || "";
-      if (resolvedContent !== currentMd) {
-        loadContentWithoutHistory(editor, resolvedContent);
-      }
-      // Restore the cursor after content is loaded (mode switch / undo/redo).
-      if (initialAnchor) {
-        const applied = applyCursorAnchor(editor, initialAnchor);
-        if (applied) scrollToCursor(editor, scrollRef);
-        onAnchorApplied?.();
-      }
-    };
-
-    loadContent();
-  }, [content, editor, fileDir, initialAnchor, onAnchorApplied, scrollRef]);
-
   // Restore scroll position after editor and content are ready (skip when
   // restoring a cursor anchor — scrolling to the cursor takes precedence).
+  const hadInitialAnchorRef = useRef(Boolean(initialAnchor));
   useEffect(() => {
     if (!editor || !scrollRef?.current || !initialScrollTop) return;
-    if (initialAnchor) return;
+    if (initialAnchor || hadInitialAnchorRef.current) return;
     const raf = requestAnimationFrame(() => {
       if (scrollRef.current && initialScrollTop > 0) {
         scrollRef.current.scrollTop = initialScrollTop;

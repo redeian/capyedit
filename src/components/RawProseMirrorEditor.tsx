@@ -2,6 +2,7 @@ import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import Document from "@tiptap/extension-document";
 import Text from "@tiptap/extension-text";
 import Paragraph from "@tiptap/extension-paragraph";
+import History from "@tiptap/extension-history";
 import { forwardRef, useEffect, useRef } from "react";
 import { applySurgicalContent } from "../lib/surgicalDiff";
 import { applyCursorAnchor, scrollToCursor, type CursorAnchor } from "../lib/cursor";
@@ -9,6 +10,8 @@ import { applyCursorAnchor, scrollToCursor, type CursorAnchor } from "../lib/cur
 interface RawProseMirrorEditorProps {
   content: string;
   onUpdate: (text: string) => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
   onEditorReady?: (editor: Editor | null) => void;
   scrollRef?: React.RefObject<HTMLDivElement | null>;
   initialScrollTop?: number;
@@ -38,6 +41,8 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
     {
       content,
       onUpdate,
+      onUndo,
+      onRedo,
       onEditorReady,
       scrollRef,
       initialScrollTop,
@@ -48,13 +53,18 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
     editorRef,
   ) {
     const isExternalChange = useRef(false);
+    const onUndoRef = useRef(onUndo);
+    onUndoRef.current = onUndo;
+    const onRedoRef = useRef(onRedo);
+    onRedoRef.current = onRedo;
 
     const editor = useEditor({
-      extensions: [Document, Text, Paragraph],
-      // Note: no History extension. Undo/redo is handled by the shared
-      // document-level history in useFileOps (Option A), so it works seamlessly
-      // across WYSIWYG/source mode switches. A native History here would keep a
-      // second, incompatible undo stack that dies on mode switch.
+      extensions: [
+        Document,
+        Text,
+        Paragraph,
+        History.configure({ depth: 200, newGroupDelay: 500 }),
+      ],
       content: textToDoc(content),
       onUpdate: ({ editor: ed }) => {
         if (isExternalChange.current) {
@@ -69,6 +79,24 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
             "prose prose-sm max-w-none focus:outline-none min-h-full px-8 py-6 font-mono text-sm leading-relaxed whitespace-pre",
         },
         handleKeyDown: (view, event) => {
+          const mod = event.metaKey || event.ctrlKey;
+          const key = event.key.toLowerCase();
+          if (mod && (key === "z" || key === "y")) {
+            const isRedo = (key === "z" && event.shiftKey) || key === "y";
+            if (isRedo && onRedoRef.current) {
+              event.preventDefault();
+              onRedoRef.current();
+              return true;
+            }
+            if (!isRedo && onUndoRef.current) {
+              event.preventDefault();
+              onUndoRef.current();
+              return true;
+            }
+            // No external handler supplied (standalone usage) — let History keymap run.
+            return false;
+          }
+
           // Tab inserts two spaces (indent); Shift-Tab removes up to two
           // leading spaces from the current line (outdent). Matches the
           // markdown indent size used by the editor.
@@ -110,18 +138,22 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
     }, [editor, editorRef, onEditorReady]);
 
     // Sync external content changes (without adding to undo history). Applied
-    // surgically so undo/redo and mode switches only rewrite the changed
+    // surgically so undo/redo and cross-mode syncs only rewrite the changed
     // region instead of replacing the whole document.
     useEffect(() => {
       if (!editor) return;
       const currentText = docToText(editor);
       if (content !== currentText) {
         isExternalChange.current = true;
-        applySurgicalContent(editor, content);
+        try {
+          applySurgicalContent(editor, content, { addToHistory: false, preventUpdate: true });
+        } finally {
+          isExternalChange.current = false;
+        }
       }
     }, [content, editor]);
 
-    // Restore the cursor after a mode switch / undo/redo.
+    // Restore the cursor after a mode switch.
     useEffect(() => {
       if (!editor || !initialAnchor) return;
       const applied = applyCursorAnchor(editor, initialAnchor);
@@ -129,15 +161,12 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
       onAnchorApplied?.();
     }, [editor, initialAnchor, content, onAnchorApplied, scrollRef]);
 
-    if (!editor) {
-      return null;
-    }
-
     // Restore scroll position after editor is ready (skip when restoring a
     // cursor anchor — scrolling to the cursor takes precedence).
+    const hadInitialAnchorRef = useRef(Boolean(initialAnchor));
     useEffect(() => {
       if (!editor || !scrollRef?.current || !initialScrollTop) return;
-      if (initialAnchor) return;
+      if (initialAnchor || hadInitialAnchorRef.current) return;
       const raf = requestAnimationFrame(() => {
         if (scrollRef.current && initialScrollTop > 0) {
           scrollRef.current.scrollTop = initialScrollTop;
@@ -145,6 +174,10 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
       });
       return () => cancelAnimationFrame(raf);
     }, [editor, initialScrollTop, scrollRef, initialAnchor]);
+
+    if (!editor) {
+      return null;
+    }
 
     return (
       <div

@@ -8,6 +8,10 @@ export interface SourceCodeHandle {
   focus(): void;
   /** Scroll so the character offset is visible. */
   scrollTo(offset: number): void;
+  /** Undo using shared plain-text history while preserving caret mapping. */
+  undo(): void;
+  /** Redo using shared plain-text history while preserving caret mapping. */
+  redo(): void;
 }
 
 /** A character range to highlight (find/replace matches). */
@@ -113,6 +117,21 @@ export const SourceCodeEditor = forwardRef<SourceCodeHandle, SourceCodeEditorPro
       handleScroll();
     }, [handleScroll]);
 
+    // Undo/redo replace the whole content, which resets the caret. Capture the
+    // selection (and the pre-undo text) first, then restore the caret once the
+    // new content has rendered — mapping it through the change so it stays
+    // anchored to the same logical spot rather than jumping to the end.
+    const captureAndUndo = useCallback(() => {
+      const ta = textareaRef.current;
+      if (ta) pendingSelectionRef.current = { from: ta.selectionStart, to: ta.selectionEnd, before: ta.value };
+      onUndo();
+    }, [onUndo]);
+    const captureAndRedo = useCallback(() => {
+      const ta = textareaRef.current;
+      if (ta) pendingSelectionRef.current = { from: ta.selectionStart, to: ta.selectionEnd, before: ta.value };
+      onRedo();
+    }, [onRedo]);
+
     useImperativeHandle(
       ref,
       (): SourceCodeHandle => ({
@@ -132,24 +151,11 @@ export const SourceCodeEditor = forwardRef<SourceCodeHandle, SourceCodeEditorPro
           ta.scrollTop = Math.max(0, line * lineHeight - 40);
           ta.scrollLeft = 0;
         },
+        undo: captureAndUndo,
+        redo: captureAndRedo,
       }),
-      [],
+      [captureAndUndo, captureAndRedo],
     );
-
-    // Undo/redo replace the whole content, which resets the caret. Capture the
-    // selection (and the pre-undo text) first, then restore the caret once the
-    // new content has rendered — mapping it through the change so it stays
-    // anchored to the same logical spot rather than jumping to the end.
-    const captureAndUndo = useCallback(() => {
-      const ta = textareaRef.current;
-      if (ta) pendingSelectionRef.current = { from: ta.selectionStart, to: ta.selectionEnd, before: ta.value };
-      onUndo();
-    }, [onUndo]);
-    const captureAndRedo = useCallback(() => {
-      const ta = textareaRef.current;
-      if (ta) pendingSelectionRef.current = { from: ta.selectionStart, to: ta.selectionEnd, before: ta.value };
-      onRedo();
-    }, [onRedo]);
 
     useEffect(() => {
       const sel = pendingSelectionRef.current;

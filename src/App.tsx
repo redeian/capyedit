@@ -1,12 +1,14 @@
 import { useRef, useEffect, useCallback, useState, useMemo } from "react";
 import { X, Volume2, VolumeX, Trees, Waves, SlidersHorizontal, Settings } from "lucide-react";
 import type { Editor } from "@tiptap/react";
+import { closeHistory, undoNoScroll, redoNoScroll } from "@tiptap/pm/history";
 import { save, confirm } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { WebviewWindow, getCurrentWebviewWindow, getAllWebviewWindows } from "@tauri-apps/api/webviewWindow";
 import { useTheme } from "./hooks/useTheme";
 import { useFileOps } from "./hooks/useFileOps";
+import { useWysiwygEditor, type WysiwygEditorUIHandlers } from "./hooks/useWysiwygEditor";
 import { useRecentFiles } from "./hooks/useRecentFiles";
 import { useImagePaste } from "./hooks/useImagePaste";
 import { useFileDrop } from "./hooks/useFileDrop";
@@ -45,9 +47,14 @@ import { AIChatSidebar, type AIBackend } from "./components/AIChatSidebar";
 
 function App() {
   const { theme, toggleTheme } = useTheme();
-  const { fileState, updateContent, undo, redo, openFile, saveFile, saveFileAs, loadFile } = useFileOps();
+  const { fileState, docSessionId, updateContent, syncContent, undo, redo, openFile, saveFile, saveFileAs, loadFile } = useFileOps();
   const { recentFiles, addRecentFile, removeRecentFile, clearRecentFiles } = useRecentFiles();
   const editorRef = useRef<Editor | null>(null);
+  const wysiwygEditorRef = useRef<Editor | null>(null);
+  const wysiwygUIHandlersRef = useRef<WysiwygEditorUIHandlers>({});
+  const isMarkdownRef = useRef(true);
+  const rawModeRef = useRef(false);
+  const crossModeUndoneRef = useRef(0);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [notification, setNotification] = useState<{ message: string; kind: "error" | "info" } | null>(null);
@@ -66,21 +73,101 @@ function App() {
   }, []);
   const handleAnchorApplied = useCallback(() => setModeAnchor(null), []);
 
-  // Undo/redo now apply surgically (see applySurgicalContent): only the
-  // changed region is rewritten and the caret is mapped through the change, so
-  // it stays where it was. No cursor-anchor capture/restore is needed here —
-  // that mechanism is only for WYSIWYG ↔ source mode switches, where the two
-  // editors use different document models.
+  const [rawMode, setRawMode] = useState(false);
+  rawModeRef.current = rawMode;
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const sourceCodeRef = useRef<SourceCodeHandle>(null);
+
+  const handleRawUpdate = useCallback((text: string) => {
+    crossModeUndoneRef.current = 0;
+    syncContent(text);
+  }, [syncContent]);
+
+  useEffect(() => {
+    crossModeUndoneRef.current = 0;
+  }, [docSessionId]);
+
+  // Unified undo/redo routing:
+  // - Plain inputs / non-code textareas: preserve native form-field undo/redo (important for menu clicks)
+  // - Non-markdown files (SourceCodeEditor): shared plain-text history via sourceCodeRef
+  // - Markdown WYSIWYG: persistent TipTap editor's native prosemirror-history
+  // - Markdown Source (RawProseMirrorEditor): undo local Source edits first, then fall back
+  //   to the kept-alive WYSIWYG editor's history (and redo in reverse order)
   const handleUndo = useCallback(() => {
-    undo();
+    const activeEl = document.activeElement as HTMLElement | null;
+    const tag = activeEl?.tagName;
+    const inPlainFormField =
+      (tag === "INPUT" || tag === "TEXTAREA") &&
+      !activeEl?.classList.contains("source-code-textarea");
+    if (inPlainFormField) {
+      document.execCommand?.("undo");
+      return;
+    }
+
+    if (!isMarkdownRef.current) {
+      if (sourceCodeRef.current) sourceCodeRef.current.undo();
+      else undo();
+      return;
+    }
+
+    if (!rawModeRef.current) {
+      const ed = wysiwygEditorRef.current;
+      if (ed && !ed.isDestroyed && ed.can().undo()) {
+        ed.chain().focus().undo().run();
+      }
+      return;
+    }
+
+    const rawEd = editorRef.current;
+    if (rawEd && !rawEd.isDestroyed && rawEd.can().undo()) {
+      rawEd.chain().focus().undo().run();
+      return;
+    }
+    const wysEd = wysiwygEditorRef.current;
+    if (wysEd && !wysEd.isDestroyed && wysEd.can().undo()) {
+      if (undoNoScroll(wysEd.state, wysEd.view.dispatch)) {
+        crossModeUndoneRef.current += 1;
+      }
+    }
   }, [undo]);
 
   const handleRedo = useCallback(() => {
-    redo();
+    const activeEl = document.activeElement as HTMLElement | null;
+    const tag = activeEl?.tagName;
+    const inPlainFormField =
+      (tag === "INPUT" || tag === "TEXTAREA") &&
+      !activeEl?.classList.contains("source-code-textarea");
+    if (inPlainFormField) {
+      document.execCommand?.("redo");
+      return;
+    }
+
+    if (!isMarkdownRef.current) {
+      if (sourceCodeRef.current) sourceCodeRef.current.redo();
+      else redo();
+      return;
+    }
+
+    if (!rawModeRef.current) {
+      const ed = wysiwygEditorRef.current;
+      if (ed && !ed.isDestroyed && ed.can().redo()) {
+        ed.chain().focus().redo().run();
+      }
+      return;
+    }
+
+    const wysEd = wysiwygEditorRef.current;
+    if (crossModeUndoneRef.current > 0 && wysEd && !wysEd.isDestroyed && wysEd.can().redo()) {
+      if (redoNoScroll(wysEd.state, wysEd.view.dispatch)) {
+        crossModeUndoneRef.current -= 1;
+      }
+      return;
+    }
+    const rawEd = editorRef.current;
+    if (rawEd && !rawEd.isDestroyed && rawEd.can().redo()) {
+      rawEd.chain().focus().redo().run();
+    }
   }, [redo]);
-  const [rawMode, setRawMode] = useState(false);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const sourceCodeRef = useRef<SourceCodeHandle>(null);
   const [savedScrollTop, setSavedScrollTop] = useState(0);
   // Cursor anchor to restore when toggling between WYSIWYG and source mode.
   const [exporting, setExporting] = useState<"pdf" | "word" | "pptx" | null>(null);
@@ -288,6 +375,7 @@ function App() {
     const noExtension = !base.includes(".");
     return noExtension || isMarkdownFile(name);
   }, [fileState.name]);
+  isMarkdownRef.current = isMarkdown;
   const sourceLanguage = useMemo(
     () => highlightLanguage(fileState.name || "Untitled") ?? "plaintext",
     [fileState.name],
@@ -304,6 +392,20 @@ function App() {
     () => fileState.path ? fileState.path.substring(0, fileState.path.lastIndexOf("/")) : null,
     [fileState.path],
   );
+
+  const wysiwygEditor = useWysiwygEditor({
+    enabled: isMarkdown,
+    docSessionId,
+    content: fileState.content,
+    fileDir,
+    active: isMarkdown && !rawMode,
+    onUpdate: syncContent,
+    uiHandlersRef: wysiwygUIHandlersRef,
+    scrollRef: scrollContainerRef,
+    initialAnchor: rawMode ? null : modeAnchor,
+    onAnchorApplied: handleAnchorApplied,
+  });
+  wysiwygEditorRef.current = wysiwygEditor;
 
   // Update window title to show the file name
   useEffect(() => {
@@ -349,12 +451,11 @@ function App() {
 
   // Capture the cursor before toggling raw/source mode so it can be restored
   // in the other editor (strip Markdown block markers when leaving source).
-  const rawModeRef = useRef(rawMode);
-  rawModeRef.current = rawMode;
   const handleToggleRawMode = useCallback(() => {
     if (scrollContainerRef.current) {
       setSavedScrollTop(scrollContainerRef.current.scrollTop);
     }
+    crossModeUndoneRef.current = 0;
     const ed = editorRef.current;
     setModeAnchor(ed ? captureCursorAnchor(ed, rawModeRef.current) : null);
     setRawMode((v) => !v);
@@ -599,11 +700,15 @@ function App() {
       const { from, to } = editor.state.selection;
       if (from === to) return;
 
+      editor.view.dispatch(closeHistory(editor.state.tr));
       editor
         .chain()
         .focus()
         .insertContentAt({ from, to }, newText, { contentType: "markdown" })
         .run();
+      if (!editor.isDestroyed) {
+        editor.view.dispatch(closeHistory(editor.state.tr));
+      }
     },
     [editor],
   );
@@ -614,11 +719,15 @@ function App() {
       if (!editor || editor.isDestroyed) return;
       const { from } = editor.state.selection;
 
+      editor.view.dispatch(closeHistory(editor.state.tr));
       editor
         .chain()
         .focus()
         .insertContentAt(from, newText, { contentType: "markdown" })
         .run();
+      if (!editor.isDestroyed) {
+        editor.view.dispatch(closeHistory(editor.state.tr));
+      }
     },
     [editor],
   );
@@ -706,11 +815,11 @@ function App() {
           return;
         }
       }
-      if (!inFormField && mod && !e.shiftKey && (e.key === "z" || e.key === "Z")) {
+      if (!inFormField && !e.defaultPrevented && mod && !e.shiftKey && (e.key === "z" || e.key === "Z")) {
         e.preventDefault();
         handleUndo();
       }
-      else if (!inFormField && mod && ((e.shiftKey && (e.key === "z" || e.key === "Z")) || e.key === "y" || e.key === "Y")) {
+      else if (!inFormField && !e.defaultPrevented && mod && ((e.shiftKey && (e.key === "z" || e.key === "Z")) || e.key === "y" || e.key === "Y")) {
         e.preventDefault();
         handleRedo();
       }
@@ -1146,9 +1255,12 @@ function App() {
           {isMarkdown ? (
             rawMode ? (
               <RawProseMirrorEditor
+                key={docSessionId}
                 ref={editorRef}
                 content={fileState.content}
-                onUpdate={updateContent}
+                onUpdate={handleRawUpdate}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
                 onEditorReady={setEditor}
                 scrollRef={scrollContainerRef}
                 initialScrollTop={savedScrollTop}
@@ -1158,10 +1270,9 @@ function App() {
               />
             ) : (
               <TipTapEditor
-                content={fileState.content}
-                onUpdate={updateContent}
+                editor={wysiwygEditor}
                 editorRef={editorRef}
-                fileDir={fileDir}
+                uiHandlersRef={wysiwygUIHandlersRef}
                 onEditorReady={setEditor}
                 scrollRef={scrollContainerRef}
                 initialScrollTop={savedScrollTop}
@@ -1169,7 +1280,6 @@ function App() {
                 onOpenAI={handleToggleAiPanel}
                 onOpenHermes={handleOpenHermesInSidebar}
                 initialAnchor={modeAnchor}
-                onAnchorApplied={handleAnchorApplied}
                 zoom={zoom}
               />
             )

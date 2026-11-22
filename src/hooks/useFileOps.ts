@@ -21,11 +21,10 @@ export function useFileOps() {
     savedContent: "",
     isDirty: false,
   });
+  const [docSessionId, setDocSessionId] = useState(0);
 
-  // Shared, mode-independent undo/redo history. Every edit flows through
-  // updateContent below, which records a snapshot into this single stack — so
-  // undo/redo works seamlessly across WYSIWYG / source mode switches (the two
-  // editors no longer keep their own, incompatible histories).
+  // Shared plain-text undo/redo history (used by SourceCodeEditor for code/data
+  // files; Markdown WYSIWYG and Raw ProseMirror views use native prosemirror-history).
   const { record, undo: historyUndo, redo: historyRedo, reset } = useHistory(fileState.content);
 
   const updateContent = useCallback((newContent: string) => {
@@ -36,6 +35,16 @@ export function useFileOps() {
       isDirty: newContent !== prev.savedContent,
     }));
   }, [record]);
+
+  /** Update document content without recording into the plain-text useHistory stack
+   *  (used by ProseMirror-backed Markdown editors which own native prosemirror-history). */
+  const syncContent = useCallback((newContent: string) => {
+    setFileState((prev) => ({
+      ...prev,
+      content: newContent,
+      isDirty: newContent !== prev.savedContent,
+    }));
+  }, []);
 
   // Undo / redo replace the whole document content. The editor's external-sync
   // path loads it without adding to its own history, so there is no feedback
@@ -80,6 +89,7 @@ export function useFileOps() {
       const name = path.split("/").pop() || path.split("\\").pop() || "Untitled";
 
       reset(content);
+      setDocSessionId((n) => n + 1);
       setFileState({
         path,
         name,
@@ -169,6 +179,7 @@ export function useFileOps() {
 
   const newFile = useCallback(() => {
     reset("");
+    setDocSessionId((n) => n + 1);
     setFileState({
       path: null,
       name: "Untitled",
@@ -183,6 +194,7 @@ export function useFileOps() {
       const content = await readTextFile(path);
       const name = path.split("/").pop() || path.split("\\").pop() || "Untitled";
       reset(content);
+      setDocSessionId((n) => n + 1);
       setFileState({
         path,
         name,
@@ -198,7 +210,9 @@ export function useFileOps() {
 
   return {
     fileState,
+    docSessionId,
     updateContent,
+    syncContent,
     undo,
     redo,
     openFile,
