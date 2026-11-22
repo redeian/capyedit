@@ -32,6 +32,14 @@
     "fs:allow-stat",
     "fs:allow-copy-file",
     "fs:scope-home-recursive",
+    {
+      "identifier": "fs:scope",
+      "allow": [
+        { "path": "$HOME/.capyedit.json" },
+        { "path": "$HOME/**/.capyedit.json" },
+        { "path": "/**/.capyedit.json" }
+      ]
+    },
     "shell:default",
     "clipboard-manager:allow-write-text",
     "clipboard-manager:allow-write-image",

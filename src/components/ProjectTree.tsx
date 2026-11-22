@@ -637,7 +637,7 @@ export function ProjectTree({
       {error && (
         <div
           role="alert"
-          className="mx-1.5 mb-2 px-2.5 py-1.5 rounded-[8px] bg-red-500/10 text-red-500 text-[11px] leading-snug"
+          className="mx-1.5 mb-2 px-2.5 py-1.5 rounded-[8px] bg-red-500/10 text-red-500 text-[11px] leading-snug break-words [overflow-wrap:anywhere]"
         >
           {error}
         </div>

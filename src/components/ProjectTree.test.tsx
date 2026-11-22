@@ -451,4 +451,14 @@ describe("ProjectTree", () => {
     expect(onToggleProjectCollapsed).toHaveBeenCalledTimes(1);
     expect(onToggleProjectCollapsed).toHaveBeenCalledWith("Work");
   });
+
+  it("wraps long filesystem error paths cleanly inside the sidebar alert", () => {
+    renderTree({
+      error: "forbidden path: /Users/chatchaiwangwiwattana/CapyEditHome/.capyedit.json",
+    });
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveClass("break-words");
+    expect(alert.className).toContain("[overflow-wrap:anywhere]");
+  });
 });

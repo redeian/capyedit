@@ -329,7 +329,7 @@ export const Sidebar = memo(function Sidebar({
     return (
       <div className="flex flex-col h-full min-h-0">
         {/* Scrollable Dia project & note tree */}
-        <div className="flex-1 min-h-0 overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
           <div
             key={workspace.activeProfile?.id ?? "default"}
             className="animate-profile-switch"
