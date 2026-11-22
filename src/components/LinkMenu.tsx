@@ -114,9 +114,9 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose, isZenMode }: L
         </span>
         <button
           onClick={onClose}
-          className={`ml-auto p-0.5 rounded transition-colors ${
+          className={`ml-auto p-0.5 transition-colors ${
             isZenMode
-              ? "hover:bg-amber-200/10 text-[#dfcfb0]/70 hover:text-[#dfcfb0]"
+              ? "rounded hover:bg-amber-200/10 text-[#dfcfb0]/70 hover:text-[#dfcfb0]"
               : "hover:bg-hover-bg text-text-muted hover:text-text-primary rounded-lg"
           }`}
           title="Close (Esc)"

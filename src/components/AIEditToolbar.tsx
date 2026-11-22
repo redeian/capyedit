@@ -953,7 +953,7 @@ export const AIEditToolbar = memo(function AIEditToolbar({
             className={
               isZenMode
                 ? "zen-edit-toolbar"
-                : "glass-pop-toolbar glass-pop rounded-xl"
+                : "glass-pop-toolbar glass-pop !rounded-xl"
             }
             style={{ width: "fit-content" }}
           >
