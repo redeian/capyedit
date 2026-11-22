@@ -622,6 +622,66 @@ describe("useWorkspace", () => {
     expect(result.current.activeProfile?.name).toBe("Concurrent");
   });
 
+  it("clears loading state when a non-silent refreshWorkspace is invalidated while flushPendingMetadataSave awaits writeTextFile", async () => {
+    const baseDriver = createMemoryVirtualFsDriver("ws-flush-loading-leak");
+    let pauseNextMetadataWrite = false;
+    let writePaused = false;
+    let resolvePausedWrite: (() => void) | null = null;
+
+    const racyDriver: FsDriver = {
+      ...baseDriver,
+      async writeTextFile(path, content) {
+        if (pauseNextMetadataWrite && path === "/CapyEditHome/.capyedit.json") {
+          pauseNextMetadataWrite = false;
+          writePaused = true;
+          await new Promise<void>((resolve) => {
+            resolvePausedWrite = resolve;
+          });
+        }
+        return baseDriver.writeTextFile(path, content);
+      },
+    };
+
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver: racyDriver }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    // Queue a debounced tint mutation so refreshWorkspace must flush `.capyedit.json` before loading
+    pauseNextMetadataWrite = true;
+    act(() => {
+      result.current.updateActiveProfileTint({ hue: 120, saturation: 70, intensity: 60 });
+    });
+
+    let refreshPromise: Promise<void> | null = null;
+    act(() => {
+      refreshPromise = result.current.refreshWorkspace({ silent: false });
+    });
+
+    await waitFor(() => {
+      expect(writePaused).toBe(true);
+    });
+    expect(result.current.loading).toBe(true);
+
+    // Invalidate the in-flight non-silent load while flushPendingMetadataSave is still awaiting writeTextFile
+    const invalidatedTint = { hue: 240, saturation: 80, intensity: 50 };
+    act(() => {
+      result.current.updateActiveProfileTint(invalidatedTint);
+    });
+
+    // Resolve the paused flush write and await the superseded refresh
+    await act(async () => {
+      resolvePausedWrite?.();
+      await refreshPromise;
+    });
+
+    expect(result.current.loading).toBe(false);
+    expect(result.current.activeProfile?.tint).toEqual(invalidatedTint);
+  });
+
   it("surfaces initialization errors cleanly when workspace folder fails to load", async () => {
     const baseDriver = createMemoryVirtualFsDriver("ws-error");
     const failingDriver: FsDriver = {

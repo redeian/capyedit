@@ -284,18 +284,21 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
         opts?.targetCustomHome !== undefined ? opts.targetCustomHome : customHomeFolder;
       const loadId = ++loadIdRef.current;
 
+      let targetHome = "";
       if (!silent) {
         pendingNonSilentLoadsRef.current += 1;
-        setLoading(true);
-        setError(null);
       }
 
-      // Flush any debounced tint write before reading `.capyedit.json` from disk
-      await flushPendingMetadataSave();
-      if (!mountedRef.current || loadId !== loadIdRef.current) return;
-
-      let targetHome = "";
       try {
+        if (!silent) {
+          setLoading(true);
+          setError(null);
+        }
+
+        // Flush any debounced tint write before reading `.capyedit.json` from disk
+        await flushPendingMetadataSave();
+        if (!mountedRef.current || loadId !== loadIdRef.current) return;
+
         const trimmedCustom = requestedCustomHome?.trim() || "";
         targetHome = trimmedCustom || (await resolveDefaultHomeFolder());
         if (!mountedRef.current || loadId !== loadIdRef.current) return;
