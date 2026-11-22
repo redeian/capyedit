@@ -493,6 +493,135 @@ describe("useWorkspace", () => {
     expect(inbox?.notes.map((n) => n.name)).toEqual(["Idea.md"]);
   });
 
+  it("does not clobber concurrent createProfile or updateActiveProfileTint when an in-flight focus refresh resolves", async () => {
+    vi.useFakeTimers();
+    const baseDriver = createMemoryVirtualFsDriver("ws-focus-clobber");
+    let pauseNextProjectReadDir = false;
+    let focusReadDirPaused = false;
+    let resolveFocusReadDir: (() => void) | null = null;
+
+    const racyDriver: FsDriver = {
+      ...baseDriver,
+      async readDir(path) {
+        // Pause after `.capyedit.json` has already been read during loadWorkspace
+        if (pauseNextProjectReadDir && path === "/CapyEditHome/General") {
+          pauseNextProjectReadDir = false;
+          focusReadDirPaused = true;
+          await new Promise<void>((resolve) => {
+            resolveFocusReadDir = resolve;
+          });
+        }
+        return baseDriver.readDir(path);
+      },
+    };
+
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver: racyDriver }),
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.loading).toBe(false);
+    expect(result.current.profiles).toHaveLength(1);
+
+    // Trigger silent focus refresh and pause it while scanning General after stale metadata was read
+    pauseNextProjectReadDir = true;
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(focusReadDirPaused).toBe(true);
+
+    // Concurrently create a profile and update its tint while the focus refresh is in flight
+    const customTint = { hue: 312, saturation: 82, intensity: 64 };
+    await act(async () => {
+      await result.current.createProfile({ name: "Focus Safe", emoji: "🛡️" });
+      result.current.updateActiveProfileTint(customTint);
+    });
+
+    expect(result.current.profiles).toHaveLength(2);
+    expect(result.current.activeProfile?.name).toBe("Focus Safe");
+    expect(result.current.activeProfile?.tint).toEqual(customTint);
+
+    // Resolving the stale in-flight focus refresh must NOT overwrite the newly created profile or tint
+    await act(async () => {
+      resolveFocusReadDir?.();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(result.current.profiles).toHaveLength(2);
+    expect(result.current.activeProfile?.name).toBe("Focus Safe");
+    expect(result.current.activeProfile?.tint).toEqual(customTint);
+
+    // Flush debounced tint save and confirm disk state stays intact too
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    const saved = JSON.parse(
+      await baseDriver.readTextFile("/CapyEditHome/.capyedit.json"),
+    ) as WorkspaceMetadata;
+    expect(saved.profiles).toHaveLength(2);
+    expect(saved.profiles.find((p) => p.name === "Focus Safe")?.tint).toEqual(customTint);
+  });
+
+  it("clears loading state when a non-silent refreshWorkspace is invalidated by a concurrent metadata mutation", async () => {
+    const baseDriver = createMemoryVirtualFsDriver("ws-loading-leak");
+    let pauseNextReadDir = false;
+    let readDirPaused = false;
+    let resolvePausedReadDir: (() => void) | null = null;
+
+    const racyDriver: FsDriver = {
+      ...baseDriver,
+      async readDir(path) {
+        if (pauseNextReadDir && path === "/CapyEditHome/General") {
+          pauseNextReadDir = false;
+          readDirPaused = true;
+          await new Promise<void>((resolve) => {
+            resolvePausedReadDir = resolve;
+          });
+        }
+        return baseDriver.readDir(path);
+      },
+    };
+
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver: racyDriver }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    pauseNextReadDir = true;
+    let refreshPromise: Promise<void> | null = null;
+    act(() => {
+      refreshPromise = result.current.refreshWorkspace({ silent: false });
+    });
+
+    await waitFor(() => {
+      expect(readDirPaused).toBe(true);
+    });
+    expect(result.current.loading).toBe(true);
+
+    // Invalidate the in-flight non-silent load via a metadata mutation
+    await act(async () => {
+      await result.current.createProfile({ name: "Concurrent", emoji: "⚡" });
+    });
+
+    // Finish the superseded refresh and verify loading does not leak as true
+    await act(async () => {
+      resolvePausedReadDir?.();
+      await refreshPromise;
+    });
+
+    expect(result.current.loading).toBe(false);
+    expect(result.current.profiles).toHaveLength(2);
+    expect(result.current.activeProfile?.name).toBe("Concurrent");
+  });
+
   it("surfaces initialization errors cleanly when workspace folder fails to load", async () => {
     const baseDriver = createMemoryVirtualFsDriver("ws-error");
     const failingDriver: FsDriver = {

@@ -187,6 +187,7 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
   const projectsRef = useRef<WorkspaceProject[]>([]);
   const mountedRef = useRef<boolean>(true);
   const loadIdRef = useRef<number>(0);
+  const pendingNonSilentLoadsRef = useRef<number>(0);
   const pendingSaveRef = useRef<PendingMetadataSave | null>(null);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
@@ -197,6 +198,8 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
         throw new Error("Workspace metadata is not initialized");
       }
       const next = updater(current);
+      // Invalidate any in-flight load so stale disk snapshots cannot clobber metadata mutations.
+      loadIdRef.current += 1;
       metadataRef.current = next;
       setMetadata(next);
       return next;
@@ -282,6 +285,7 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
       const loadId = ++loadIdRef.current;
 
       if (!silent) {
+        pendingNonSilentLoadsRef.current += 1;
         setLoading(true);
         setError(null);
       }
@@ -326,7 +330,10 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
           setProjects([]);
         }
       } finally {
-        if (mountedRef.current && loadId === loadIdRef.current) {
+        if (!silent) {
+          pendingNonSilentLoadsRef.current = Math.max(0, pendingNonSilentLoadsRef.current - 1);
+        }
+        if (mountedRef.current && pendingNonSilentLoadsRef.current === 0) {
           setLoading(false);
         }
       }
