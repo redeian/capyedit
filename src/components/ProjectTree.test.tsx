@@ -184,7 +184,8 @@ describe("ProjectTree", () => {
     workTarget.getBoundingClientRect = () =>
       ({ left: 0, right: 220, top: 120, bottom: 220, width: 220, height: 100, x: 0, y: 120, toJSON: () => ({}) });
 
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Welcome" }), {
+    const welcomeBtn = screen.getByRole("button", { name: "Welcome" });
+    fireEvent.pointerDown(welcomeBtn, {
       clientX: 40,
       clientY: 60,
       button: 0,
@@ -200,7 +201,112 @@ describe("ProjectTree", () => {
     expect(workTarget).not.toHaveAttribute("data-drop-active");
 
     fireEvent.pointerUp(window, { clientX: 45, clientY: 160 });
+    fireEvent.click(welcomeBtn);
     expect(props.onMoveNote).not.toHaveBeenCalled();
+    expect(props.onSelectNote).not.toHaveBeenCalled();
+
+    // Subsequent normal click still selects the note
+    fireEvent.pointerDown(welcomeBtn, { clientX: 40, clientY: 60, button: 0 });
+    fireEvent.pointerUp(window, { clientX: 40, clientY: 60 });
+    fireEvent.click(welcomeBtn);
+    expect(props.onSelectNote).toHaveBeenCalledWith(WELCOME_NOTE);
+  });
+
+  it("cleans up post-Escape release listeners if unmounted before pointerup", () => {
+    const removeSpy = vi.spyOn(window, "removeEventListener");
+    const { container, unmount } = renderTree();
+
+    const workTarget = container.querySelector('[data-project-drop-target="Work"]') as HTMLElement;
+    workTarget.getBoundingClientRect = () =>
+      ({ left: 0, right: 220, top: 120, bottom: 220, width: 220, height: 100, x: 0, y: 120, toJSON: () => ({}) });
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Welcome" }), {
+      clientX: 40,
+      clientY: 60,
+      button: 0,
+    });
+    fireEvent.pointerMove(window, { clientX: 45, clientY: 160 });
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    removeSpy.mockClear();
+    unmount();
+    expect(removeSpy).toHaveBeenCalledWith("pointerup", expect.any(Function));
+    expect(removeSpy).toHaveBeenCalledWith("pointercancel", expect.any(Function));
+    expect(removeSpy).toHaveBeenCalledWith("blur", expect.any(Function));
+    removeSpy.mockRestore();
+  });
+
+  it("disarms two-step delete confirmation on outside pointerdown or Escape without relying on blur", () => {
+    const { props } = renderTree();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Welcome" }));
+    const confirmNoteBtn = screen.getByRole("button", { name: "Confirm delete Welcome" });
+    expect(confirmNoteBtn).toHaveAttribute("data-delete-confirm", "true");
+
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("button", { name: "Confirm delete Welcome" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Welcome" })).toBeInTheDocument();
+    expect(props.onDeleteNote).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete project Work" }));
+    const confirmProjectBtn = screen.getByRole("button", { name: "Confirm delete project Work" });
+    expect(confirmProjectBtn).toHaveAttribute("data-delete-confirm", "true");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Confirm delete project Work" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete project Work" })).toBeInTheDocument();
+    expect(props.onDeleteProject).not.toHaveBeenCalled();
+  });
+
+  it("awaits onSelectProject before expanding a collapsed project on name click", async () => {
+    let resolveSelect!: () => void;
+    const selectPromise = new Promise<void>((resolve) => {
+      resolveSelect = resolve;
+    });
+    const onSelectProject = vi.fn(() => selectPromise);
+    const onToggleProjectCollapsed = vi.fn();
+
+    renderTree({
+      collapsedProjects: ["Work"],
+      onSelectProject,
+      onToggleProjectCollapsed,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Work\s*1/ }));
+    expect(onSelectProject).toHaveBeenCalledWith("Work");
+    expect(onToggleProjectCollapsed).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveSelect();
+      await selectPromise;
+    });
+    expect(onToggleProjectCollapsed).toHaveBeenCalledWith("Work");
+  });
+
+  it("does not double-fire rename callbacks when onSubmit and onBlur occur in the same tick", () => {
+    const { props } = renderTree();
+
+    fireEvent.click(screen.getByRole("button", { name: "Rename project Work" }));
+    const projectInput = screen.getByLabelText("Rename project Work");
+    fireEvent.change(projectInput, { target: { value: "Client Work" } });
+    const projectForm = projectInput.closest("form")!;
+    act(() => {
+      fireEvent.submit(projectForm);
+      fireEvent.blur(projectInput);
+    });
+    expect(props.onRenameProject).toHaveBeenCalledTimes(1);
+    expect(props.onRenameProject).toHaveBeenCalledWith("Work", "Client Work");
+
+    fireEvent.dblClick(screen.getByText("Welcome"));
+    const noteInput = screen.getByLabelText("Rename note Welcome");
+    fireEvent.change(noteInput, { target: { value: "Roadmap" } });
+    const noteForm = noteInput.closest("form")!;
+    act(() => {
+      fireEvent.submit(noteForm);
+      fireEvent.blur(noteInput);
+    });
+    expect(props.onRenameNote).toHaveBeenCalledTimes(1);
+    expect(props.onRenameNote).toHaveBeenCalledWith(WELCOME_NOTE.path, "Roadmap");
   });
 
   it("auto-expands a collapsed drop target after hovering for 400ms during drag", () => {

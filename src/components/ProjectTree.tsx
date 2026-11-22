@@ -128,14 +128,16 @@ export function ProjectTree({
   const newProjectInputRef = useRef<HTMLInputElement>(null);
   const renameProjectInputRef = useRef<HTMLInputElement>(null);
   const renameNoteInputRef = useRef<HTMLInputElement>(null);
-  const renameProjectCancelledRef = useRef(false);
-  const renameNoteCancelledRef = useRef(false);
+  const createProjectHandledRef = useRef(false);
+  const renameProjectHandledRef = useRef(false);
+  const renameNoteHandledRef = useRef(false);
 
   const dragSessionRef = useRef<DragSession | null>(null);
   const listenersRef = useRef<WindowDragListeners | null>(null);
   const autoExpandTimerRef = useRef<{ projectName: string; timerId: number } | null>(null);
   const suppressClickRef = useRef(false);
   const suppressClickTimerRef = useRef<number | null>(null);
+  const postEscapeCleanupRef = useRef<(() => void) | null>(null);
 
   const onMoveNoteRef = useRef(onMoveNote);
   onMoveNoteRef.current = onMoveNote;
@@ -167,15 +169,27 @@ export function ProjectTree({
     setDropTarget(null);
   }, [clearAutoExpandTimer]);
 
+  const clearSuppressClickTimer = useCallback(() => {
+    if (suppressClickTimerRef.current !== null) {
+      window.clearTimeout(suppressClickTimerRef.current);
+      suppressClickTimerRef.current = null;
+    }
+  }, []);
+
+  const clearPostEscapeListeners = useCallback(() => {
+    if (postEscapeCleanupRef.current) {
+      postEscapeCleanupRef.current();
+      postEscapeCleanupRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
       cleanupDrag();
-      if (suppressClickTimerRef.current !== null) {
-        window.clearTimeout(suppressClickTimerRef.current);
-        suppressClickTimerRef.current = null;
-      }
+      clearPostEscapeListeners();
+      clearSuppressClickTimer();
     };
-  }, [cleanupDrag]);
+  }, [cleanupDrag, clearPostEscapeListeners, clearSuppressClickTimer]);
 
   useEffect(() => {
     if (creatingProject) {
@@ -199,25 +213,58 @@ export function ProjectTree({
 
   const activeProfileId = activeProfile?.id ?? null;
   useEffect(() => {
+    createProjectHandledRef.current = true;
+    renameProjectHandledRef.current = true;
+    renameNoteHandledRef.current = true;
     setCreatingProject(false);
     setNewProjectName("");
     setRenamingProjectName(null);
     setRenamingNotePath(null);
     setConfirmDeleteProject(null);
     setConfirmDeleteNotePath(null);
+    clearPostEscapeListeners();
+    clearSuppressClickTimer();
+    suppressClickRef.current = false;
     cleanupDrag();
-  }, [activeProfileId, cleanupDrag]);
+  }, [activeProfileId, cleanupDrag, clearPostEscapeListeners, clearSuppressClickTimer]);
+
+  useEffect(() => {
+    if (confirmDeleteProject === null && confirmDeleteNotePath === null) return;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target;
+      if (target instanceof Element && target.closest("[data-delete-confirm]")) {
+        return;
+      }
+      setConfirmDeleteProject(null);
+      setConfirmDeleteNotePath(null);
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setConfirmDeleteProject(null);
+        setConfirmDeleteNotePath(null);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [confirmDeleteProject, confirmDeleteNotePath]);
 
   const scheduleSuppressClickClear = useCallback(() => {
     suppressClickRef.current = true;
-    if (suppressClickTimerRef.current !== null) {
-      window.clearTimeout(suppressClickTimerRef.current);
-    }
+    clearSuppressClickTimer();
     suppressClickTimerRef.current = window.setTimeout(() => {
       suppressClickRef.current = false;
       suppressClickTimerRef.current = null;
     }, 0);
-  }, []);
+  }, [clearSuppressClickTimer]);
 
   const handleNotePointerDown = (
     e: React.PointerEvent<HTMLButtonElement>,
@@ -230,6 +277,9 @@ export function ProjectTree({
       return;
     }
 
+    clearPostEscapeListeners();
+    clearSuppressClickTimer();
+    suppressClickRef.current = false;
     cleanupDrag();
 
     const session: DragSession = {
@@ -342,7 +392,27 @@ export function ProjectTree({
     const handleKeyDown = (keyEvent: KeyboardEvent) => {
       if (keyEvent.key === "Escape") {
         keyEvent.preventDefault();
+        const wasActiveDrag = Boolean(dragSessionRef.current?.active);
         cleanupDrag();
+        if (wasActiveDrag) {
+          suppressClickRef.current = true;
+          clearPostEscapeListeners();
+
+          const handlePostEscapeRelease = () => {
+            clearPostEscapeListeners();
+            scheduleSuppressClickClear();
+          };
+
+          window.addEventListener("pointerup", handlePostEscapeRelease);
+          window.addEventListener("pointercancel", handlePostEscapeRelease);
+          window.addEventListener("blur", handlePostEscapeRelease);
+
+          postEscapeCleanupRef.current = () => {
+            window.removeEventListener("pointerup", handlePostEscapeRelease);
+            window.removeEventListener("pointercancel", handlePostEscapeRelease);
+            window.removeEventListener("blur", handlePostEscapeRelease);
+          };
+        }
       }
     };
 
@@ -364,49 +434,64 @@ export function ProjectTree({
 
   const handleNoteClick = (note: WorkspaceNote) => {
     if (suppressClickRef.current) {
+      clearSuppressClickTimer();
       suppressClickRef.current = false;
       return;
     }
     void onSelectNote(note);
   };
 
+  const handleProjectClick = async (projectName: string, isCollapsed: boolean) => {
+    await onSelectProject(projectName);
+    if (isCollapsed) {
+      await onToggleProjectCollapsed(projectName);
+    }
+  };
+
   const openCreateProject = () => {
+    createProjectHandledRef.current = false;
     setCreatingProject(true);
     setNewProjectName("");
   };
 
   const cancelCreateProject = () => {
+    createProjectHandledRef.current = true;
     setCreatingProject(false);
     setNewProjectName("");
   };
 
   const handleSubmitCreateProject = (e: React.FormEvent) => {
     e.preventDefault();
+    if (createProjectHandledRef.current) return;
     const trimmed = newProjectName.trim();
     if (!trimmed) {
       cancelCreateProject();
       return;
     }
+    createProjectHandledRef.current = true;
     setCreatingProject(false);
     setNewProjectName("");
     void onCreateProject(trimmed);
   };
 
   const startRenameProject = (projectName: string) => {
-    renameProjectCancelledRef.current = false;
+    renameProjectHandledRef.current = false;
     setRenamingProjectName(projectName);
     setRenameProjectDraft(projectName);
     setConfirmDeleteProject(null);
+    setConfirmDeleteNotePath(null);
+  };
+
+  const cancelRenameProject = () => {
+    renameProjectHandledRef.current = true;
+    setRenamingProjectName(null);
   };
 
   const commitRenameProject = () => {
+    if (renameProjectHandledRef.current) return;
     const targetName = renamingProjectName;
     if (!targetName) return;
-    if (renameProjectCancelledRef.current) {
-      renameProjectCancelledRef.current = false;
-      setRenamingProjectName(null);
-      return;
-    }
+    renameProjectHandledRef.current = true;
     const trimmed = renameProjectDraft.trim();
     setRenamingProjectName(null);
     if (trimmed && trimmed !== targetName) {
@@ -415,19 +500,22 @@ export function ProjectTree({
   };
 
   const startRenameNote = (note: WorkspaceNote) => {
-    renameNoteCancelledRef.current = false;
+    renameNoteHandledRef.current = false;
     setRenamingNotePath(note.path);
     setRenameNoteDraft(stripMdExtension(note.title || note.name));
+    setConfirmDeleteProject(null);
     setConfirmDeleteNotePath(null);
   };
 
+  const cancelRenameNote = () => {
+    renameNoteHandledRef.current = true;
+    setRenamingNotePath(null);
+  };
+
   const commitRenameNote = (note: WorkspaceNote) => {
+    if (renameNoteHandledRef.current) return;
     if (renamingNotePath !== note.path) return;
-    if (renameNoteCancelledRef.current) {
-      renameNoteCancelledRef.current = false;
-      setRenamingNotePath(null);
-      return;
-    }
+    renameNoteHandledRef.current = true;
     const currentDisplay = stripMdExtension(note.title || note.name);
     const trimmed = renameNoteDraft.trim();
     setRenamingNotePath(null);
@@ -492,6 +580,7 @@ export function ProjectTree({
               }
             }}
             onBlur={() => {
+              if (createProjectHandledRef.current) return;
               if (!newProjectName.trim()) {
                 cancelCreateProject();
               }
@@ -582,8 +671,7 @@ export function ProjectTree({
                           if (e.key === "Escape") {
                             e.preventDefault();
                             e.stopPropagation();
-                            renameProjectCancelledRef.current = true;
-                            setRenamingProjectName(null);
+                            cancelRenameProject();
                           }
                         }}
                         onBlur={commitRenameProject}
@@ -593,12 +681,7 @@ export function ProjectTree({
                   ) : (
                     <button
                       type="button"
-                      onClick={() => {
-                        void onSelectProject(project.name);
-                        if (isCollapsed) {
-                          void onToggleProjectCollapsed(project.name);
-                        }
-                      }}
+                      onClick={() => void handleProjectClick(project.name, isCollapsed)}
                       onDoubleClick={() => startRenameProject(project.name)}
                       className="flex-1 min-w-0 flex items-center gap-1.5 text-left"
                     >
@@ -615,7 +698,7 @@ export function ProjectTree({
                       >
                         {project.name}
                       </span>
-                      <span className="text-[10.5px] tabular-nums px-1.5 py-0.2 rounded-full bg-surface-subtle text-text-muted shrink-0">
+                      <span className="text-[10.5px] tabular-nums px-1.5 py-0.5 rounded-full bg-surface-subtle text-text-muted shrink-0">
                         {project.notes.length}
                       </span>
                     </button>
@@ -649,11 +732,13 @@ export function ProjectTree({
                       </button>
                       <button
                         type="button"
+                        data-delete-confirm="true"
                         onClick={() => {
                           if (isConfirmingDeleteProject) {
                             setConfirmDeleteProject(null);
                             void onDeleteProject(project.name);
                           } else {
+                            setConfirmDeleteNotePath(null);
                             setConfirmDeleteProject(project.name);
                           }
                         }}
@@ -718,8 +803,7 @@ export function ProjectTree({
                                   if (e.key === "Escape") {
                                     e.preventDefault();
                                     e.stopPropagation();
-                                    renameNoteCancelledRef.current = true;
-                                    setRenamingNotePath(null);
+                                    cancelRenameNote();
                                   }
                                 }}
                                 onBlur={() => commitRenameNote(note)}
@@ -754,11 +838,13 @@ export function ProjectTree({
                             <button
                               type="button"
                               data-note-action="true"
+                              data-delete-confirm="true"
                               onClick={() => {
                                 if (isConfirmingDeleteNote) {
                                   setConfirmDeleteNotePath(null);
                                   void onDeleteNote(note.path);
                                 } else {
+                                  setConfirmDeleteProject(null);
                                   setConfirmDeleteNotePath(note.path);
                                 }
                               }}

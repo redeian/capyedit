@@ -240,6 +240,7 @@ export const Sidebar = memo(function Sidebar({
         if (confirmClear) {
           onClearRecent();
           setConfirmClear(false);
+          setDrawerTab("outline");
         } else {
           setConfirmClear(true);
         }

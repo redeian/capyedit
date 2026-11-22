@@ -223,4 +223,87 @@ describe("Sidebar with Dia workspace", () => {
     expect(screen.getByRole("button", { name: "Customize profile tint" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Switch to Work" })).toBeInTheDocument();
   });
+
+  it("resets drawerTab back to outline when clearing recent files", () => {
+    const onClearRecent = vi.fn();
+    const workspace = {
+      homePath: "/home",
+      loading: false,
+      error: null,
+      profiles: [
+        {
+          id: "personal",
+          name: "Personal",
+          emoji: "✨",
+          tint: { hue: 212, saturation: 82, intensity: 48 },
+          projectNames: ["General"],
+        },
+      ],
+      activeProfile: {
+        id: "personal",
+        name: "Personal",
+        emoji: "✨",
+        tint: { hue: 212, saturation: 82, intensity: 48 },
+        projectNames: ["General"],
+      },
+      activeProjectName: "General",
+      projects: [],
+      collapsedProjects: [],
+      theme: "light" as const,
+      onSelectTheme: vi.fn(),
+      onSwitchProfile: vi.fn(),
+      onCreateProfile: vi.fn(),
+      onUpdateProfile: vi.fn(),
+      onDeleteProfile: vi.fn(),
+      onChangeTint: vi.fn(),
+      onSelectProject: vi.fn(),
+      onToggleProjectCollapsed: vi.fn(),
+      onCreateProject: vi.fn(),
+      onRenameProject: vi.fn(),
+      onDeleteProject: vi.fn(),
+      onSelectNote: vi.fn(),
+      onCreateNote: vi.fn(),
+      onRenameNote: vi.fn(),
+      onDeleteNote: vi.fn(),
+      onMoveNote: vi.fn(),
+    };
+
+    const { rerender } = render(
+      <Sidebar
+        {...baseProps}
+        onClearRecent={onClearRecent}
+        recentFiles={makeFiles(2)}
+        workspace={workspace}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Recent/i }));
+    expect(screen.getByText("File 0")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear?" }));
+    expect(onClearRecent).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <Sidebar
+        {...baseProps}
+        onClearRecent={onClearRecent}
+        recentFiles={[]}
+        workspace={workspace}
+      />,
+    );
+
+    rerender(
+      <Sidebar
+        {...baseProps}
+        onClearRecent={onClearRecent}
+        recentFiles={makeFiles(1)}
+        workspace={workspace}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: /Outline/i })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /Recent/i })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("File 0")).not.toBeInTheDocument();
+  });
 });
