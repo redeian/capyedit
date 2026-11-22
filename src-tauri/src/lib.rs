@@ -1,4 +1,6 @@
 use tauri::{Emitter, EventTarget, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, menu::{MenuBuilder, SubmenuBuilder, MenuItemBuilder}};
+#[cfg(target_os = "macos")]
+use tauri::{LogicalPosition, TitleBarStyle};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -22,14 +24,25 @@ fn url_encode(s: &str) -> String {
   result
 }
 
-/// Create the default blank editor window (when no file is being opened).
-fn create_blank_window(handle: &tauri::AppHandle) {
-  let _ = WebviewWindowBuilder::new(handle, "main", WebviewUrl::App("index.html".into()))
+fn build_editor_window(handle: &tauri::AppHandle, label: &str, url: WebviewUrl) {
+  let builder = WebviewWindowBuilder::new(handle, label, url)
     .title("CapyEdit")
     .inner_size(1000.0, 700.0)
     .min_inner_size(600.0, 400.0)
-    .resizable(true)
-    .build();
+    .resizable(true);
+
+  #[cfg(target_os = "macos")]
+  let builder = builder
+    .title_bar_style(TitleBarStyle::Overlay)
+    .hidden_title(true)
+    .traffic_light_position(LogicalPosition::new(16.0, 20.0));
+
+  let _ = builder.build();
+}
+
+/// Create the default blank editor window (when no file is being opened).
+fn create_blank_window(handle: &tauri::AppHandle) {
+  build_editor_window(handle, "main", WebviewUrl::App("index.html".into()));
 }
 
 /// Open a file in the editor. The first file claims the "main" window label.
@@ -40,12 +53,7 @@ fn open_file(handle: &tauri::AppHandle, path: String) {
 
   // Try to claim the main window label for the first file.
   if !MAIN_WINDOW_CLAIMED.swap(true, Ordering::SeqCst) {
-    let _ = WebviewWindowBuilder::new(handle, "main", WebviewUrl::App(url.into()))
-      .title("CapyEdit")
-      .inner_size(1000.0, 700.0)
-      .min_inner_size(600.0, 400.0)
-      .resizable(true)
-      .build();
+    build_editor_window(handle, "main", WebviewUrl::App(url.into()));
     return;
   }
 
@@ -53,12 +61,7 @@ fn open_file(handle: &tauri::AppHandle, path: String) {
   let counter = WINDOW_COUNTER.fetch_add(1, Ordering::SeqCst);
   let label = format!("editor-{}", counter);
 
-  let _ = WebviewWindowBuilder::new(handle, &label, WebviewUrl::App(url.into()))
-    .title("CapyEdit")
-    .inner_size(1000.0, 700.0)
-    .min_inner_size(600.0, 400.0)
-    .resizable(true)
-    .build();
+  build_editor_window(handle, &label, WebviewUrl::App(url.into()));
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

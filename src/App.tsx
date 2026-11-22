@@ -5,6 +5,7 @@ import { closeHistory, undoNoScroll, redoNoScroll } from "@tiptap/pm/history";
 import { save, confirm } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { WebviewWindow, getCurrentWebviewWindow, getAllWebviewWindows } from "@tauri-apps/api/webviewWindow";
 import { useTheme } from "./hooks/useTheme";
 import { useFileOps } from "./hooks/useFileOps";
@@ -756,6 +757,9 @@ function App() {
         minWidth: 600,
         minHeight: 400,
         resizable: true,
+        titleBarStyle: "overlay",
+        hiddenTitle: true,
+        trafficLightPosition: new LogicalPosition(16, 20),
       });
     } catch (err) {
       setNotification({ message: `Failed to open new window: ${err}`, kind: "error" });
