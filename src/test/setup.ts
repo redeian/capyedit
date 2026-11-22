@@ -10,6 +10,18 @@ vi.mock("@tauri-apps/plugin-fs", () => ({
   readTextFile: vi.fn().mockResolvedValue("# Mock Content\n\nThis is test content."),
   writeTextFile: vi.fn().mockResolvedValue(undefined),
   writeFile: vi.fn().mockResolvedValue(undefined),
+  readDir: vi.fn().mockResolvedValue([]),
+  mkdir: vi.fn().mockResolvedValue(undefined),
+  rename: vi.fn().mockResolvedValue(undefined),
+  exists: vi.fn().mockResolvedValue(false),
+  remove: vi.fn().mockResolvedValue(undefined),
+  stat: vi.fn().mockResolvedValue({ isDirectory: false, isFile: true, mtime: null }),
+  copyFile: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@tauri-apps/api/path", () => ({
+  homeDir: vi.fn().mockResolvedValue("/mock/home"),
+  join: vi.fn().mockImplementation(async (...parts: string[]) => parts.join("/").replace(/\/+/g, "/")),
 }));
 
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({

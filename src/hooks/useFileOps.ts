@@ -208,6 +208,37 @@ export function useFileOps() {
     }
   }, [reset]);
 
+  const openCreatedFile = useCallback((path: string, name: string, content = "") => {
+    reset(content);
+    setDocSessionId((n) => n + 1);
+    setFileState({
+      path,
+      name,
+      content,
+      savedContent: content,
+      isDirty: false,
+    });
+  }, [reset]);
+
+  const updateFileLocation = useCallback((path: string, name: string) => {
+    setFileState((prev) => ({
+      ...prev,
+      path,
+      name,
+    }));
+  }, []);
+
+  const markSaved = useCallback((savedText?: string) => {
+    setFileState((prev) => {
+      const nextSaved = savedText !== undefined ? savedText : prev.content;
+      return {
+        ...prev,
+        savedContent: nextSaved,
+        isDirty: prev.content !== nextSaved,
+      };
+    });
+  }, []);
+
   return {
     fileState,
     docSessionId,
@@ -220,5 +251,8 @@ export function useFileOps() {
     saveFileAs,
     newFile,
     loadFile,
+    openCreatedFile,
+    updateFileLocation,
+    markSaved,
   };
 }

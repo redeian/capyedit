@@ -76,6 +76,7 @@ pub fn run() {
     .setup(|app| {
       // Build macOS menu bar
       let new_item = MenuItemBuilder::with_id("new", "New").accelerator("CmdOrCtrl+N").build(app)?;
+      let new_window_item = MenuItemBuilder::with_id("new_window", "New Window").accelerator("CmdOrCtrl+Shift+N").build(app)?;
       let open_item = MenuItemBuilder::with_id("open", "Open...").accelerator("CmdOrCtrl+O").build(app)?;
       let save_item = MenuItemBuilder::with_id("save", "Save").accelerator("CmdOrCtrl+S").build(app)?;
       let save_as_item = MenuItemBuilder::with_id("save_as", "Save As...").accelerator("CmdOrCtrl+Shift+S").build(app)?;
@@ -93,6 +94,7 @@ pub fn run() {
 
       let file_menu = SubmenuBuilder::new(app, "File")
         .item(&new_item)
+        .item(&new_window_item)
         .item(&open_item)
         .separator()
         .item(&save_item)
@@ -188,6 +190,11 @@ pub fn run() {
           "new" => {
             if let Some(ref label) = focused_label {
               let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-new", ());
+            }
+          },
+          "new_window" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-new-window", ());
             }
           },
           "open" => {

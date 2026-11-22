@@ -59,4 +59,17 @@ describe("useGeneralSettings", () => {
     });
     expect(result.current.recentFilesCount).toBe(1);
   });
+
+  it("defaults homeFolder to null and persists custom homeFolder changes", () => {
+    const { result } = renderHook(() => useGeneralSettings());
+    expect(result.current.homeFolder).toBeNull();
+
+    act(() => result.current.setHomeFolder("/Users/me/NotesHome"));
+    expect(result.current.homeFolder).toBe("/Users/me/NotesHome");
+    expect(localStorage.getItem("capyedit-home-folder")).toBe("/Users/me/NotesHome");
+
+    act(() => result.current.setHomeFolder(null));
+    expect(result.current.homeFolder).toBeNull();
+    expect(localStorage.getItem("capyedit-home-folder")).toBeNull();
+  });
 });

@@ -295,4 +295,60 @@ describe("useFileOps", () => {
     expect(result.current.fileState.content).toBe("# Mock Content\n\nThis is test content.");
     expect(result.current.fileState.isDirty).toBe(false);
   });
+
+  it("openCreatedFile loads a newly created workspace note and increments docSessionId", () => {
+    const { result } = renderHook(() => useFileOps());
+    const prevSession = result.current.docSessionId;
+
+    act(() => {
+      result.current.openCreatedFile("/mock/home/CapyEditHome/General/Untitled.md", "Untitled.md", "# Hi");
+    });
+
+    expect(result.current.docSessionId).toBe(prevSession + 1);
+    expect(result.current.fileState).toEqual({
+      path: "/mock/home/CapyEditHome/General/Untitled.md",
+      name: "Untitled.md",
+      content: "# Hi",
+      savedContent: "# Hi",
+      isDirty: false,
+    });
+  });
+
+  it("updateFileLocation updates path and name in-place without resetting docSessionId or content", () => {
+    const { result } = renderHook(() => useFileOps());
+    act(() => {
+      result.current.openCreatedFile("/home/General/Note.md", "Note.md", "Body");
+    });
+    const sessionBefore = result.current.docSessionId;
+    act(() => {
+      result.current.updateContent("Body edited");
+    });
+
+    act(() => {
+      result.current.updateFileLocation("/home/Work/Renamed.md", "Renamed.md");
+    });
+
+    expect(result.current.docSessionId).toBe(sessionBefore);
+    expect(result.current.fileState.path).toBe("/home/Work/Renamed.md");
+    expect(result.current.fileState.name).toBe("Renamed.md");
+    expect(result.current.fileState.content).toBe("Body edited");
+    expect(result.current.fileState.isDirty).toBe(true);
+  });
+
+  it("markSaved clears dirty state for matching saved content", () => {
+    const { result } = renderHook(() => useFileOps());
+    act(() => {
+      result.current.openCreatedFile("/home/General/Note.md", "Note.md", "A");
+    });
+    act(() => {
+      result.current.updateContent("AB");
+    });
+    expect(result.current.fileState.isDirty).toBe(true);
+
+    act(() => {
+      result.current.markSaved("AB");
+    });
+    expect(result.current.fileState.isDirty).toBe(false);
+    expect(result.current.fileState.savedContent).toBe("AB");
+  });
 });
