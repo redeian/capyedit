@@ -110,3 +110,117 @@ describe("Sidebar recent files", () => {
     scrollContainer.remove();
   });
 });
+
+describe("Sidebar with Dia workspace", () => {
+  it("renders ProjectTree, collapsible Outline drawer, and ProfileBar together cleanly", () => {
+    const mockEditor = {
+      isDestroyed: false,
+      state: {
+        doc: {
+          descendants: (cb: (node: any, pos: number) => void) => {
+            cb({ type: { name: "heading" }, attrs: { level: 1 }, textContent: "Overview" }, 4);
+          },
+        },
+      },
+      commands: { focus: vi.fn(), setTextSelection: vi.fn() },
+      view: { dom: document.createElement("div") },
+      on: vi.fn(),
+      off: vi.fn(),
+    } as any;
+
+    const { container } = render(
+      <Sidebar
+        {...baseProps}
+        editor={mockEditor}
+        recentFiles={makeFiles(2)}
+        currentFilePath="/home/General/Welcome.md"
+        workspace={{
+          homePath: "/home",
+          loading: false,
+          error: null,
+          profiles: [
+            {
+              id: "personal",
+              name: "Personal",
+              emoji: "✨",
+              tint: { hue: 212, saturation: 82, intensity: 48 },
+              projectNames: ["General"],
+            },
+            {
+              id: "work",
+              name: "Work",
+              emoji: "🚀",
+              tint: { hue: 22, saturation: 84, intensity: 50 },
+              projectNames: [],
+            },
+          ],
+          activeProfile: {
+            id: "personal",
+            name: "Personal",
+            emoji: "✨",
+            tint: { hue: 212, saturation: 82, intensity: 48 },
+            projectNames: ["General"],
+          },
+          activeProjectName: "General",
+          projects: [
+            {
+              name: "General",
+              path: "/home/General",
+              notes: [
+                {
+                  path: "/home/General/Welcome.md",
+                  name: "Welcome.md",
+                  title: "Welcome",
+                  projectName: "General",
+                  updatedAt: 1700000000000,
+                },
+              ],
+            },
+          ],
+          collapsedProjects: [],
+          theme: "light",
+          onSelectTheme: vi.fn(),
+          onSwitchProfile: vi.fn(),
+          onCreateProfile: vi.fn(),
+          onUpdateProfile: vi.fn(),
+          onDeleteProfile: vi.fn(),
+          onChangeTint: vi.fn(),
+          onSelectProject: vi.fn(),
+          onToggleProjectCollapsed: vi.fn(),
+          onCreateProject: vi.fn(),
+          onRenameProject: vi.fn(),
+          onDeleteProject: vi.fn(),
+          onSelectNote: vi.fn(),
+          onCreateNote: vi.fn(),
+          onRenameNote: vi.fn(),
+          onDeleteNote: vi.fn(),
+          onMoveNote: vi.fn(),
+        }}
+      />,
+    );
+
+    // Outer container must not clip upward-opening ProfileBar popovers
+    const rootEl = container.firstElementChild as HTMLElement;
+    expect(rootEl.className).not.toContain("overflow-hidden");
+
+    // ProjectTree renders projects and notes
+    expect(screen.getByText("General")).toBeInTheDocument();
+    expect(screen.getByText("Welcome")).toBeInTheDocument();
+
+    // Collapsible Outline & Recent drawer renders and toggles
+    expect(screen.getByText("Overview")).toBeInTheDocument();
+    const outlineToggle = screen.getByRole("button", { name: /Outline/i });
+    expect(outlineToggle).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(outlineToggle);
+    expect(outlineToggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Overview")).not.toBeInTheDocument();
+
+    // Recent tab reveals external recent files when clicked
+    fireEvent.click(screen.getByRole("button", { name: /Recent/i }));
+    expect(screen.getByText("File 0")).toBeInTheDocument();
+
+    // ProfileBar renders at the bottom
+    expect(screen.getByRole("button", { name: "Customize profile tint" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Switch to Work" })).toBeInTheDocument();
+  });
+});

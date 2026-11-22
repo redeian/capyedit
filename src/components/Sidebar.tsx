@@ -1,8 +1,17 @@
 import { memo, useEffect, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { X, FileText } from "lucide-react";
+import { ChevronRight, FileText, X } from "lucide-react";
 import type { RecentFile } from "../hooks/useRecentFiles";
+import type { Theme } from "../hooks/useTheme";
+import type { ProfileTint } from "../lib/diaTint";
 import { stripExtension } from "../lib/fileFormat";
+import type {
+  WorkspaceNote,
+  WorkspaceProfile,
+  WorkspaceProject,
+} from "../lib/workspaceFs";
+import { ProfileBar } from "./ProfileBar";
+import { ProjectTree } from "./ProjectTree";
 
 interface HeadingItem {
   level: number;
@@ -10,7 +19,35 @@ interface HeadingItem {
   pos: number;
 }
 
-interface SidebarProps {
+export interface SidebarWorkspaceProps {
+  homePath: string | null;
+  loading: boolean;
+  error: string | null;
+  profiles: WorkspaceProfile[];
+  activeProfile: WorkspaceProfile | null;
+  activeProjectName: string;
+  projects: WorkspaceProject[];
+  collapsedProjects: string[];
+  theme: Theme;
+  onSelectTheme: (theme: Theme) => void;
+  onSwitchProfile: (profileId: string) => void | Promise<void>;
+  onCreateProfile: (input: { name: string; emoji?: string; tint?: ProfileTint }) => void | Promise<unknown>;
+  onUpdateProfile: (profileId: string, patch: { name?: string; emoji?: string; tint?: ProfileTint }) => void | Promise<void>;
+  onDeleteProfile: (profileId: string) => void | Promise<boolean | void>;
+  onChangeTint: (tint: ProfileTint) => void;
+  onSelectProject: (projectName: string) => void | Promise<void>;
+  onToggleProjectCollapsed: (projectName: string) => void | Promise<void>;
+  onCreateProject: (name: string) => void | Promise<unknown>;
+  onRenameProject: (oldName: string, newName: string) => void | Promise<unknown>;
+  onDeleteProject: (projectName: string) => void | Promise<unknown>;
+  onSelectNote: (note: WorkspaceNote) => void | Promise<void>;
+  onCreateNote: (projectName?: string) => void | Promise<unknown>;
+  onRenameNote: (notePath: string, newName: string) => void | Promise<unknown>;
+  onDeleteNote: (notePath: string) => void | Promise<unknown>;
+  onMoveNote: (note: WorkspaceNote, targetProjectName: string) => void | Promise<unknown>;
+}
+
+export interface SidebarProps {
   editor: Editor | null;
   recentFiles: RecentFile[];
   onOpenRecent: (path: string) => void;
@@ -19,6 +56,7 @@ interface SidebarProps {
   /** How many recent files to show before collapsing the rest. */
   maxVisibleRecent?: number;
   currentFilePath?: string | null;
+  workspace?: SidebarWorkspaceProps;
 }
 
 function formatDate(timestamp: number): string {
@@ -44,16 +82,21 @@ export const Sidebar = memo(function Sidebar({
   onClearRecent,
   maxVisibleRecent = 5,
   currentFilePath = null,
+  workspace,
 }: SidebarProps) {
   const [headings, setHeadings] = useState<HeadingItem[]>([]);
   const [confirmClear, setConfirmClear] = useState(false);
   const [showAllRecent, setShowAllRecent] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [drawerTab, setDrawerTab] = useState<"outline" | "recent">("outline");
 
   // Show the most recent files first, collapsing the rest behind a toggle.
   const MAX_VISIBLE_RECENT = Math.max(1, maxVisibleRecent);
   const recentCount = recentFiles.length;
   const hiddenRecentCount = Math.max(0, recentCount - MAX_VISIBLE_RECENT);
   const visibleRecent = recentFiles.slice(0, MAX_VISIBLE_RECENT);
+  const activeDrawerTab =
+    drawerTab === "recent" && recentFiles.length > 0 ? "recent" : "outline";
 
   const renderFileItem = (file: RecentFile) => {
     const isActive = Boolean(currentFilePath && file.path === currentFilePath);
@@ -166,6 +209,211 @@ export const Sidebar = memo(function Sidebar({
     targetEl?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   };
 
+  const renderRecentList = () => (
+    <div className="space-y-0.5">
+      {visibleRecent.map(renderFileItem)}
+
+      {/* Older files, revealed when expanded */}
+      {showAllRecent && hiddenRecentCount > 0 && (
+        <div className="animate-fade-in space-y-0.5">
+          {recentFiles.slice(MAX_VISIBLE_RECENT).map(renderFileItem)}
+        </div>
+      )}
+
+      {/* Toggle: show all / show less */}
+      {hiddenRecentCount > 0 && (
+        <button
+          onClick={() => setShowAllRecent((v) => !v)}
+          className="block w-[calc(100%-1rem)] mx-2 text-left px-2.5 py-1.5 text-[11px] font-medium text-text-muted hover:text-accent hover:bg-hover-bg transition-colors rounded-[8px]"
+        >
+          {showAllRecent
+            ? "Show less"
+            : `Show all (${hiddenRecentCount} more)`}
+        </button>
+      )}
+    </div>
+  );
+
+  const renderClearRecentButton = () => (
+    <button
+      onClick={() => {
+        if (confirmClear) {
+          onClearRecent();
+          setConfirmClear(false);
+        } else {
+          setConfirmClear(true);
+        }
+      }}
+      onBlur={() => setConfirmClear(false)}
+      className={`text-[10px] transition-opacity px-1.5 py-0.5 rounded-[5px] ${
+        confirmClear
+          ? "opacity-100 text-red-500 bg-red-500/10 hover:bg-red-500/20"
+          : "opacity-0 group-hover:opacity-100 text-text-muted hover:text-red-500 hover:bg-hover-bg"
+      }`}
+      title={confirmClear ? "Click again to confirm" : "Clear all recent files"}
+    >
+      {confirmClear ? "Clear?" : "Clear all"}
+    </button>
+  );
+
+  const renderOutlineContent = () =>
+    headings.length === 0 ? (
+      <div className="px-2 pt-3 pb-2 text-[12.5px] text-text-muted/50 text-center leading-relaxed">
+        No headings yet
+      </div>
+    ) : (
+      <nav className="space-y-0.5">
+        {headings.map((h, i) => (
+          <button
+            key={`${h.pos}-${i}`}
+            onClick={() => scrollToHeading(h.pos)}
+            className={`w-full text-left px-2.5 py-1.5 rounded-[8px] hover:text-text-primary hover:bg-hover-bg active:bg-active-bg transition-colors active:scale-[0.99] flex items-center ${
+              h.level === 1
+                ? "text-[13px] font-semibold text-text-primary"
+                : h.level === 2
+                  ? "text-[13px] font-medium text-text-secondary"
+                  : "text-text-muted text-[12.5px]"
+            }`}
+            style={{ paddingLeft: `${10 + (h.level - 1) * 12}px` }}
+          >
+            {h.level > 1 && (
+              <span
+                aria-hidden="true"
+                className="w-px h-3.5 bg-border mr-2 shrink-0"
+              />
+            )}
+            <span className="truncate">{h.text}</span>
+          </button>
+        ))}
+      </nav>
+    );
+
+  if (workspace) {
+    return (
+      <div className="flex flex-col h-full min-h-0">
+        {/* Scrollable Dia project & note tree */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <div
+            key={workspace.activeProfile?.id ?? "default"}
+            className="animate-profile-switch"
+          >
+            <ProjectTree
+              activeProfile={workspace.activeProfile}
+              projects={workspace.projects}
+              activeProjectName={workspace.activeProjectName}
+              collapsedProjects={workspace.collapsedProjects}
+              currentFilePath={currentFilePath}
+              loading={workspace.loading}
+              error={workspace.error}
+              onSelectProject={workspace.onSelectProject}
+              onToggleProjectCollapsed={workspace.onToggleProjectCollapsed}
+              onCreateProject={workspace.onCreateProject}
+              onRenameProject={workspace.onRenameProject}
+              onDeleteProject={workspace.onDeleteProject}
+              onSelectNote={workspace.onSelectNote}
+              onCreateNote={workspace.onCreateNote}
+              onRenameNote={workspace.onRenameNote}
+              onDeleteNote={workspace.onDeleteNote}
+              onMoveNote={workspace.onMoveNote}
+            />
+          </div>
+        </div>
+
+        {/* Collapsible compact Outline & external Recent drawer */}
+        <div
+          className={`border-t border-border/60 shrink-0 flex flex-col ${
+            drawerOpen ? "max-h-[34%]" : ""
+          }`}
+        >
+          <div className="group flex items-center justify-between gap-1 px-2.5 py-1.5 shrink-0">
+            <div className="flex items-center gap-1 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeDrawerTab !== "outline") {
+                    setDrawerTab("outline");
+                    setDrawerOpen(true);
+                  } else {
+                    setDrawerOpen((prev) => !prev);
+                  }
+                }}
+                aria-expanded={drawerOpen && activeDrawerTab === "outline"}
+                className={`flex items-center gap-1.5 px-2 py-1 rounded-[7px] text-[11px] font-medium transition-colors ${
+                  drawerOpen && activeDrawerTab === "outline"
+                    ? "bg-surface-subtle text-text-primary"
+                    : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
+                }`}
+              >
+                <ChevronRight
+                  size={12}
+                  className={`transition-transform duration-150 ${
+                    drawerOpen && activeDrawerTab === "outline" ? "rotate-90" : ""
+                  }`}
+                />
+                <span>Outline</span>
+                <span className="text-[10px] tabular-nums px-1.5 rounded-full bg-surface-subtle text-text-muted">
+                  {headings.length}
+                </span>
+              </button>
+
+              {recentFiles.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeDrawerTab !== "recent") {
+                      setDrawerTab("recent");
+                      setDrawerOpen(true);
+                    } else {
+                      setDrawerOpen((prev) => !prev);
+                    }
+                  }}
+                  aria-expanded={drawerOpen && activeDrawerTab === "recent"}
+                  className={`flex items-center gap-1 px-2 py-1 rounded-[7px] text-[11px] font-medium transition-colors ${
+                    drawerOpen && activeDrawerTab === "recent"
+                      ? "bg-surface-subtle text-text-primary"
+                      : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
+                  }`}
+                >
+                  <span>Recent</span>
+                  <span className="text-[10px] tabular-nums text-text-muted">
+                    {recentFiles.length}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {drawerOpen && activeDrawerTab === "recent" && recentFiles.length > 0 && (
+              <div className="shrink-0">{renderClearRecentButton()}</div>
+            )}
+          </div>
+
+          {drawerOpen && (
+            <div className="min-h-0 overflow-y-auto px-2 pb-2">
+              {activeDrawerTab === "recent" && recentFiles.length > 0
+                ? renderRecentList()
+                : renderOutlineContent()}
+            </div>
+          )}
+        </div>
+
+        {/* Pinned bottom ProfileBar */}
+        <div className="shrink-0">
+          <ProfileBar
+            profiles={workspace.profiles}
+            activeProfile={workspace.activeProfile}
+            theme={workspace.theme}
+            onSelectTheme={workspace.onSelectTheme}
+            onSwitchProfile={workspace.onSwitchProfile}
+            onCreateProfile={workspace.onCreateProfile}
+            onUpdateProfile={workspace.onUpdateProfile}
+            onDeleteProfile={workspace.onDeleteProfile}
+            onChangeTint={workspace.onChangeTint}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Recent Files — Floating Liquid Glass list */}
@@ -175,48 +423,9 @@ export const Sidebar = memo(function Sidebar({
             <span className="text-[11px] font-medium text-text-muted/70 tracking-normal select-none">
               Recent
             </span>
-            <button
-              onClick={() => {
-                if (confirmClear) {
-                  onClearRecent();
-                  setConfirmClear(false);
-                } else {
-                  setConfirmClear(true);
-                }
-              }}
-              onBlur={() => setConfirmClear(false)}
-              className={`opacity-0 group-hover:opacity-100 text-[10px] transition-opacity px-1.5 py-0.5 rounded-[5px] ${
-                confirmClear
-                  ? "text-red-500 bg-red-500/10 hover:bg-red-500/20"
-                  : "text-text-muted hover:text-red-500 hover:bg-hover-bg"
-              }`}
-              title={confirmClear ? "Click again to confirm" : "Clear all recent files"}
-            >
-              {confirmClear ? "Clear?" : "Clear all"}
-            </button>
+            {renderClearRecentButton()}
           </div>
-          <div className="space-y-0.5">
-            {visibleRecent.map(renderFileItem)}
-
-            {/* Older files, revealed when expanded */}
-            {showAllRecent && hiddenRecentCount > 0 && (
-              <div className="animate-fade-in space-y-0.5">
-                {recentFiles.slice(MAX_VISIBLE_RECENT).map(renderFileItem)}
-              </div>
-            )}
-
-            {/* Toggle: show all / show less */}
-            {hiddenRecentCount > 0 && (
-              <button
-                onClick={() => setShowAllRecent((v) => !v)}
-                className="block w-[calc(100%-1rem)] mx-2 text-left px-2.5 py-1.5 text-[11px] font-medium text-text-muted hover:text-accent hover:bg-hover-bg transition-colors rounded-[8px]"
-              >
-                {showAllRecent
-                  ? "Show less"
-                  : `Show all (${hiddenRecentCount} more)`}
-              </button>
-            )}
-          </div>
+          {renderRecentList()}
         </div>
       )}
 
@@ -229,36 +438,7 @@ export const Sidebar = memo(function Sidebar({
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-2 pb-3">
-        {headings.length === 0 ? (
-          <div className="px-2 pt-4 text-[13px] text-text-muted/50 text-center leading-relaxed">
-            No headings yet
-          </div>
-        ) : (
-          <nav className="space-y-0.5">
-            {headings.map((h, i) => (
-              <button
-                key={`${h.pos}-${i}`}
-                onClick={() => scrollToHeading(h.pos)}
-                className={`w-full text-left px-2.5 py-1.5 rounded-[8px] hover:text-text-primary hover:bg-hover-bg active:bg-active-bg transition-colors active:scale-[0.99] flex items-center ${
-                  h.level === 1
-                    ? "text-[13px] font-semibold text-text-primary"
-                    : h.level === 2
-                      ? "text-[13px] font-medium text-text-secondary"
-                      : "text-text-muted text-[12.5px]"
-                }`}
-                style={{ paddingLeft: `${10 + (h.level - 1) * 12}px` }}
-              >
-                {h.level > 1 && (
-                  <span
-                    aria-hidden="true"
-                    className="w-px h-3.5 bg-border mr-2 shrink-0"
-                  />
-                )}
-                <span className="truncate">{h.text}</span>
-              </button>
-            ))}
-          </nav>
-        )}
+        {renderOutlineContent()}
       </div>
     </div>
   );
