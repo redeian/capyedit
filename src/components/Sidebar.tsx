@@ -1,11 +1,12 @@
 import { memo, useEffect, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { ChevronDown, FileText, Trash2, X } from "lucide-react";
+import { ChevronDown, FileText, RotateCcw, Trash2, X } from "lucide-react";
 import type { RecentFile } from "../hooks/useRecentFiles";
 import type { Theme } from "../hooks/useTheme";
 import type { ProfileTint } from "../lib/diaTint";
 import { stripExtension } from "../lib/fileFormat";
 import type {
+  TrashedNote,
   WorkspaceNote,
   WorkspaceProfile,
   WorkspaceProject,
@@ -45,6 +46,10 @@ export interface SidebarWorkspaceProps {
   onRenameNote: (notePath: string, newName: string) => void | Promise<unknown>;
   onDeleteNote: (notePath: string) => void | Promise<unknown>;
   onMoveNote: (note: WorkspaceNote, targetProjectName: string) => void | Promise<unknown>;
+  trashedNotes?: TrashedNote[];
+  onRestoreTrashedNote?: (note: TrashedNote) => void | Promise<void>;
+  onDeleteTrashedNotePermanently?: (trashNotePath: string) => void | Promise<void>;
+  onEmptyTrash?: () => void | Promise<void>;
 }
 
 export interface SidebarProps {
@@ -86,6 +91,9 @@ export const Sidebar = memo(function Sidebar({
 }: SidebarProps) {
   const [headings, setHeadings] = useState<HeadingItem[]>([]);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [confirmPermDeletePath, setConfirmPermDeletePath] = useState<string | null>(null);
+  const [confirmEmptyTrash, setConfirmEmptyTrash] = useState(false);
   const [showAllRecent, setShowAllRecent] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [drawerTab, setDrawerTab] = useState<"outline" | "recent">("outline");
@@ -106,14 +114,19 @@ export const Sidebar = memo(function Sidebar({
   }, [recentFiles.length]);
 
   useEffect(() => {
-    if (!confirmClear) return;
+    if (!confirmClear && confirmPermDeletePath === null && !confirmEmptyTrash) return;
 
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target;
-      if (target instanceof Element && target.closest("[data-clear-recent-confirm]")) {
+      if (
+        target instanceof Element &&
+        (target.closest("[data-clear-recent-confirm]") || target.closest("[data-trash-confirm]"))
+      ) {
         return;
       }
       setConfirmClear(false);
+      setConfirmPermDeletePath(null);
+      setConfirmEmptyTrash(false);
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -121,6 +134,8 @@ export const Sidebar = memo(function Sidebar({
         e.preventDefault();
         e.stopPropagation();
         setConfirmClear(false);
+        setConfirmPermDeletePath(null);
+        setConfirmEmptyTrash(false);
       }
     };
 
@@ -130,7 +145,7 @@ export const Sidebar = memo(function Sidebar({
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [confirmClear]);
+  }, [confirmClear, confirmPermDeletePath, confirmEmptyTrash]);
 
   const renderFileItem = (file: RecentFile, compact = false) => {
     const isActive = Boolean(currentFilePath && file.path === currentFilePath);
@@ -368,6 +383,139 @@ export const Sidebar = memo(function Sidebar({
             />
           </div>
         </div>
+
+        {/* Collapsible Trash section */}
+        {workspace.onRestoreTrashedNote && (
+          <div className="border-t border-border/60 shrink-0 flex flex-col">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setTrashOpen((prev) => !prev)}
+                aria-expanded={trashOpen}
+                className="flex-1 min-w-0 flex items-center gap-1.5 text-left px-1.5 py-0.5 rounded-[7px] text-[11px] font-medium text-text-muted hover:text-text-primary hover:bg-hover-bg transition-colors cursor-pointer"
+              >
+                <Trash2
+                  size={12}
+                  className={(workspace.trashedNotes?.length ?? 0) > 0 ? "text-danger" : ""}
+                />
+                <span>Trash</span>
+                {(workspace.trashedNotes?.length ?? 0) > 0 && (
+                  <span className="text-[10px] tabular-nums px-1.5 rounded-full bg-danger-soft text-danger font-medium">
+                    {workspace.trashedNotes!.length}
+                  </span>
+                )}
+                <ChevronDown
+                  size={12}
+                  className={`ml-auto transition-transform duration-200 ease-[var(--ease-spring)] ${
+                    trashOpen ? "rotate-0" : "-rotate-90"
+                  }`}
+                />
+              </button>
+
+              {trashOpen &&
+                (workspace.trashedNotes?.length ?? 0) > 0 &&
+                workspace.onEmptyTrash && (
+                  <button
+                    type="button"
+                    data-trash-confirm="true"
+                    onClick={() => {
+                      if (confirmEmptyTrash) {
+                        setConfirmEmptyTrash(false);
+                        void workspace.onEmptyTrash?.();
+                      } else {
+                        setConfirmPermDeletePath(null);
+                        setConfirmEmptyTrash(true);
+                      }
+                    }}
+                    onBlur={() => setConfirmEmptyTrash(false)}
+                    title={confirmEmptyTrash ? "Click again to empty Trash" : "Empty Trash"}
+                    className={
+                      confirmEmptyTrash
+                        ? "btn-danger-confirm animate-confirm-pop px-2 py-0.5 text-[10px] shrink-0"
+                        : "btn-danger-ghost px-2 py-0.5 text-[10.5px] font-medium shrink-0"
+                    }
+                  >
+                    {confirmEmptyTrash ? "Empty?" : "Empty"}
+                  </button>
+                )}
+            </div>
+
+            {trashOpen && (
+              <div className="animate-drawer-in max-h-[168px] overflow-y-auto px-2 pb-2 space-y-0.5">
+                {(workspace.trashedNotes?.length ?? 0) === 0 ? (
+                  <div className="px-2 py-2 text-[11.5px] text-text-muted/60 text-center">
+                    Trash is empty
+                  </div>
+                ) : (
+                  workspace.trashedNotes!.map((note) => {
+                    const isConfirmingPerm = confirmPermDeletePath === note.path;
+                    return (
+                      <div
+                        key={note.path}
+                        className="group flex items-center gap-1.5 px-2 py-1.5 rounded-[9px] hover:bg-hover-bg transition-colors"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <div className="text-[12px] font-medium text-text-primary truncate">
+                            {note.title}
+                          </div>
+                          <div className="text-[10.5px] text-text-muted truncate">
+                            {note.originalProjectName} · {formatDate(note.deletedAt)}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void workspace.onRestoreTrashedNote?.(note)}
+                            aria-label={`Restore ${note.title}`}
+                            title={`Restore to ${note.originalProjectName}`}
+                            className="p-1 rounded-full text-text-muted hover:text-accent hover:bg-accent-soft transition-all duration-150 ease-[var(--ease-spring)] active:scale-90 cursor-pointer"
+                          >
+                            <RotateCcw size={12} />
+                          </button>
+
+                          {workspace.onDeleteTrashedNotePermanently && (
+                            <button
+                              type="button"
+                              data-trash-confirm="true"
+                              onClick={() => {
+                                if (isConfirmingPerm) {
+                                  setConfirmPermDeletePath(null);
+                                  void workspace.onDeleteTrashedNotePermanently?.(note.path);
+                                } else {
+                                  setConfirmEmptyTrash(false);
+                                  setConfirmPermDeletePath(note.path);
+                                }
+                              }}
+                              onBlur={() => setConfirmPermDeletePath(null)}
+                              title={
+                                isConfirmingPerm
+                                  ? "Click again to delete permanently"
+                                  : `Delete ${note.title} permanently`
+                              }
+                              aria-label={
+                                isConfirmingPerm
+                                  ? `Confirm permanent delete ${note.title}`
+                                  : `Delete ${note.title} permanently`
+                              }
+                              className={
+                                isConfirmingPerm
+                                  ? "btn-danger-confirm animate-confirm-pop px-2 py-0.5 text-[10px]"
+                                  : "btn-danger-icon p-1 opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                              }
+                            >
+                              {isConfirmingPerm ? "Delete?" : <Trash2 size={11} />}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Collapsible compact Outline & external Recent drawer */}
         <div

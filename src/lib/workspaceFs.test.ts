@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
+  TRASH_FOLDER_NAME,
   sanitizeEntryName,
   generateUniqueFileName,
   isPathInsideDir,
@@ -15,6 +16,10 @@ import {
   createNoteInProject,
   renameNoteFile,
   deleteNoteFile,
+  trashNoteFile,
+  restoreTrashedNote,
+  permanentlyDeleteTrashedNote,
+  emptyTrashFolder,
   moveNoteToProject,
   readNoteContent,
   writeNoteContent,
@@ -425,6 +430,90 @@ describe("workspaceFs", () => {
       (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {};
       const resolved = await resolveDefaultHomeFolder();
       expect(resolved).toBe("/mock/home/CapyEditHome");
+    });
+  });
+
+  describe("Trash and restore", () => {
+    it("moves trashed notes and referenced assets into Trash, excludes Trash from projects, and restores cleanly", async () => {
+      const driver = createMemoryVirtualFsDriver("test-trash-restore");
+      await loadWorkspace(HOME, driver);
+      await createProjectFolder(HOME, "Work", driver);
+
+      await driver.mkdir(`${HOME}/Work/assets`, { recursive: true });
+      await driver.writeTextFile(`${HOME}/Work/assets/diagram.png`, "png-data");
+      await driver.writeTextFile(
+        `${HOME}/Work/Spec.md`,
+        "# Spec\n\n![Diagram](assets/diagram.png)\n",
+      );
+
+      // Trash Spec.md
+      const trashed = await trashNoteFile(HOME, `${HOME}/Work/Spec.md`, driver);
+      expect(trashed.path).toBe(`${HOME}/${TRASH_FOLDER_NAME}/Spec.md`);
+      expect(trashed.originalProjectName).toBe("Work");
+      expect(trashed.name).toBe("Spec.md");
+      expect(await driver.exists(`${HOME}/Work/Spec.md`)).toBe(false);
+      expect(await driver.exists(trashed.path)).toBe(true);
+      expect(await driver.exists(`${HOME}/${TRASH_FOLDER_NAME}/assets/diagram.png`)).toBe(true);
+
+      // Collisions in Trash get deduplicated while keeping original name
+      await driver.writeTextFile(`${HOME}/Work/Spec.md`, "# Second Spec");
+      const trashed2 = await trashNoteFile(HOME, `${HOME}/Work/Spec.md`, driver);
+      expect(trashed2.trashName).toBe("Spec (2).md");
+      expect(trashed2.name).toBe("Spec.md");
+
+      // Persist metadata & reload: Trash is excluded from projects and trashedNotes are listed
+      const snap1 = await loadWorkspace(HOME, driver);
+      expect(snap1.projects.map((p) => p.name)).not.toContain(TRASH_FOLDER_NAME);
+      snap1.metadata.trashedNotes = [
+        {
+          trashName: trashed.trashName,
+          originalName: trashed.name,
+          originalProjectName: trashed.originalProjectName,
+          deletedAt: trashed.deletedAt,
+        },
+        {
+          trashName: trashed2.trashName,
+          originalName: trashed2.name,
+          originalProjectName: trashed2.originalProjectName,
+          deletedAt: trashed2.deletedAt,
+        },
+      ];
+      await saveWorkspaceMetadata(HOME, snap1.metadata, driver);
+
+      const snap2 = await loadWorkspace(HOME, driver);
+      expect(snap2.trashedNotes).toHaveLength(2);
+      expect(snap2.trashedNotes.every((n) => n.originalProjectName === "Work")).toBe(true);
+
+      // Creating a project named Trash avoids collision cleanly
+      const collidedProj = await createProjectFolder(HOME, "Trash", driver);
+      expect(collidedProj.name).toBe("Trash 2");
+
+      // Delete original Work folder, then restore Spec.md -> recreates Work and restores assets
+      await deleteProjectFolder(HOME, "Work", driver);
+      const restored = await restoreTrashedNote(HOME, trashed, driver);
+      expect(restored.createdProject).toBe(true);
+      expect(restored.note.projectName).toBe("Work");
+      expect(restored.note.path).toBe(`${HOME}/Work/Spec.md`);
+      expect(await driver.exists(`${HOME}/Work/Spec.md`)).toBe(true);
+      expect(await driver.exists(`${HOME}/Work/assets/diagram.png`)).toBe(true);
+      expect(await driver.exists(trashed.path)).toBe(false);
+
+      // Restoring Spec (2).md with existing Work/Spec.md resolves collision cleanly
+      const restored2 = await restoreTrashedNote(HOME, trashed2, driver);
+      expect(restored2.createdProject).toBe(false);
+      expect(restored2.note.name).toBe("Spec (2).md");
+
+      // Permanent delete & empty trash
+      await driver.writeTextFile(`${HOME}/Work/Discard.md`, "gone");
+      const trashed3 = await trashNoteFile(HOME, `${HOME}/Work/Discard.md`, driver);
+      await permanentlyDeleteTrashedNote(HOME, trashed3.path, driver);
+      expect(await driver.exists(trashed3.path)).toBe(false);
+
+      await driver.writeTextFile(`${HOME}/Work/Discard2.md`, "gone2");
+      const trashed4 = await trashNoteFile(HOME, `${HOME}/Work/Discard2.md`, driver);
+      await emptyTrashFolder(HOME, driver);
+      expect(await driver.exists(trashed4.path)).toBe(false);
+      expect(await driver.exists(`${HOME}/${TRASH_FOLDER_NAME}/assets`)).toBe(false);
     });
   });
 });

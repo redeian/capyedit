@@ -4,15 +4,14 @@ interface AnimatedPresenceProps extends React.HTMLAttributes<HTMLElement> {
   open: boolean;
   origin?: string;
   duration?: number;
+  variant?: "pop" | "fade";
 }
 
 /**
  * Apple-style popover presence wrapper.
  *
- * - Enter: scales from 0.92 → 1 with an ease-out-expo curve (snappy, reliable).
- * - Exit: scales from 1 → 0.96 with an ease-in curve.
- * - `origin` sets the transform-origin so the popup appears to zoom from its
- *   trigger location (e.g. "top right" for a dropdown from a top-right button).
+ * - `"pop"` (default): scales from 0.92 → 1 on enter and 1 → 0.96 on exit from `origin`.
+ * - `"fade"`: pure opacity crossfade (used by larger centered panels like Settings).
  *
  * The animation class is applied directly to the child element rather than to
  * an extra wrapper div, so the child's own positioning (fixed/absolute) and
@@ -20,7 +19,7 @@ interface AnimatedPresenceProps extends React.HTMLAttributes<HTMLElement> {
  */
 export const AnimatedPresence = forwardRef<HTMLElement, AnimatedPresenceProps>(
   function AnimatedPresence(
-    { open, origin = "center", duration = 180, className = "", style, children, ...rest },
+    { open, origin = "center", duration = 180, variant = "pop", className = "", style, children, ...rest },
     ref,
   ) {
     const [mounted, setMounted] = useState(open);
@@ -41,7 +40,14 @@ export const AnimatedPresence = forwardRef<HTMLElement, AnimatedPresenceProps>(
     if (!mounted) return null;
 
     const child = Children.only(children) as React.ReactElement<any>;
-    const animatedClass = exiting ? "animate-pop-exit" : "animate-pop-enter";
+    const animatedClass =
+      variant === "fade"
+        ? exiting
+          ? "animate-fade-exit"
+          : "animate-fade-enter"
+        : exiting
+          ? "animate-pop-exit"
+          : "animate-pop-enter";
 
     return cloneElement(child, {
       ref: (node: any) => {
@@ -60,7 +66,10 @@ export const AnimatedPresence = forwardRef<HTMLElement, AnimatedPresenceProps>(
         }
       },
       className: [animatedClass, className, child.props.className].filter(Boolean).join(" "),
-      style: { ...child.props.style, ...style, transformOrigin: origin },
+      style:
+        variant === "fade"
+          ? { ...child.props.style, ...style }
+          : { ...child.props.style, ...style, transformOrigin: origin },
       ...rest,
     });
   },

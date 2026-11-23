@@ -10,24 +10,30 @@ import {
   createNoteInProject,
   createProjectFolder,
   DEFAULT_PROJECT_NAME,
-  deleteNoteFile,
   deleteProjectFolder,
+  emptyTrashFolder,
   getDefaultFsDriver,
   joinPath,
   loadWorkspace,
   moveNoteToProject,
+  permanentlyDeleteTrashedNote,
   readNoteContent,
   renameNoteFile,
   renameProjectFolder,
   resolveDefaultHomeFolder,
+  restoreTrashedNote,
   saveWorkspaceMetadata,
   stripMdExtension,
+  trashNoteFile,
   writeNoteContent,
   type CreatedNoteResult,
   type FsDriver,
   type MoveNoteResult,
   type RenameNoteResult,
   type RenameProjectResult,
+  type RestoreNoteResult,
+  type TrashedNote,
+  type TrashedNoteMeta,
   type WorkspaceMetadata,
   type WorkspaceNote,
   type WorkspaceProfile,
@@ -69,6 +75,7 @@ export interface UseWorkspaceResult {
   collapsedProjects: string[];
   projects: WorkspaceProject[];
   visibleProjects: WorkspaceProject[];
+  trashedNotes: TrashedNote[];
   totalProjectCount: number;
   totalNoteCount: number;
   refreshWorkspace: (options?: { silent?: boolean }) => Promise<void>;
@@ -84,7 +91,10 @@ export interface UseWorkspaceResult {
   deleteProject: (projectName: string) => Promise<void>;
   createNote: (projectName?: string, options?: CreateNoteOptions) => Promise<CreatedNoteResult>;
   renameNote: (notePath: string, newRawName: string) => Promise<RenameNoteResult>;
-  deleteNote: (notePath: string) => Promise<void>;
+  deleteNote: (notePath: string) => Promise<TrashedNote | null>;
+  restoreNote: (trashNotePath: string) => Promise<RestoreNoteResult>;
+  permanentlyDeleteNote: (trashNotePath: string) => Promise<void>;
+  emptyTrash: () => Promise<void>;
   moveNote: (notePath: string, targetProjectName: string) => Promise<MoveNoteResult>;
   readNote: (notePath: string) => Promise<string>;
   writeNote: (notePath: string, content: string) => Promise<void>;
@@ -109,6 +119,15 @@ function normalizeComparablePath(rawPath: string): string {
 
 function sortNotes(notes: WorkspaceNote[]): WorkspaceNote[] {
   return [...notes].sort(compareNotesByName);
+}
+
+function toTrashedMetaList(notes: TrashedNote[]): TrashedNoteMeta[] {
+  return notes.map((item) => ({
+    trashName: item.trashName,
+    originalName: item.name,
+    originalProjectName: item.originalProjectName,
+    deletedAt: item.deletedAt,
+  }));
 }
 
 function sortProjects(projects: WorkspaceProject[]): WorkspaceProject[] {
@@ -177,10 +196,12 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
   const [error, setError] = useState<string | null>(null);
   const [metadata, setMetadata] = useState<WorkspaceMetadata | null>(null);
   const [projects, setProjects] = useState<WorkspaceProject[]>([]);
+  const [trashedNotes, setTrashedNotes] = useState<TrashedNote[]>([]);
 
   const homePathRef = useRef<string | null>(null);
   const metadataRef = useRef<WorkspaceMetadata | null>(null);
   const projectsRef = useRef<WorkspaceProject[]>([]);
+  const trashedNotesRef = useRef<TrashedNote[]>([]);
   const mountedRef = useRef<boolean>(true);
   const loadIdRef = useRef<number>(0);
   const latestNonSilentLoadIdRef = useRef<number>(0);
@@ -214,6 +235,16 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
       const next = updater(projectsRef.current);
       projectsRef.current = next;
       setProjects(next);
+      return next;
+    },
+    [],
+  );
+
+  const commitTrashedNotes = useCallback(
+    (updater: (prev: TrashedNote[]) => TrashedNote[]): TrashedNote[] => {
+      const next = updater(trashedNotesRef.current);
+      trashedNotesRef.current = next;
+      setTrashedNotes(next);
       return next;
     },
     [],
@@ -318,10 +349,12 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
         homePathRef.current = snapshot.homePath;
         metadataRef.current = nextMetadata;
         projectsRef.current = snapshot.projects;
+        trashedNotesRef.current = snapshot.trashedNotes;
 
         setHomePath(snapshot.homePath);
         setMetadata(nextMetadata);
         setProjects(snapshot.projects);
+        setTrashedNotes(snapshot.trashedNotes);
         setError(null);
       } catch (err) {
         if (!mountedRef.current || loadId !== loadIdRef.current) return;
@@ -333,8 +366,10 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
           }
           metadataRef.current = null;
           projectsRef.current = [];
+          trashedNotesRef.current = [];
           setMetadata(null);
           setProjects([]);
+          setTrashedNotes([]);
         }
       } finally {
         if (!silent) {
@@ -893,14 +928,14 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
   );
 
   const deleteNote = useCallback(
-    async (notePath: string): Promise<void> => {
+    async (notePath: string): Promise<TrashedNote | null> => {
       const opHomePath = homePathRef.current;
       if (!opHomePath) {
         throw new Error("Workspace is not initialized");
       }
 
-      await deleteNoteFile(opHomePath, notePath, driver);
-      if (!mountedRef.current || homePathRef.current !== opHomePath) return;
+      const trashed = await trashNoteFile(opHomePath, notePath, driver);
+      if (!mountedRef.current || homePathRef.current !== opHomePath) return null;
 
       loadIdRef.current += 1;
       const targetPath = normalizeComparablePath(notePath);
@@ -910,9 +945,141 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
           notes: proj.notes.filter((n) => normalizeComparablePath(n.path) !== targetPath),
         })),
       );
+
+      const nextTrashed = commitTrashedNotes((prev) => [trashed, ...prev]);
+      const nextMeta = commitMetadata((prev) => ({
+        ...prev,
+        trashedNotes: toTrashedMetaList(nextTrashed),
+      }));
+      await saveMetadataImmediate(opHomePath, nextMeta);
+
+      return trashed;
     },
-    [commitProjects, driver],
+    [commitMetadata, commitProjects, commitTrashedNotes, driver, saveMetadataImmediate],
   );
+
+  const restoreNote = useCallback(
+    async (trashNotePath: string): Promise<RestoreNoteResult> => {
+      const opHomePath = homePathRef.current;
+      if (!opHomePath) {
+        throw new Error("Workspace is not initialized");
+      }
+
+      const normalizedTrash = normalizeComparablePath(trashNotePath);
+      const existingEntry = trashedNotesRef.current.find(
+        (n) => normalizeComparablePath(n.path) === normalizedTrash,
+      );
+      const fallbackName = trashNotePath.split(/[\\/]/).pop() || "Untitled.md";
+      const target = existingEntry ?? {
+        path: trashNotePath,
+        name: fallbackName,
+        originalProjectName: DEFAULT_PROJECT_NAME,
+      };
+
+      const result = await restoreTrashedNote(opHomePath, target, driver);
+      if (!mountedRef.current || homePathRef.current !== opHomePath) return result;
+
+      loadIdRef.current += 1;
+      const nextTrashed = commitTrashedNotes((prev) =>
+        prev.filter((n) => normalizeComparablePath(n.path) !== normalizedTrash),
+      );
+
+      commitProjects((prev) => {
+        const hasProject = prev.some((p) => p.name === result.note.projectName);
+        if (hasProject) {
+          return prev.map((proj) =>
+            proj.name === result.note.projectName
+              ? { ...proj, notes: sortNotes([...proj.notes, result.note]) }
+              : proj,
+          );
+        }
+        return sortProjects([
+          ...prev,
+          {
+            name: result.note.projectName,
+            path: joinPath(opHomePath, result.note.projectName),
+            notes: [result.note],
+          },
+        ]);
+      });
+
+      const nextMeta = commitMetadata((prev) => {
+        const owned = prev.profiles.some((p) =>
+          p.projectNames.includes(result.note.projectName),
+        );
+        const profiles = owned
+          ? prev.profiles
+          : prev.profiles.map((p) =>
+              p.id === prev.activeProfileId
+                ? { ...p, projectNames: [...p.projectNames, result.note.projectName] }
+                : p,
+            );
+        const next: WorkspaceMetadata = {
+          ...prev,
+          profiles,
+          activeProjectName: owned ? prev.activeProjectName : result.note.projectName,
+        };
+        if (nextTrashed.length > 0) {
+          next.trashedNotes = toTrashedMetaList(nextTrashed);
+        } else {
+          delete next.trashedNotes;
+        }
+        return next;
+      });
+      await saveMetadataImmediate(opHomePath, nextMeta);
+
+      return result;
+    },
+    [commitMetadata, commitProjects, commitTrashedNotes, driver, saveMetadataImmediate],
+  );
+
+  const permanentlyDeleteNote = useCallback(
+    async (trashNotePath: string): Promise<void> => {
+      const opHomePath = homePathRef.current;
+      if (!opHomePath) {
+        throw new Error("Workspace is not initialized");
+      }
+
+      await permanentlyDeleteTrashedNote(opHomePath, trashNotePath, driver);
+      if (!mountedRef.current || homePathRef.current !== opHomePath) return;
+
+      loadIdRef.current += 1;
+      const normalizedTrash = normalizeComparablePath(trashNotePath);
+      const nextTrashed = commitTrashedNotes((prev) =>
+        prev.filter((n) => normalizeComparablePath(n.path) !== normalizedTrash),
+      );
+      const nextMeta = commitMetadata((prev) => {
+        const next = { ...prev };
+        if (nextTrashed.length > 0) {
+          next.trashedNotes = toTrashedMetaList(nextTrashed);
+        } else {
+          delete next.trashedNotes;
+        }
+        return next;
+      });
+      await saveMetadataImmediate(opHomePath, nextMeta);
+    },
+    [commitMetadata, commitTrashedNotes, driver, saveMetadataImmediate],
+  );
+
+  const emptyTrash = useCallback(async (): Promise<void> => {
+    const opHomePath = homePathRef.current;
+    if (!opHomePath) {
+      throw new Error("Workspace is not initialized");
+    }
+
+    await emptyTrashFolder(opHomePath, driver);
+    if (!mountedRef.current || homePathRef.current !== opHomePath) return;
+
+    loadIdRef.current += 1;
+    commitTrashedNotes(() => []);
+    const nextMeta = commitMetadata((prev) => {
+      const next = { ...prev };
+      delete next.trashedNotes;
+      return next;
+    });
+    await saveMetadataImmediate(opHomePath, nextMeta);
+  }, [commitMetadata, commitTrashedNotes, driver, saveMetadataImmediate]);
 
   const moveNote = useCallback(
     async (notePath: string, targetProjectName: string): Promise<MoveNoteResult> => {
@@ -1047,6 +1214,7 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
     collapsedProjects,
     projects,
     visibleProjects,
+    trashedNotes,
     totalProjectCount,
     totalNoteCount,
     refreshWorkspace,
@@ -1063,6 +1231,9 @@ export function useWorkspace(options: UseWorkspaceOptions = {}): UseWorkspaceRes
     createNote,
     renameNote,
     deleteNote,
+    restoreNote,
+    permanentlyDeleteNote,
+    emptyTrash,
     moveNote,
     readNote,
     writeNote,

@@ -363,7 +363,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
     "px-3 py-2 rounded-lg bg-hover-bg text-text-muted hover:bg-active-bg hover:text-text-primary text-sm font-medium transition-colors flex items-center justify-center gap-1.5 active:scale-[0.97]";
 
   return (
-    <AnimatedPresence open={open} origin="center">
+    <AnimatedPresence open={open} variant="fade">
       <div
         className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 backdrop-blur-sm p-4"
         onClick={onClose}

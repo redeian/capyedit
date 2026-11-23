@@ -788,6 +788,33 @@ a:active {
   pointer-events: none;
 }
 
+@keyframes fade-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.animate-fade-enter {
+  animation: fade-enter 180ms ease-out both;
+}
+
+.animate-fade-exit {
+  animation: fade-exit 150ms ease-in both;
+  pointer-events: none;
+}
+
 /* ── Right-side panel slide animations (Hermes chat) ── */
 
 @keyframes panel-slide-in {
@@ -1195,7 +1222,9 @@ a:active {
   .btn-danger-subtle,
   .btn-danger-confirm,
   .animate-pop-enter,
-  .animate-pop-exit {
+  .animate-pop-exit,
+  .animate-fade-enter,
+  .animate-fade-exit {
     animation: none !important;
     transition: none !important;
   }

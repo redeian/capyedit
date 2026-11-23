@@ -38,18 +38,44 @@ export interface WorkspaceProfile {
   projectNames: string[];
 }
 
+export const TRASH_FOLDER_NAME = "Trash";
+
+export interface TrashedNoteMeta {
+  trashName: string;
+  originalName: string;
+  originalProjectName: string;
+  deletedAt: number;
+}
+
+export interface TrashedNote {
+  path: string;
+  trashName: string;
+  name: string;
+  title: string;
+  originalProjectName: string;
+  deletedAt: number;
+}
+
+export interface RestoreNoteResult {
+  note: WorkspaceNote;
+  createdProject: boolean;
+  trashPath: string;
+}
+
 export interface WorkspaceMetadata {
   version: 1;
   activeProfileId: string;
   activeProjectName: string;
   collapsedProjects: string[];
   profiles: WorkspaceProfile[];
+  trashedNotes?: TrashedNoteMeta[];
 }
 
 export interface WorkspaceSnapshot {
   homePath: string;
   metadata: WorkspaceMetadata;
   projects: WorkspaceProject[];
+  trashedNotes: TrashedNote[];
 }
 
 export interface MoveNoteResult {
@@ -688,7 +714,8 @@ function validateProjectDir(homePath: string, projectName: string): {
     projectName === ".." ||
     projectName.startsWith(".") ||
     projectName.includes("/") ||
-    projectName.includes("\\")
+    projectName.includes("\\") ||
+    projectName.toLowerCase() === TRASH_FOLDER_NAME.toLowerCase()
   ) {
     throw new Error(`Invalid project name: "${projectName}"`);
   }
@@ -720,6 +747,38 @@ function createDefaultMetadata(discoveredFolders: string[]): WorkspaceMetadata {
     collapsedProjects: [],
     profiles: [profile],
   };
+}
+
+function normalizeTrashedNotesMeta(rawList: unknown): TrashedNoteMeta[] {
+  const trashedNotes: TrashedNoteMeta[] = [];
+  const seenTrashNames = new Set<string>();
+  if (!Array.isArray(rawList)) return trashedNotes;
+
+  for (const item of rawList) {
+    if (!item || typeof item !== "object") continue;
+    const entry = item as Partial<TrashedNoteMeta>;
+    if (typeof entry.trashName !== "string" || !entry.trashName.trim()) continue;
+    if (seenTrashNames.has(entry.trashName)) continue;
+    seenTrashNames.add(entry.trashName);
+    trashedNotes.push({
+      trashName: entry.trashName,
+      originalName:
+        typeof entry.originalName === "string" && entry.originalName.trim()
+          ? entry.originalName
+          : entry.trashName,
+      originalProjectName:
+        typeof entry.originalProjectName === "string" &&
+        entry.originalProjectName.trim() &&
+        entry.originalProjectName.toLowerCase() !== TRASH_FOLDER_NAME.toLowerCase()
+          ? entry.originalProjectName
+          : DEFAULT_PROJECT_NAME,
+      deletedAt:
+        typeof entry.deletedAt === "number" && Number.isFinite(entry.deletedAt)
+          ? entry.deletedAt
+          : 0,
+    });
+  }
+  return trashedNotes;
 }
 
 function reconcileMetadata(
@@ -808,12 +867,15 @@ function reconcileMetadata(
       ? parsed.activeProjectName
       : activeProfile.projectNames[0] ?? "";
 
+  const trashedNotes = normalizeTrashedNotesMeta(parsed.trashedNotes);
+
   const normalized: WorkspaceMetadata = {
     version: 1,
     activeProfileId: activeProfile.id,
     activeProjectName: candidateActiveProject,
     collapsedProjects,
     profiles,
+    ...(trashedNotes.length > 0 ? { trashedNotes } : {}),
   };
 
   const changed = JSON.stringify(raw) !== JSON.stringify(normalized);
@@ -877,6 +939,7 @@ export async function saveWorkspaceMetadata(
     await driver.mkdir(normalizedHome, { recursive: true });
   }
 
+  const trashedNotes = normalizeTrashedNotesMeta(metadata.trashedNotes);
   const normalized: WorkspaceMetadata = {
     version: 1,
     activeProfileId: metadata.activeProfileId,
@@ -889,12 +952,66 @@ export async function saveWorkspaceMetadata(
       tint: normalizeTint(p.tint),
       projectNames: Array.from(new Set(p.projectNames)),
     })),
+    ...(trashedNotes.length > 0 ? { trashedNotes } : {}),
   };
 
   await driver.writeTextFile(
     joinPath(normalizedHome, METADATA_FILENAME),
     JSON.stringify(normalized, null, 2),
   );
+}
+
+async function scanTrashNotes(
+  homePath: string,
+  metaEntries: TrashedNoteMeta[] | undefined,
+  driver: FsDriver,
+): Promise<{ trashedNotes: TrashedNote[]; metaChanged: boolean; prunedMeta: TrashedNoteMeta[] }> {
+  const trashDir = joinPath(homePath, TRASH_FOLDER_NAME);
+  if (!(await driver.exists(trashDir))) {
+    const hadMeta = (metaEntries?.length ?? 0) > 0;
+    return { trashedNotes: [], metaChanged: hadMeta, prunedMeta: [] };
+  }
+
+  const entries = await driver.readDir(trashDir);
+  const fileEntries = entries.filter(isNoteFile);
+  const metaByName = new Map<string, TrashedNoteMeta>();
+  for (const m of metaEntries ?? []) {
+    metaByName.set(m.trashName, m);
+  }
+
+  const trashedNotes = await Promise.all(
+    fileEntries.map(async (entry) => {
+      const notePath = joinPath(trashDir, entry.name);
+      const existing = metaByName.get(entry.name);
+      let deletedAt = existing?.deletedAt ?? 0;
+      if (!deletedAt) {
+        try {
+          const info = await driver.stat(notePath);
+          deletedAt = info.mtimeMs ?? 0;
+        } catch {
+          deletedAt = 0;
+        }
+      }
+      const originalName = existing?.originalName || entry.name;
+      const originalProjectName = existing?.originalProjectName || DEFAULT_PROJECT_NAME;
+      return {
+        path: notePath,
+        trashName: entry.name,
+        name: originalName,
+        title: stripMdExtension(originalName),
+        originalProjectName,
+        deletedAt,
+      };
+    }),
+  );
+
+  trashedNotes.sort((a, b) => b.deletedAt - a.deletedAt || compareNotesByName(a, b));
+
+  const onDiskSet = new Set(fileEntries.map((e) => e.name));
+  const prunedMeta = (metaEntries ?? []).filter((m) => onDiskSet.has(m.trashName));
+  const metaChanged = prunedMeta.length !== (metaEntries?.length ?? 0);
+
+  return { trashedNotes, metaChanged, prunedMeta };
 }
 
 /**
@@ -915,7 +1032,12 @@ export async function loadWorkspace(
 
   let rootEntries = await driver.readDir(normalizedHome);
   let discoveredFolders = rootEntries
-    .filter((entry) => entry.isDirectory && !entry.name.startsWith("."))
+    .filter(
+      (entry) =>
+        entry.isDirectory &&
+        !entry.name.startsWith(".") &&
+        entry.name.toLowerCase() !== TRASH_FOLDER_NAME.toLowerCase(),
+    )
     .map((entry) => entry.name)
     .sort((a, b) => a.localeCompare(b));
 
@@ -942,6 +1064,16 @@ export async function loadWorkspace(
   }
 
   const { metadata, changed } = reconcileMetadata(rawMetadata, discoveredFolders);
+  const trashScan = await scanTrashNotes(normalizedHome, metadata.trashedNotes, driver);
+  if (trashScan.metaChanged) {
+    if (trashScan.prunedMeta.length > 0) {
+      metadata.trashedNotes = trashScan.prunedMeta;
+    } else {
+      delete metadata.trashedNotes;
+    }
+    metaDirty = true;
+  }
+
   if (metaDirty || changed) {
     await saveWorkspaceMetadata(normalizedHome, metadata, driver);
   }
@@ -962,6 +1094,7 @@ export async function loadWorkspace(
     homePath: normalizedHome,
     metadata,
     projects,
+    trashedNotes: trashScan.trashedNotes,
   };
 }
 
@@ -977,7 +1110,7 @@ export async function createProjectFolder(
   }
 
   const entries = await driver.readDir(normalizedHome);
-  const existingNames = entries.map((e) => e.name);
+  const existingNames = [...entries.map((e) => e.name), TRASH_FOLDER_NAME];
   const sanitized = sanitizeEntryName(rawName, "Untitled Project");
   const uniqueName = resolveUniqueEntryName(existingNames, sanitized, "", "space");
 
@@ -1016,9 +1149,12 @@ export async function renameProjectFolder(
   let newName = sanitized;
   if (sanitized.toLowerCase() !== oldName.toLowerCase()) {
     const entries = await driver.readDir(normalizedHome);
-    const otherNames = entries
-      .map((e) => e.name)
-      .filter((name) => name.toLowerCase() !== oldName.toLowerCase());
+    const otherNames = [
+      ...entries
+        .map((e) => e.name)
+        .filter((name) => name.toLowerCase() !== oldName.toLowerCase()),
+      TRASH_FOLDER_NAME,
+    ];
     newName = resolveUniqueEntryName(otherNames, sanitized, "", "space");
   }
 
@@ -1189,6 +1325,45 @@ export async function deleteNoteFile(
   await driver.remove(normalizedNotePath);
 }
 
+async function copyNoteReferencedAssets(
+  sourceDir: string,
+  targetDir: string,
+  markdownContent: string,
+  driver: FsDriver,
+): Promise<void> {
+  const assetRefs = extractReferencedAssets(markdownContent);
+  if (assetRefs.length === 0) return;
+
+  const sourceAssetsDir = joinPath(sourceDir, "assets");
+  const targetAssetsDir = joinPath(targetDir, "assets");
+  let targetAssetsEnsured = false;
+
+  for (const ref of assetRefs) {
+    const srcAssetPath = joinPath(sourceDir, ref);
+    const dstAssetPath = joinPath(targetDir, ref);
+    if (
+      !isPathInsideDir(srcAssetPath, sourceAssetsDir) ||
+      !isPathInsideDir(dstAssetPath, targetAssetsDir)
+    ) {
+      continue;
+    }
+    if (!(await driver.exists(srcAssetPath))) {
+      continue;
+    }
+    if (!targetAssetsEnsured && !(await driver.exists(targetAssetsDir))) {
+      await driver.mkdir(targetAssetsDir, { recursive: true });
+      targetAssetsEnsured = true;
+    }
+    const dstParent = dirName(dstAssetPath);
+    if (!(await driver.exists(dstParent))) {
+      await driver.mkdir(dstParent, { recursive: true });
+    }
+    if (!(await driver.exists(dstAssetPath))) {
+      await driver.copyFile(srcAssetPath, dstAssetPath);
+    }
+  }
+}
+
 /**
  * Move a note to `targetProjectName`, resolving filename collisions with `(2)` suffixes
  * and safely copying any referenced `assets/...` files to the target project.
@@ -1238,37 +1413,7 @@ export async function moveNoteToProject(
 
   // Copy referenced assets safely (leaving source assets intact for sibling notes)
   const content = await driver.readTextFile(normalizedSourcePath);
-  const assetRefs = extractReferencedAssets(content);
-  if (assetRefs.length > 0) {
-    const sourceAssetsDir = joinPath(sourceProjectDir, "assets");
-    const targetAssetsDir = joinPath(targetProjectDir, "assets");
-    let targetAssetsEnsured = false;
-
-    for (const ref of assetRefs) {
-      const srcAssetPath = joinPath(sourceProjectDir, ref);
-      const dstAssetPath = joinPath(targetProjectDir, ref);
-      if (
-        !isPathInsideDir(srcAssetPath, sourceAssetsDir) ||
-        !isPathInsideDir(dstAssetPath, targetAssetsDir)
-      ) {
-        continue;
-      }
-      if (!(await driver.exists(srcAssetPath))) {
-        continue;
-      }
-      if (!targetAssetsEnsured && !(await driver.exists(targetAssetsDir))) {
-        await driver.mkdir(targetAssetsDir, { recursive: true });
-        targetAssetsEnsured = true;
-      }
-      const dstParent = dirName(dstAssetPath);
-      if (!(await driver.exists(dstParent))) {
-        await driver.mkdir(dstParent, { recursive: true });
-      }
-      if (!(await driver.exists(dstAssetPath))) {
-        await driver.copyFile(srcAssetPath, dstAssetPath);
-      }
-    }
-  }
+  await copyNoteReferencedAssets(sourceProjectDir, targetProjectDir, content, driver);
 
   await driver.rename(normalizedSourcePath, newPath);
   return {
@@ -1278,6 +1423,186 @@ export async function moveNoteToProject(
     sourceProject,
     targetProject: targetProjectName,
   };
+}
+
+/** Move a workspace note and its referenced assets into `<homePath>/Trash`. */
+export async function trashNoteFile(
+  homePath: string,
+  notePath: string,
+  driver: FsDriver = getDefaultFsDriver(),
+): Promise<TrashedNote> {
+  const normalizedHome = normalizePath(homePath);
+  const normalizedSourcePath = normalizePath(notePath);
+  if (!isPathInsideDir(normalizedSourcePath, normalizedHome)) {
+    throw new Error(`Refusing to trash note outside workspace home: "${notePath}"`);
+  }
+  if (baseName(normalizedSourcePath) === METADATA_FILENAME) {
+    throw new Error("Refusing to trash workspace metadata file");
+  }
+  if (!(await driver.exists(normalizedSourcePath))) {
+    throw new Error(`Note does not exist: "${notePath}"`);
+  }
+
+  const info = await driver.stat(normalizedSourcePath);
+  if (info.isDirectory) {
+    throw new Error(`Refusing to trash directory as note: "${notePath}"`);
+  }
+
+  const sourceProjectDir = dirName(normalizedSourcePath);
+  const originalProjectName = baseName(sourceProjectDir);
+  if (
+    !isPathInsideDir(sourceProjectDir, normalizedHome) ||
+    dirName(sourceProjectDir) !== normalizedHome ||
+    originalProjectName.toLowerCase() === TRASH_FOLDER_NAME.toLowerCase()
+  ) {
+    throw new Error(`Note must reside directly inside a project folder: "${notePath}"`);
+  }
+
+  const trashDir = joinPath(normalizedHome, TRASH_FOLDER_NAME);
+  if (!(await driver.exists(trashDir))) {
+    await driver.mkdir(trashDir, { recursive: true });
+  }
+
+  const originalName = baseName(normalizedSourcePath);
+  const trashEntries = await driver.readDir(trashDir);
+  const trashName = generateUniqueFileName(
+    trashEntries.map((e) => e.name),
+    originalName,
+    "paren",
+  );
+  const trashPath = joinPath(trashDir, trashName);
+  if (!isPathInsideDir(trashPath, trashDir)) {
+    throw new Error(`Destination trash path escapes Trash directory: "${trashPath}"`);
+  }
+
+  const content = await driver.readTextFile(normalizedSourcePath);
+  await copyNoteReferencedAssets(sourceProjectDir, trashDir, content, driver);
+  await driver.rename(normalizedSourcePath, trashPath);
+
+  const deletedAt = Date.now();
+  return {
+    path: trashPath,
+    trashName,
+    name: originalName,
+    title: stripMdExtension(originalName),
+    originalProjectName,
+    deletedAt,
+  };
+}
+
+/** Restore a trashed note (and referenced assets) back into its original project folder. */
+export async function restoreTrashedNote(
+  homePath: string,
+  trashed: Pick<TrashedNote, "path" | "name" | "originalProjectName">,
+  driver: FsDriver = getDefaultFsDriver(),
+): Promise<RestoreNoteResult> {
+  const normalizedHome = normalizePath(homePath);
+  const trashDir = joinPath(normalizedHome, TRASH_FOLDER_NAME);
+  const normalizedTrashPath = normalizePath(trashed.path);
+  if (!isPathInsideDir(normalizedTrashPath, trashDir) || dirName(normalizedTrashPath) !== trashDir) {
+    throw new Error(`Refusing to restore note outside Trash: "${trashed.path}"`);
+  }
+  if (!(await driver.exists(normalizedTrashPath))) {
+    throw new Error(`Trashed note does not exist: "${trashed.path}"`);
+  }
+
+  const requestedProject = (trashed.originalProjectName || DEFAULT_PROJECT_NAME).trim();
+  const targetProjectName =
+    !requestedProject || requestedProject.toLowerCase() === TRASH_FOLDER_NAME.toLowerCase()
+      ? DEFAULT_PROJECT_NAME
+      : requestedProject;
+
+  const { projectDir: targetProjectDir } = validateProjectDir(normalizedHome, targetProjectName);
+  let createdProject = false;
+  if (!(await driver.exists(targetProjectDir))) {
+    await driver.mkdir(targetProjectDir, { recursive: true });
+    createdProject = true;
+  }
+
+  const targetEntries = await driver.readDir(targetProjectDir);
+  const desiredName = trashed.name || baseName(normalizedTrashPath);
+  const restoredName = generateUniqueFileName(
+    targetEntries.map((e) => e.name),
+    desiredName,
+    "paren",
+  );
+  const restoredPath = joinPath(targetProjectDir, restoredName);
+  if (!isPathInsideDir(restoredPath, targetProjectDir)) {
+    throw new Error(`Restored note path escapes target project: "${restoredPath}"`);
+  }
+
+  const content = await driver.readTextFile(normalizedTrashPath);
+  await copyNoteReferencedAssets(trashDir, targetProjectDir, content, driver);
+  await driver.rename(normalizedTrashPath, restoredPath);
+
+  let updatedAt = Date.now();
+  try {
+    const info = await driver.stat(restoredPath);
+    if (info.mtimeMs) updatedAt = info.mtimeMs;
+  } catch {
+    // Fallback to Date.now()
+  }
+
+  return {
+    note: {
+      path: restoredPath,
+      name: restoredName,
+      title: stripMdExtension(restoredName),
+      projectName: targetProjectName,
+      updatedAt,
+    },
+    createdProject,
+    trashPath: normalizedTrashPath,
+  };
+}
+
+/** Permanently delete a single note file from `<homePath>/Trash`. */
+export async function permanentlyDeleteTrashedNote(
+  homePath: string,
+  trashNotePath: string,
+  driver: FsDriver = getDefaultFsDriver(),
+): Promise<void> {
+  const normalizedHome = normalizePath(homePath);
+  const trashDir = joinPath(normalizedHome, TRASH_FOLDER_NAME);
+  const normalizedTarget = normalizePath(trashNotePath);
+  if (!isPathInsideDir(normalizedTarget, trashDir) || dirName(normalizedTarget) !== trashDir) {
+    throw new Error(`Refusing to permanently delete path outside Trash: "${trashNotePath}"`);
+  }
+  if (!(await driver.exists(normalizedTarget))) {
+    return;
+  }
+  const info = await driver.stat(normalizedTarget);
+  if (info.isDirectory) {
+    throw new Error(`Refusing to delete directory as note: "${trashNotePath}"`);
+  }
+  await driver.remove(normalizedTarget);
+}
+
+/** Permanently remove all trashed notes (and trashed asset copies) inside `<homePath>/Trash`. */
+export async function emptyTrashFolder(
+  homePath: string,
+  driver: FsDriver = getDefaultFsDriver(),
+): Promise<void> {
+  const normalizedHome = normalizePath(homePath);
+  const trashDir = joinPath(normalizedHome, TRASH_FOLDER_NAME);
+  if (!(await driver.exists(trashDir))) {
+    return;
+  }
+
+  const entries = await driver.readDir(trashDir);
+  for (const entry of entries) {
+    const entryPath = joinPath(trashDir, entry.name);
+    if (!isPathInsideDir(entryPath, trashDir)) continue;
+    if (entry.isDirectory) {
+      if (entry.name === "assets") {
+        await driver.remove(entryPath, { recursive: true });
+      }
+      continue;
+    }
+    if (isNoteFile(entry)) {
+      await driver.remove(entryPath);
+    }
+  }
 }
 
 /** Read note Markdown content from disk or virtual storage. */

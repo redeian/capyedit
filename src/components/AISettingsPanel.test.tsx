@@ -312,4 +312,12 @@ describe("AISettingsPanel General section", () => {
       expect(screen.getByRole("button", { name: /General/i })).toBeInTheDocument();
     }
   });
+
+  it("uses fade animation instead of zoom when opening", () => {
+    render(<AISettingsPanel {...baseProps} initialCategory="general" />);
+    const dialog = screen.getByRole("dialog", { name: "Settings" });
+    const backdrop = dialog.parentElement as HTMLElement;
+    expect(backdrop.className).toContain("animate-fade-enter");
+    expect(backdrop.className).not.toContain("animate-pop-enter");
+  });
 });

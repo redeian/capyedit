@@ -937,4 +937,76 @@ describe("useWorkspace", () => {
       "Gamma.md",
     ]);
   });
+
+  it("moves deleted notes to Trash, restores them into original or recreated projects, permanently deletes, and empties Trash", async () => {
+    const driver = createMemoryVirtualFsDriver("test-workspace-trash-hook");
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver }),
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let notePath = "";
+    await act(async () => {
+      await result.current.createProject("Ideas");
+      const created = await result.current.createNote("Ideas", {
+        baseName: "Brainstorm",
+        content: "# Great Idea",
+      });
+      notePath = created.path;
+    });
+
+    // Delete moves note to Trash folder instead of unlinking permanently
+    await act(async () => {
+      await result.current.deleteNote(notePath);
+    });
+
+    expect(await driver.exists(notePath)).toBe(false);
+    expect(result.current.trashedNotes).toHaveLength(1);
+    const trashed = result.current.trashedNotes[0];
+    expect(trashed.path).toBe("/CapyEditHome/Trash/Brainstorm.md");
+    expect(trashed.originalProjectName).toBe("Ideas");
+    expect(await driver.exists(trashed.path)).toBe(true);
+
+    // Delete original Ideas project, then restore Brainstorm -> recreates Ideas cleanly
+    await act(async () => {
+      await result.current.deleteProject("Ideas");
+    });
+    expect(result.current.projects.map((p) => p.name)).not.toContain("Ideas");
+
+    await act(async () => {
+      const restored = await result.current.restoreNote(trashed.path);
+      expect(restored.createdProject).toBe(true);
+    });
+
+    expect(result.current.trashedNotes).toHaveLength(0);
+    const ideas = result.current.visibleProjects.find((p) => p.name === "Ideas");
+    expect(ideas?.notes.map((n) => n.name)).toContain("Brainstorm.md");
+    expect(await driver.exists("/CapyEditHome/Ideas/Brainstorm.md")).toBe(true);
+
+    // Trash two notes, permanently delete one, empty the other
+    let n1Path = "";
+    let n2Path = "";
+    await act(async () => {
+      n1Path = "/CapyEditHome/Ideas/Brainstorm.md";
+      const second = await result.current.createNote("Ideas", { baseName: "Second" });
+      n2Path = second.path;
+      await result.current.deleteNote(n1Path);
+      await result.current.deleteNote(n2Path);
+    });
+    expect(result.current.trashedNotes).toHaveLength(2);
+
+    const firstTrashPath = result.current.trashedNotes[0].path;
+    await act(async () => {
+      await result.current.permanentlyDeleteNote(firstTrashPath);
+    });
+    expect(await driver.exists(firstTrashPath)).toBe(false);
+    expect(result.current.trashedNotes).toHaveLength(1);
+
+    const remainingTrashPath = result.current.trashedNotes[0].path;
+    await act(async () => {
+      await result.current.emptyTrash();
+    });
+    expect(result.current.trashedNotes).toHaveLength(0);
+    expect(await driver.exists(remainingTrashPath)).toBe(false);
+  });
 });

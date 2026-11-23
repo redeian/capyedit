@@ -12,7 +12,13 @@ import { useFileOps } from "./hooks/useFileOps";
 import { useWorkspace } from "./hooks/useWorkspace";
 import { usePanelPresence } from "./hooks/usePanelPresence";
 import { applyProfileTint, clearProfileTint, type ProfileTint } from "./lib/diaTint";
-import { isPathInsideDir, joinPath, stripMdExtension, type WorkspaceNote } from "./lib/workspaceFs";
+import {
+  isPathInsideDir,
+  joinPath,
+  stripMdExtension,
+  type TrashedNote,
+  type WorkspaceNote,
+} from "./lib/workspaceFs";
 import { useWysiwygEditor, type WysiwygEditorUIHandlers } from "./hooks/useWysiwygEditor";
 import { useRecentFiles } from "./hooks/useRecentFiles";
 import { useImagePaste } from "./hooks/useImagePaste";
@@ -85,7 +91,12 @@ function App() {
   const crossModeUndoneRef = useRef(0);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [sidebarVisible, setSidebarVisible] = useState(true);
-  const [notification, setNotification] = useState<{ message: string; kind: "error" | "info" } | null>(null);
+  const [notification, setNotification] = useState<{
+    message: string;
+    kind: "error" | "info";
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [findReplaceVisible, setFindReplaceVisible] = useState(false);
   const [findMatches, setFindMatches] = useState<FindMatch[]>([]);
@@ -1169,6 +1180,42 @@ function App() {
     [flushWorkspaceAutoSave, updateFileLocation, workspace.renameNote],
   );
 
+  const handleRestoreTrashedNote = useCallback(
+    async (trashed: TrashedNote) => {
+      try {
+        const restored = await workspace.restoreNote(trashed.path);
+        await handleSelectWorkspaceNote(restored.note);
+        setNotification({
+          message: `Restored "${restored.note.title}" to ${restored.note.projectName}`,
+          kind: "info",
+        });
+      } catch (err) {
+        setNotification({ message: `Failed to restore note: ${err}`, kind: "error" });
+      }
+    },
+    [handleSelectWorkspaceNote, workspace.restoreNote],
+  );
+
+  const handleDeleteTrashedNotePermanently = useCallback(
+    async (trashPath: string) => {
+      try {
+        await workspace.permanentlyDeleteNote(trashPath);
+      } catch (err) {
+        setNotification({ message: `Failed to delete trashed note: ${err}`, kind: "error" });
+      }
+    },
+    [workspace.permanentlyDeleteNote],
+  );
+
+  const handleEmptyTrash = useCallback(async () => {
+    try {
+      await workspace.emptyTrash();
+      setNotification({ message: "Emptied Trash", kind: "info" });
+    } catch (err) {
+      setNotification({ message: `Failed to empty Trash: ${err}`, kind: "error" });
+    }
+  }, [workspace.emptyTrash]);
+
   const handleDeleteWorkspaceNote = useCallback(
     async (notePath: string) => {
       const normalizedTarget = normalizeComparablePath(notePath);
@@ -1206,8 +1253,9 @@ function App() {
         if (!flushed) return;
       }
 
+      let openNextFailed = false;
       try {
-        await workspace.deleteNote(notePath);
+        const trashed = await workspace.deleteNote(notePath);
         if (isCurrentOpen) {
           if (nextNote) {
             const requestId = ++selectNoteRequestIdRef.current;
@@ -1217,6 +1265,7 @@ function App() {
                 openCreatedFile(nextNote.path, nextNote.name, content);
               }
             } catch (readErr) {
+              openNextFailed = true;
               if (selectNoteRequestIdRef.current === requestId) {
                 newFile();
                 setNotification({ message: `Failed to open note: ${readErr}`, kind: "error" });
@@ -1225,6 +1274,17 @@ function App() {
           } else {
             newFile();
           }
+        }
+        if (!openNextFailed && trashed) {
+          setNotification({
+            message: `Moved "${trashed.title}" to Trash`,
+            kind: "info",
+            actionLabel: "Undo",
+            onAction: () => {
+              setNotification(null);
+              void handleRestoreTrashedNote(trashed);
+            },
+          });
         }
       } catch (err) {
         setNotification({ message: `Failed to delete note: ${err}`, kind: "error" });
@@ -1237,6 +1297,7 @@ function App() {
     [
       clearAutoSaveTimer,
       flushWorkspaceAutoSave,
+      handleRestoreTrashedNote,
       newFile,
       openCreatedFile,
       workspace.deleteNote,
@@ -1502,6 +1563,10 @@ function App() {
       onRenameNote: handleRenameWorkspaceNote,
       onDeleteNote: handleDeleteWorkspaceNote,
       onMoveNote: handleMoveWorkspaceNote,
+      trashedNotes: workspace.trashedNotes,
+      onRestoreTrashedNote: handleRestoreTrashedNote,
+      onDeleteTrashedNotePermanently: handleDeleteTrashedNotePermanently,
+      onEmptyTrash: handleEmptyTrash,
     }),
     [
       workspace.homePath,
@@ -1512,6 +1577,7 @@ function App() {
       workspace.activeProjectName,
       workspace.visibleProjects,
       workspace.collapsedProjects,
+      workspace.trashedNotes,
       workspace.updateActiveProfileTint,
       theme,
       setTheme,
@@ -1529,6 +1595,9 @@ function App() {
       handleRenameWorkspaceNote,
       handleDeleteWorkspaceNote,
       handleMoveWorkspaceNote,
+      handleRestoreTrashedNote,
+      handleDeleteTrashedNotePermanently,
+      handleEmptyTrash,
     ],
   );
 
@@ -2583,6 +2652,15 @@ function App() {
             }`}
           />
           <span>{notification.message}</span>
+          {notification.actionLabel && notification.onAction && (
+            <button
+              type="button"
+              onClick={notification.onAction}
+              className="px-2 py-0.5 rounded-full bg-accent-soft text-accent hover:bg-accent/18 font-semibold transition-colors active:scale-95 cursor-pointer"
+            >
+              {notification.actionLabel}
+            </button>
+          )}
           <button
             onClick={() => setNotification(null)}
             className="text-text-muted hover:text-text-primary font-bold leading-none ml-1"

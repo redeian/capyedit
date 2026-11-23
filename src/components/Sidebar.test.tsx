@@ -466,4 +466,92 @@ describe("Sidebar with Dia workspace", () => {
     expect(footer).toContainElement(showAllBtn);
     expect(recentTab.closest("div")).not.toContainElement(clearBtn);
   });
+
+  it("displays collapsible Trash section and supports restore, permanent delete, and empty Trash", () => {
+    const onRestoreTrashedNote = vi.fn();
+    const onDeleteTrashedNotePermanently = vi.fn();
+    const onEmptyTrash = vi.fn();
+
+    render(
+      <Sidebar
+        {...baseProps}
+        recentFiles={[]}
+        workspace={{
+          homePath: "/home",
+          loading: false,
+          error: null,
+          profiles: [
+            {
+              id: "personal",
+              name: "Personal",
+              emoji: "✨",
+              tint: { hue: 212, saturation: 82, intensity: 48 },
+              projectNames: ["General"],
+            },
+          ],
+          activeProfile: {
+            id: "personal",
+            name: "Personal",
+            emoji: "✨",
+            tint: { hue: 212, saturation: 82, intensity: 48 },
+            projectNames: ["General"],
+          },
+          activeProjectName: "General",
+          projects: [],
+          collapsedProjects: [],
+          trashedNotes: [
+            {
+              path: "/home/Trash/Old Note.md",
+              trashName: "Old Note.md",
+              name: "Old Note.md",
+              title: "Old Note",
+              originalProjectName: "General",
+              deletedAt: Date.now(),
+            },
+          ],
+          theme: "light",
+          onSelectTheme: vi.fn(),
+          onSwitchProfile: vi.fn(),
+          onCreateProfile: vi.fn(),
+          onUpdateProfile: vi.fn(),
+          onDeleteProfile: vi.fn(),
+          onChangeTint: vi.fn(),
+          onSelectProject: vi.fn(),
+          onToggleProjectCollapsed: vi.fn(),
+          onCreateProject: vi.fn(),
+          onRenameProject: vi.fn(),
+          onDeleteProject: vi.fn(),
+          onSelectNote: vi.fn(),
+          onCreateNote: vi.fn(),
+          onRenameNote: vi.fn(),
+          onDeleteNote: vi.fn(),
+          onMoveNote: vi.fn(),
+          onRestoreTrashedNote,
+          onDeleteTrashedNotePermanently,
+          onEmptyTrash,
+        }}
+      />,
+    );
+
+    const trashToggle = screen.getByRole("button", { name: /Trash/i });
+    expect(trashToggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trashToggle);
+    expect(trashToggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Old Note")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore Old Note" }));
+    expect(onRestoreTrashedNote).toHaveBeenCalledWith(
+      expect.objectContaining({ path: "/home/Trash/Old Note.md" }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Old Note permanently" }));
+    expect(onDeleteTrashedNotePermanently).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm permanent delete Old Note" }));
+    expect(onDeleteTrashedNotePermanently).toHaveBeenCalledWith("/home/Trash/Old Note.md");
+
+    fireEvent.click(screen.getByRole("button", { name: "Empty" }));
+    expect(onEmptyTrash).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Empty?" }));
+    expect(onEmptyTrash).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1629,6 +1629,47 @@ describe("Dia Workspace & Theme Dial integration", () => {
     fireEvent.change(searchInput2, { target: { value: "Welcome" } });
     expect(screen.getByRole("option", { name: /Welcome/i })).toBeInTheDocument();
   });
+
+  it("moves deleted notes to Trash with Undo toast and restores them from Sidebar Trash", async () => {
+    localStorage.clear();
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("General")).toBeInTheDocument();
+      expect(screen.getByText("Welcome")).toBeInTheDocument();
+    });
+
+    // Create a second note and delete it
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "New note in General" }));
+    });
+    const noteBtn = await screen.findByRole("button", { name: "Untitled" });
+    expect(noteBtn).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Untitled" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirm delete Untitled" }));
+    });
+
+    const toast = await screen.findByRole("status");
+    expect(toast).toHaveTextContent(/Moved "Untitled" to Trash/i);
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Untitled" })).not.toBeInTheDocument();
+
+    // Expand Trash section in Sidebar and restore Untitled
+    const trashToggle = screen.getByRole("button", { name: /Trash/i });
+    fireEvent.click(trashToggle);
+    expect(screen.getByRole("button", { name: "Restore Untitled" })).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Restore Untitled" }));
+    });
+
+    expect(await screen.findByRole("button", { name: "Untitled" })).toBeInTheDocument();
+    const restoreToast = await screen.findByRole("status");
+    expect(restoreToast).toHaveTextContent(/Restored "Untitled" to General/i);
+  });
 });
 
 
