@@ -12,6 +12,16 @@ import { CheckboxTaskList } from "../extensions/TaskList";
 import { CopyableCodeBlock } from "../extensions/CodeBlock";
 import { MermaidBlock } from "../extensions/MermaidBlock";
 import {
+  InlineAutocomplete,
+  hasActiveGhost,
+  hasShowingGhost,
+} from "../extensions/InlineAutocomplete";
+import {
+  GrammarAssist,
+  hasActiveGrammarPill,
+} from "../extensions/GrammarAssist";
+import type { GrammarSuggestion } from "../lib/grammarAssist";
+import {
   clearBlobUrlCache,
   resolveMarkdownImages,
   relativizeMarkdownImages,
@@ -24,6 +34,13 @@ export interface WysiwygEditorUIHandlers {
   onHeadingAnchorClick?: (pos: number) => void;
   onSlashTrigger?: (selectionFrom: number) => void;
   onEscape?: () => boolean;
+  isSlashMenuOpen?: () => boolean;
+}
+
+export interface AutocompleteUIHandlers {
+  onManualTrigger?: () => void;
+  onAbort?: () => void;
+  onGrammarDismiss?: (suggestion: GrammarSuggestion) => void;
 }
 
 export interface UseWysiwygEditorOptions {
@@ -35,6 +52,7 @@ export interface UseWysiwygEditorOptions {
   active: boolean;
   onUpdate: (markdown: string) => void;
   uiHandlersRef: React.MutableRefObject<WysiwygEditorUIHandlers>;
+  autocompleteHandlersRef?: React.MutableRefObject<AutocompleteUIHandlers>;
   scrollRef?: React.RefObject<HTMLDivElement | null>;
   initialAnchor?: CursorAnchor | null;
   onAnchorApplied?: () => void;
@@ -53,12 +71,26 @@ export function useWysiwygEditor({
   active,
   onUpdate,
   uiHandlersRef,
+  autocompleteHandlersRef,
   scrollRef,
   initialAnchor,
   onAnchorApplied,
 }: UseWysiwygEditorOptions): Editor | null {
   const onUpdateRef = useRef(onUpdate);
   onUpdateRef.current = onUpdate;
+
+  const autocompleteManualTriggerRef = useRef<() => void>(() => {});
+  const autocompleteAbortRef = useRef<() => void>(() => {});
+  const grammarDismissRef = useRef<(s: GrammarSuggestion) => void>(() => {});
+  autocompleteManualTriggerRef.current = () => {
+    autocompleteHandlersRef?.current?.onManualTrigger?.();
+  };
+  autocompleteAbortRef.current = () => {
+    autocompleteHandlersRef?.current?.onAbort?.();
+  };
+  grammarDismissRef.current = (s: GrammarSuggestion) => {
+    autocompleteHandlersRef?.current?.onGrammarDismiss?.(s);
+  };
 
   const hasLoadedSessionRef = useRef(false);
   const lastSyncedMarkdownRef = useRef<string | null>(null);
@@ -101,6 +133,13 @@ export function useWysiwygEditor({
           nested: true,
         }),
         MermaidBlock,
+        InlineAutocomplete.configure({
+          onManualTriggerRef: autocompleteManualTriggerRef,
+          onAbortRef: autocompleteAbortRef,
+        }),
+        GrammarAssist.configure({
+          onDismissRef: grammarDismissRef,
+        }),
       ],
       content: "",
       contentType: "markdown",
@@ -151,8 +190,18 @@ export function useWysiwygEditor({
             return true;
           }
 
-          // ── Tab / Shift-Tab: keep focus inside the editor ──
+          // ── Tab / Shift-Tab: keep focus inside the editor (or yield to active ghost text) ──
           if (event.key === "Tab") {
+            if (
+              !event.shiftKey &&
+              !event.metaKey &&
+              !event.ctrlKey &&
+              !event.altKey &&
+              !view.composing &&
+              hasShowingGhost(view.state)
+            ) {
+              return false;
+            }
             event.preventDefault();
             const ed = editorInstanceRef.current;
             if (ed && !ed.isDestroyed) {
@@ -198,9 +247,17 @@ export function useWysiwygEditor({
             }
           }
 
-          // Close slash menu on Escape if it's open
-          if (event.key === "Escape" && uiHandlersRef.current.onEscape?.()) {
-            return true;
+          // Close active ghost text / grammar pill first, or slash menu on Escape if it's open
+          if (event.key === "Escape") {
+            if (
+              !view.composing &&
+              (hasActiveGhost(view.state) || hasActiveGrammarPill(view.state))
+            ) {
+              return false;
+            }
+            if (uiHandlersRef.current.onEscape?.()) {
+              return true;
+            }
           }
 
           return false;

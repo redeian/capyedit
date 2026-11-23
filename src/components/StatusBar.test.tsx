@@ -131,4 +131,161 @@ describe("StatusBar", () => {
     fireEvent.change(slider, { target: { value: "125" } });
     expect(onZoomChange).toHaveBeenCalledWith(125);
   });
+
+  it("keeps the footer uncluttered behind a single AI Assist capsule and opens unified popover controls", () => {
+    const onToggleAutocomplete = vi.fn();
+    const onChangeMode = vi.fn();
+    const onChangeDelay = vi.fn();
+    const onCheckGrammar = vi.fn();
+    const onApplyAll = vi.fn();
+    const onClearGrammar = vi.fn();
+    const onSelectModel = vi.fn();
+    const onOpenSettings = vi.fn();
+
+    render(
+      <StatusBar
+        content="Drafting a paper"
+        isMarkdown={true}
+        zoom={100}
+        onZoomChange={vi.fn()}
+        onZoomIn={vi.fn()}
+        onZoomOut={vi.fn()}
+        onResetZoom={vi.fn()}
+        autocompleteEnabled={true}
+        autocompleteMode="academic"
+        autocompleteDelayMs={1500}
+        ollamaConnected={true}
+        onToggleAutocomplete={onToggleAutocomplete}
+        onChangeAutocompleteMode={onChangeMode}
+        onChangeAutocompleteDelayMs={onChangeDelay}
+        grammarSuggestionCount={2}
+        onCheckGrammar={onCheckGrammar}
+        onApplyAllGrammarFixes={onApplyAll}
+        onClearGrammarSuggestions={onClearGrammar}
+        ollamaModels={["llama3.2", "qwen2.5:1.5b"]}
+        selectedOllamaModel="llama3.2"
+        onSelectOllamaModel={onSelectModel}
+        onOpenOllamaSettings={onOpenSettings}
+      />
+    );
+
+    // Before opening, only the single compact AI Assist trigger pill is shown
+    const triggerBtn = screen.getByTestId("statusbar-ai-assist-btn");
+    expect(triggerBtn.textContent).toContain("AI Assist");
+    expect(triggerBtn.textContent).toContain("2 fixes");
+    expect(screen.getByTestId("statusbar-ai-assist-dot")).toHaveClass("bg-green-500");
+    expect(screen.queryByTestId("statusbar-ai-assist-popover")).not.toBeInTheDocument();
+
+    // Open unified Liquid Glass popover
+    fireEvent.click(triggerBtn);
+    expect(triggerBtn).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("statusbar-ai-assist-popover")).toBeInTheDocument();
+
+    // Inline Autocomplete toggle
+    const autocompleteSwitch = screen.getByTestId("autocomplete-toggle-btn");
+    expect(autocompleteSwitch).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(autocompleteSwitch);
+    expect(onToggleAutocomplete).toHaveBeenCalledTimes(1);
+
+    // Writing mode segmented buttons
+    fireEvent.click(screen.getByTestId("autocomplete-mode-option-concise"));
+    expect(onChangeMode).toHaveBeenCalledWith("concise");
+
+    // Trigger delay slider up to 5000ms (5s)
+    const delaySlider = screen.getByTestId("statusbar-delay-slider");
+    expect(delaySlider).toHaveAttribute("max", "5000");
+    expect(screen.getByTestId("statusbar-ai-assist-popover").textContent).toContain("1.5s");
+    fireEvent.change(delaySlider, { target: { value: "3500" } });
+    expect(onChangeDelay).toHaveBeenCalledWith(3500);
+
+    // On-demand Grammar controls
+    fireEvent.click(screen.getByTestId("grammar-check-btn"));
+    expect(onCheckGrammar).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(triggerBtn);
+    fireEvent.click(screen.getByTestId("grammar-fix-all-btn"));
+    expect(onApplyAll).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(triggerBtn);
+    fireEvent.click(screen.getByTestId("grammar-clear-btn"));
+    expect(onClearGrammar).toHaveBeenCalledTimes(1);
+
+    // Ollama model selector
+    fireEvent.click(triggerBtn);
+    fireEvent.click(screen.getByTestId("statusbar-model-option-qwen2.5:1.5b"));
+    expect(onSelectModel).toHaveBeenCalledWith("qwen2.5:1.5b");
+
+    // Settings shortcut
+    fireEvent.click(screen.getByTestId("statusbar-ollama-settings-btn"));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(triggerBtn).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("shows muted dot when AI Writing Assist is off even if Ollama is connected, and hides pill for non-markdown files", () => {
+    const onOpenSettings = vi.fn();
+    const { rerender } = render(
+      <StatusBar
+        content="Drafting"
+        isMarkdown={true}
+        zoom={100}
+        onZoomChange={vi.fn()}
+        onZoomIn={vi.fn()}
+        onZoomOut={vi.fn()}
+        onResetZoom={vi.fn()}
+        autocompleteEnabled={false}
+        ollamaConnected={true}
+        onCheckGrammar={vi.fn()}
+        ollamaModels={["llama3.2"]}
+        selectedOllamaModel="llama3.2"
+        onSelectOllamaModel={vi.fn()}
+        onOpenOllamaSettings={onOpenSettings}
+      />
+    );
+
+    const triggerBtn = screen.getByTestId("statusbar-ai-assist-btn");
+    expect(triggerBtn.textContent).toContain("Off");
+    expect(screen.getByTestId("statusbar-ai-assist-dot")).toHaveClass("bg-text-muted/40");
+    expect(screen.getByTestId("statusbar-ai-assist-dot")).not.toHaveClass("bg-green-500");
+
+    rerender(
+      <StatusBar
+        content="Drafting"
+        isMarkdown={true}
+        zoom={100}
+        onZoomChange={vi.fn()}
+        onZoomIn={vi.fn()}
+        onZoomOut={vi.fn()}
+        onResetZoom={vi.fn()}
+        autocompleteEnabled={false}
+        ollamaConnected={false}
+        onCheckGrammar={vi.fn()}
+        ollamaModels={[]}
+        selectedOllamaModel=""
+        onSelectOllamaModel={vi.fn()}
+        onOpenOllamaSettings={onOpenSettings}
+      />
+    );
+
+    expect(screen.getByTestId("statusbar-ai-assist-dot")).toHaveClass("bg-text-muted/40");
+    fireEvent.click(triggerBtn);
+    expect(screen.getByText("Connect to Ollama in Settings to load models")).toBeInTheDocument();
+
+    rerender(
+      <StatusBar
+        content="const a = 1;"
+        isMarkdown={false}
+        zoom={100}
+        onZoomChange={vi.fn()}
+        onZoomIn={vi.fn()}
+        onZoomOut={vi.fn()}
+        onResetZoom={vi.fn()}
+        autocompleteEnabled={true}
+        onCheckGrammar={vi.fn()}
+        ollamaModels={["llama3.2"]}
+        selectedOllamaModel="llama3.2"
+      />
+    );
+
+    expect(screen.queryByTestId("statusbar-ai-assist-btn")).not.toBeInTheDocument();
+  });
 });

@@ -63,6 +63,17 @@ const SHORTCUT_GROUPS: { title: string; shortcuts: { keys: string; label: string
       { keys: "⌘?", label: "Show this help" },
     ],
   },
+  {
+    title: "Inline Writing Assist",
+    shortcuts: [
+      { keys: "Tab", label: "Accept suggestion" },
+      { keys: "⌥→", label: "Accept next word" },
+      { keys: "⌥Space", label: "Trigger / regenerate" },
+      { keys: "⌘⇧G", label: "Grammar & style panel" },
+      { keys: "⌥↵", label: "Apply grammar fix" },
+      { keys: "Esc", label: "Dismiss suggestion" },
+    ],
+  },
 ];
 
 export const ShortcutsHelp = memo(function ShortcutsHelp({ open, onClose }: ShortcutsHelpProps) {

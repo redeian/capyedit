@@ -321,3 +321,65 @@ describe("AISettingsPanel General section", () => {
     expect(backdrop.className).not.toContain("animate-pop-enter");
   });
 });
+
+describe("AISettingsPanel Ollama Inline Writing Assist section", () => {
+  it("renders toggle, model selector, writing mode buttons, and delay slider", () => {
+    const onToggle = vi.fn();
+    const onSelectModel = vi.fn();
+    const onSelectMode = vi.fn();
+    const onChangeDelay = vi.fn();
+
+    render(
+      <AISettingsPanel
+        {...baseProps}
+        initialCategory="ollama"
+        connectionStatus="connected"
+        models={["llama3.2", "qwen2.5:1.5b"]}
+        selectedModel="llama3.2"
+        autocompleteEnabled={true}
+        autocompleteModel=""
+        autocompleteMode="auto"
+        autocompleteDelayMs={600}
+        onToggleAutocomplete={onToggle}
+        onSelectAutocompleteModel={onSelectModel}
+        onSelectAutocompleteMode={onSelectMode}
+        onChangeAutocompleteDelayMs={onChangeDelay}
+      />,
+    );
+
+    expect(screen.getByText("Inline Writing Assist")).toBeInTheDocument();
+
+    const toggle = screen.getByTestId("toggle-inline-autocomplete-btn");
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(toggle);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    const modelSelect = screen.getByTestId("autocomplete-model-select");
+    fireEvent.change(modelSelect, { target: { value: "qwen2.5:1.5b" } });
+    expect(onSelectModel).toHaveBeenCalledWith("qwen2.5:1.5b");
+
+    fireEvent.click(screen.getByRole("button", { name: "Academic" }));
+    expect(onSelectMode).toHaveBeenCalledWith("academic");
+
+    const delaySlider = screen.getByTestId("autocomplete-delay-slider");
+    expect(delaySlider).toHaveAttribute("max", "5000");
+    fireEvent.change(delaySlider, { target: { value: "5000" } });
+    expect(onChangeDelay).toHaveBeenCalledWith(5000);
+  });
+
+  it("renders on-demand Grammar & spelling note inside Inline Writing Assist", () => {
+    render(
+      <AISettingsPanel
+        {...baseProps}
+        initialCategory="ollama"
+        connectionStatus="connected"
+        models={["llama3.2"]}
+        selectedModel="llama3.2"
+      />,
+    );
+
+    const note = screen.getByTestId("grammar-ondemand-note");
+    expect(note).toHaveTextContent("Grammar & spelling check");
+    expect(note).toHaveTextContent("⌘⇧G");
+  });
+});

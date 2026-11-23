@@ -1,9 +1,11 @@
 import { EditorContent, type Editor } from "@tiptap/react";
 import { TableContextMenu } from "./TableContextMenu";
 import { SlashCommandMenu } from "./SlashCommandMenu";
+import { GrammarFixPopover } from "./GrammarFixPopover";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { slugify } from "../lib/slug";
 import type { CursorAnchor } from "../lib/cursor";
+import type { GrammarSuggestion } from "../lib/grammarAssist";
 import type { WysiwygEditorUIHandlers } from "../hooks/useWysiwygEditor";
 
 interface EditorProps {
@@ -20,6 +22,12 @@ interface EditorProps {
   initialAnchor?: CursorAnchor | null;
   /** Editor zoom percentage (50 - 200). Defaults to 100. */
   zoom?: number;
+  activeGrammarSuggestion?: GrammarSuggestion | null;
+  grammarActiveIndex?: number;
+  grammarTotalCount?: number;
+  onApplyGrammarFix?: () => void;
+  onApplyAllGrammarFixes?: () => void;
+  onDismissGrammarFix?: () => void;
 }
 
 // ── Internal anchor links (#slug → jump to heading) ─────────────────────────
@@ -62,6 +70,12 @@ export function TipTapEditor({
   onOpenHermes,
   initialAnchor,
   zoom = 100,
+  activeGrammarSuggestion = null,
+  grammarActiveIndex = 0,
+  grammarTotalCount = 0,
+  onApplyGrammarFix,
+  onApplyAllGrammarFixes,
+  onDismissGrammarFix,
 }: EditorProps) {
   // ── Slash command menu state ──
   const [slashMenuPos, setSlashMenuPos] = useState<{ top: number; left: number } | null>(null);
@@ -135,6 +149,7 @@ export function TipTapEditor({
         }
         return false;
       },
+      isSlashMenuOpen: () => slashMenuOpenRef.current,
     };
     return () => {
       uiHandlersRef.current = {};
@@ -200,6 +215,20 @@ export function TipTapEditor({
           deleteTriggerRef={slashHadTriggerRef}
           onOpenAI={onOpenAI}
           onOpenHermes={onOpenHermes}
+        />
+      )}
+
+      {/* Grammar quick-fix pill */}
+      {!slashMenuPos && activeGrammarSuggestion && onApplyGrammarFix && onDismissGrammarFix && (
+        <GrammarFixPopover
+          editor={editor}
+          suggestion={activeGrammarSuggestion}
+          activeIndex={grammarActiveIndex}
+          totalCount={grammarTotalCount}
+          scrollRef={scrollRef}
+          onApply={onApplyGrammarFix}
+          onApplyAll={onApplyAllGrammarFixes}
+          onDismiss={onDismissGrammarFix}
         />
       )}
     </div>

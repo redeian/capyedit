@@ -2596,4 +2596,59 @@ a:active {
   margin: 0.6rem 0;
 }
 
+.inline-ghost-text {
+  color: var(--text-muted);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+  font-style: normal;
+}
+
+.grammar-error-underline {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: rgba(217, 119, 6, 0.72);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: background-color 140ms ease;
+}
+
+.theme-dark .grammar-error-underline {
+  text-decoration-color: rgba(251, 191, 36, 0.78);
+}
+
+.grammar-underline-grammar {
+  text-decoration-color: rgba(217, 119, 6, 0.78);
+}
+
+.theme-dark .grammar-underline-grammar {
+  text-decoration-color: rgba(251, 191, 36, 0.82);
+}
+
+.grammar-underline-style {
+  text-decoration-color: rgba(5, 150, 105, 0.75);
+}
+
+.theme-dark .grammar-underline-style {
+  text-decoration-color: rgba(52, 211, 153, 0.82);
+}
+
+.grammar-error-underline-active {
+  background-color: rgba(217, 119, 6, 0.12);
+}
+
+.grammar-underline-style.grammar-error-underline-active {
+  background-color: rgba(5, 150, 105, 0.12);
+}
+
+.theme-dark .grammar-error-underline-active {
+  background-color: rgba(251, 191, 36, 0.16);
+}
+
+.theme-dark .grammar-underline-style.grammar-error-underline-active {
+  background-color: rgba(52, 211, 153, 0.16);
+}
+
 

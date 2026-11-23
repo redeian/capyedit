@@ -36,6 +36,7 @@ import { getThemeStylesWithCustom } from "../lib/pdfThemeStyles";
 import { ZEN_SCENES, DEFAULT_ZEN_SCENE_ID } from "../lib/zenScenes";
 import type { TypingSoundStyle } from "../lib/typingSound";
 import { AMBIENT_PRESETS, type AmbientSoundPreset } from "../lib/ambientSound";
+import { WRITING_MODES, formatTriggerDelay, type WritingMode } from "../lib/writingAutocomplete";
 
 interface AISettingsPanelProps {
   open: boolean;
@@ -54,6 +55,15 @@ interface AISettingsPanelProps {
   webSearchProvider: "duckduckgo" | "ollama";
   onUpdateApiKey: (key: string) => void;
   onSetWebSearchProvider: (provider: "duckduckgo" | "ollama") => void;
+  // Inline writing autocomplete props
+  autocompleteEnabled?: boolean;
+  autocompleteModel?: string;
+  autocompleteMode?: WritingMode;
+  autocompleteDelayMs?: number;
+  onToggleAutocomplete?: () => void;
+  onSelectAutocompleteModel?: (model: string) => void;
+  onSelectAutocompleteMode?: (mode: WritingMode) => void;
+  onChangeAutocompleteDelayMs?: (ms: number) => void;
   // Hermes-specific props
   hermesUrl: string;
   hermesModels: string[];
@@ -126,7 +136,12 @@ const CATEGORIES: ReadonlyArray<{
     icon: Settings,
     keywords: ["home", "folder", "workspace", "projects"],
   },
-  { id: "ollama", label: "Ollama", icon: Sparkles },
+  {
+    id: "ollama",
+    label: "Ollama",
+    icon: Sparkles,
+    keywords: ["autocomplete", "writing", "assist", "ghost", "inline", "academic", "grammar", "spelling"],
+  },
   { id: "hermes", label: "Hermes Agent", icon: Bot },
   { id: "pdf", label: "Export", icon: FileText },
 ];
@@ -235,6 +250,14 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   webSearchProvider,
   onUpdateApiKey,
   onSetWebSearchProvider,
+  autocompleteEnabled = false,
+  autocompleteModel = "",
+  autocompleteMode = "auto",
+  autocompleteDelayMs = 600,
+  onToggleAutocomplete,
+  onSelectAutocompleteModel,
+  onSelectAutocompleteMode,
+  onChangeAutocompleteDelayMs,
   hermesUrl,
   hermesModels,
   hermesSelectedModel,
@@ -903,6 +926,131 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                       </p>
                     </SettingRow>
                   )}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-border bg-surface overflow-hidden shadow-sm">
+                <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center">
+                      <Sparkles size={18} className="text-accent" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-semibold text-text-primary">Inline Writing Assist</h3>
+                      <p className="text-xs text-text-muted">Ghost-text suggestions while drafting prose</p>
+                    </div>
+                  </div>
+                  <button
+                    data-testid="toggle-inline-autocomplete-btn"
+                    type="button"
+                    role="switch"
+                    aria-checked={autocompleteEnabled}
+                    onClick={onToggleAutocomplete}
+                    disabled={!onToggleAutocomplete}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50 ${
+                      autocompleteEnabled ? "bg-accent" : "bg-border"
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+                        autocompleteEnabled ? "translate-x-4" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <div className="p-5 space-y-5">
+                  <SettingRow label="Autocomplete model">
+                    {connectionStatus === "connected" && models.length > 0 ? (
+                      <select
+                        data-testid="autocomplete-model-select"
+                        value={autocompleteModel}
+                        onChange={(e) => onSelectAutocompleteModel?.(e.target.value)}
+                        className={selectClass}
+                      >
+                        <option value="">
+                          {selectedModel
+                            ? `Same as chat model (${selectedModel})`
+                            : "Same as chat model"}
+                        </option>
+                        {models.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <div className={placeholderClass}>
+                        {autocompleteModel
+                          ? `Selected: ${autocompleteModel}`
+                          : "Same as chat model (connect Ollama to choose a fast model)"}
+                      </div>
+                    )}
+                    <p className="text-[10px] text-text-muted">
+                      Tip: a small local model (e.g. 1B–3B) gives the snappiest inline suggestions.
+                    </p>
+                  </SettingRow>
+
+                  <SettingRow label="Writing mode">
+                    <div className="grid grid-cols-4 gap-1.5 bg-hover-bg rounded-lg p-1">
+                      {WRITING_MODES.map((m) => {
+                        const active = autocompleteMode === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => onSelectAutocompleteMode?.(m.id)}
+                            className={`px-2 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                              active
+                                ? "bg-surface text-accent shadow-sm border border-accent/20"
+                                : "text-text-muted hover:text-text-primary"
+                            }`}
+                          >
+                            {m.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[10px] text-text-muted">
+                      {WRITING_MODES.find((m) => m.id === autocompleteMode)?.description}
+                    </p>
+                  </SettingRow>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-xs font-medium text-text-muted">Trigger delay</div>
+                        <p className="text-[10px] text-text-muted mt-0.5">
+                          Pause duration before ghost text appears automatically.
+                        </p>
+                      </div>
+                      <span className="text-xs font-mono text-text-muted px-2 py-0.5 rounded bg-hover-bg tabular-nums">
+                        {formatTriggerDelay(autocompleteDelayMs)}
+                      </span>
+                    </div>
+                    <input
+                      data-testid="autocomplete-delay-slider"
+                      type="range"
+                      min={300}
+                      max={5000}
+                      step={100}
+                      value={autocompleteDelayMs}
+                      onChange={(e) => onChangeAutocompleteDelayMs?.(Number(e.target.value))}
+                      className="w-full h-1.5 bg-border rounded-lg appearance-none cursor-pointer accent-accent"
+                    />
+                  </div>
+
+                  <div className="pt-4 border-t border-border" />
+
+                  <div data-testid="grammar-ondemand-note">
+                    <div className="text-sm font-medium text-text-primary">
+                      Grammar &amp; spelling check
+                    </div>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      Runs only on demand (⌘⇧G or via AI Assist in the status bar) so it never interrupts your writing flow.
+                    </p>
+                  </div>
                 </div>
               </div>
 

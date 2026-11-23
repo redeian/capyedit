@@ -19,7 +19,9 @@ import {
   type TrashedNote,
   type WorkspaceNote,
 } from "./lib/workspaceFs";
-import { useWysiwygEditor, type WysiwygEditorUIHandlers } from "./hooks/useWysiwygEditor";
+import { useWysiwygEditor, type WysiwygEditorUIHandlers, type AutocompleteUIHandlers } from "./hooks/useWysiwygEditor";
+import { useInlineAutocomplete } from "./hooks/useInlineAutocomplete";
+import { useGrammarAssist } from "./hooks/useGrammarAssist";
 import { useRecentFiles } from "./hooks/useRecentFiles";
 import { useImagePaste } from "./hooks/useImagePaste";
 import { useFileDrop } from "./hooks/useFileDrop";
@@ -54,6 +56,7 @@ import { AboutDialog } from "./components/AboutDialog";
 import { PresentMode } from "./components/PresentMode";
 import { AnimatedPresence } from "./components/AnimatedPresence";
 import { AIChatSidebar, type AIBackend } from "./components/AIChatSidebar";
+import { GrammarReviewPanel } from "./components/GrammarReviewPanel";
 import { UniversalSearch } from "./components/UniversalSearch";
 import type { SettingSearchEntry, UniversalSearchNote } from "./lib/universalSearch";
 // PDF export is lazy-loaded on demand to keep initial bundle small
@@ -86,6 +89,7 @@ function App() {
   const editorRef = useRef<Editor | null>(null);
   const wysiwygEditorRef = useRef<Editor | null>(null);
   const wysiwygUIHandlersRef = useRef<WysiwygEditorUIHandlers>({});
+  const autocompleteHandlersRef = useRef<AutocompleteUIHandlers>({});
   const isMarkdownRef = useRef(true);
   const rawModeRef = useRef(false);
   const crossModeUndoneRef = useRef(0);
@@ -228,6 +232,9 @@ function App() {
   const [aiPanelVisible, setAiPanelVisible] = useState<boolean>(() => {
     return localStorage.getItem("capyedit_ai_panel_visible") === "true";
   });
+  const [grammarPanelVisible, setGrammarPanelVisible] = useState<boolean>(false);
+  const grammarPanelVisibleRef = useRef(grammarPanelVisible);
+  grammarPanelVisibleRef.current = grammarPanelVisible;
   const [aiBackend, setAiBackend] = useState<AIBackend>(() => {
     return (localStorage.getItem("capyedit_ai_panel_backend") as AIBackend) || "ollama";
   });
@@ -243,6 +250,7 @@ function App() {
       const next = !prev;
       localStorage.setItem("capyedit_ai_panel_visible", String(next));
       if (next) {
+        setGrammarPanelVisible(false);
         setAiPanelFocusTrigger((c) => c + 1);
       }
       return next;
@@ -257,6 +265,7 @@ function App() {
   }, []);
 
   const handleOpenHermesInSidebar = useCallback(() => {
+    setGrammarPanelVisible(false);
     setAiBackend("hermes");
     localStorage.setItem("capyedit_ai_panel_backend", "hermes");
     setAiPanelVisible(true);
@@ -422,6 +431,8 @@ function App() {
     return noExtension || isMarkdownFile(name);
   }, [fileState.name]);
   isMarkdownRef.current = isMarkdown;
+  const grammarPanelOpen = !zenMode && isMarkdown && !rawMode && grammarPanelVisible;
+  const grammarPanel = usePanelPresence(grammarPanelOpen, { durationMs: 260, immediate: zenMode });
   const sourceLanguage = useMemo(
     () => highlightLanguage(fileState.name || "Untitled") ?? "plaintext",
     [fileState.name],
@@ -674,11 +685,86 @@ function App() {
     active: isMarkdown && !rawMode,
     onUpdate: syncContent,
     uiHandlersRef: wysiwygUIHandlersRef,
+    autocompleteHandlersRef,
     scrollRef: scrollContainerRef,
     initialAnchor: rawMode ? null : modeAnchor,
     onAnchorApplied: handleAnchorApplied,
   });
   wysiwygEditorRef.current = wysiwygEditor;
+
+  const handleAutocompleteNotify = useCallback(
+    (message: string, kind: "info" | "error") => {
+      setNotification({ message, kind });
+    },
+    [],
+  );
+  const isSlashMenuOpen = useCallback(
+    () => wysiwygUIHandlersRef.current.isSlashMenuOpen?.() ?? false,
+    [],
+  );
+  const inlineAutocomplete = useInlineAutocomplete({
+    editor: wysiwygEditor,
+    active: isMarkdown && !rawMode,
+    docSessionId,
+    ollamaUrl: ollama.settings.url,
+    ollamaDefaultModel: ollama.settings.model,
+    ollamaConnected: ollama.connectionStatus === "connected",
+    isSlashMenuOpen,
+    onNotify: handleAutocompleteNotify,
+  });
+  const grammarAssist = useGrammarAssist({
+    editor: wysiwygEditor,
+    active: isMarkdown && !rawMode,
+    docSessionId,
+    ollamaUrl: ollama.settings.url,
+    model: inlineAutocomplete.effectiveModel,
+    ollamaConnected: ollama.connectionStatus === "connected",
+    writingMode: inlineAutocomplete.settings.writingMode,
+    scrollRef: scrollContainerRef,
+    onNotify: handleAutocompleteNotify,
+  });
+  const grammarAssistRef = useRef(grammarAssist);
+  grammarAssistRef.current = grammarAssist;
+
+  const handleOpenGrammarPanel = useCallback((runCheckIfEmpty = true) => {
+    setAiPanelVisible(false);
+    localStorage.setItem("capyedit_ai_panel_visible", "false");
+    setGrammarPanelVisible(true);
+    if (
+      runCheckIfEmpty &&
+      grammarAssistRef.current.suggestionCount === 0 &&
+      !grammarAssistRef.current.isChecking
+    ) {
+      void grammarAssistRef.current.checkGrammar();
+    }
+  }, []);
+
+  const handleToggleGrammarPanel = useCallback(() => {
+    if (grammarPanelVisibleRef.current) {
+      setGrammarPanelVisible(false);
+    } else {
+      handleOpenGrammarPanel(true);
+    }
+  }, [handleOpenGrammarPanel]);
+  autocompleteHandlersRef.current = {
+    onManualTrigger: inlineAutocomplete.triggerManual,
+    onAbort: inlineAutocomplete.abort,
+    onGrammarDismiss: grammarAssist.onPluginDismiss,
+  };
+
+  const handleSelectStatusBarOllamaModel = useCallback(
+    (model: string) => {
+      ollama.selectModel(model);
+      if (inlineAutocomplete.settings.model) {
+        inlineAutocomplete.setModel("");
+      }
+    },
+    [
+      ollama.selectModel,
+      inlineAutocomplete.settings.model,
+      inlineAutocomplete.setModel,
+    ],
+  );
 
   // Focus newly created notes cleanly once the active editor instance for docSessionId mounts
   useEffect(() => {
@@ -1825,6 +1911,25 @@ function App() {
         },
       },
       {
+        id: "inline-writing-assist",
+        title: "Inline Writing Assist",
+        subtitle: "Toggle Copilot-style ghost text autocomplete while writing",
+        categoryLabel: "Ollama",
+        keywords: ["autocomplete", "ghost", "writing", "assist", "intellisense", "academic"],
+        icon: "sparkles",
+        badge: inlineAutocomplete.settings.enabled ? "On" : "Off",
+        onSelect: () => inlineAutocomplete.toggleEnabled(),
+      },
+      {
+        id: "grammar-assist",
+        title: "Grammar & Style Review",
+        subtitle: "Open Grammarly-style review panel and check draft sentence by sentence (Cmd+Shift+G)",
+        categoryLabel: "Ollama",
+        keywords: ["grammar", "spelling", "style", "natural", "academic", "proofread", "fix"],
+        icon: "sparkles",
+        onSelect: () => handleOpenGrammarPanel(true),
+      },
+      {
         id: "hermes-settings",
         title: "Hermes Agent",
         subtitle: "Configure Hermes API endpoint, CLI binary path, and agent model",
@@ -1859,8 +1964,11 @@ function App() {
       },
     ],
     [
+      handleOpenGrammarPanel,
       handleToggleZenMode,
       homeFolder,
+      inlineAutocomplete.settings.enabled,
+      inlineAutocomplete.toggleEnabled,
       recentFilesCount,
       setShowStatusBar,
       setTheme,
@@ -1960,6 +2068,12 @@ function App() {
         e.preventDefault();
         setFindReplaceVisible(false);
         setUniversalSearchOpen((v) => !v);
+      }
+      else if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === "g") {
+        if (isMarkdownRef.current && !rawModeRef.current) {
+          e.preventDefault();
+          handleToggleGrammarPanel();
+        }
       }
       else if (mod && e.shiftKey && e.key === "M") { e.preventDefault(); handleToggleRawMode(); }
       else if (mod && (e.key === "j" || e.key === "J")) { e.preventDefault(); handleToggleAiPanel(); }
@@ -2424,6 +2538,14 @@ function App() {
                 onOpenHermes={handleOpenHermesInSidebar}
                 initialAnchor={modeAnchor}
                 zoom={zoom}
+                activeGrammarSuggestion={
+                  grammarPanelOpen ? null : grammarAssist.activeSuggestion
+                }
+                grammarActiveIndex={grammarAssist.activeIndex}
+                grammarTotalCount={grammarAssist.suggestionCount}
+                onApplyGrammarFix={grammarAssist.applyActive}
+                onApplyAllGrammarFixes={grammarAssist.applyAll}
+                onDismissGrammarFix={grammarAssist.dismissActive}
               />
             )
           ) : (
@@ -2490,6 +2612,51 @@ function App() {
             </aside>
           </div>
         )}
+        {grammarPanel.mounted && (
+          <div
+            data-testid="grammar-sidebar-shell"
+            data-phase={grammarPanel.phase}
+            className="dia-panel-shell dia-panel-shell-right"
+          >
+            <aside
+              data-testid={
+                grammarPanelOpen ? "grammar-review-sidebar-container" : undefined
+              }
+              aria-hidden={!grammarPanelOpen || undefined}
+              className="w-80 lg:w-96 mr-2.5 mb-2 rounded-[16px] liquid-glass-panel border-l animate-chat-panel-in flex flex-col shrink-0 overflow-hidden"
+            >
+              <GrammarReviewPanel
+                suggestions={grammarAssist.suggestions}
+                activeSuggestionId={grammarAssist.activeSuggestion?.id ?? null}
+                isChecking={grammarAssist.isChecking}
+                hasChecked={grammarAssist.hasChecked}
+                progress={grammarAssist.progress}
+                ollamaConnected={ollama.connectionStatus === "connected"}
+                ollamaModel={
+                  inlineAutocomplete.effectiveModel || ollama.settings.model
+                }
+                ollamaModels={ollama.models}
+                onSelectOllamaModel={handleSelectStatusBarOllamaModel}
+                writingMode={inlineAutocomplete.settings.writingMode}
+                onChangeWritingMode={inlineAutocomplete.setWritingMode}
+                onCheck={() => {
+                  void grammarAssist.checkGrammar();
+                }}
+                onCancel={grammarAssist.cancelCheck}
+                onSelectSuggestion={grammarAssist.selectSuggestion}
+                onApplySuggestion={grammarAssist.applyById}
+                onDismissSuggestion={grammarAssist.dismissById}
+                onApplyAll={grammarAssist.applyAll}
+                onClearAll={grammarAssist.clearAll}
+                onOpenSettings={() => {
+                  setSettingsCategory("ollama");
+                  setAiSettingsOpen(true);
+                }}
+                onClose={() => setGrammarPanelVisible(false)}
+              />
+            </aside>
+          </div>
+        )}
       </div>
       {!zenMode && showStatusBar && (
         <StatusBar
@@ -2500,6 +2667,29 @@ function App() {
           onZoomIn={zoomIn}
           onZoomOut={zoomOut}
           onResetZoom={resetZoom}
+          autocompleteEnabled={inlineAutocomplete.settings.enabled}
+          autocompleteMode={inlineAutocomplete.settings.writingMode}
+          autocompleteDelayMs={inlineAutocomplete.settings.delayMs}
+          autocompleteGenerating={inlineAutocomplete.isGenerating}
+          ollamaConnected={ollama.connectionStatus === "connected"}
+          onToggleAutocomplete={inlineAutocomplete.toggleEnabled}
+          onChangeAutocompleteMode={inlineAutocomplete.setWritingMode}
+          onChangeAutocompleteDelayMs={inlineAutocomplete.setDelayMs}
+          grammarChecking={grammarAssist.isChecking}
+          grammarSuggestionCount={grammarAssist.suggestionCount}
+          onCheckGrammar={() => handleOpenGrammarPanel(true)}
+          onCancelGrammarCheck={grammarAssist.cancelCheck}
+          onApplyAllGrammarFixes={grammarAssist.applyAll}
+          onClearGrammarSuggestions={grammarAssist.clearAll}
+          ollamaModels={ollama.models}
+          selectedOllamaModel={
+            inlineAutocomplete.effectiveModel || ollama.settings.model
+          }
+          onSelectOllamaModel={handleSelectStatusBarOllamaModel}
+          onOpenOllamaSettings={() => {
+            setSettingsCategory("ollama");
+            setAiSettingsOpen(true);
+          }}
         />
       )}
       {isDragOver && (
@@ -2559,6 +2749,14 @@ function App() {
         webSearchProvider={ollama.settings.webSearchProvider}
         onUpdateApiKey={ollama.updateApiKey}
         onSetWebSearchProvider={ollama.setWebSearchProvider}
+        autocompleteEnabled={inlineAutocomplete.settings.enabled}
+        autocompleteModel={inlineAutocomplete.settings.model}
+        autocompleteMode={inlineAutocomplete.settings.writingMode}
+        autocompleteDelayMs={inlineAutocomplete.settings.delayMs}
+        onToggleAutocomplete={inlineAutocomplete.toggleEnabled}
+        onSelectAutocompleteModel={inlineAutocomplete.setModel}
+        onSelectAutocompleteMode={inlineAutocomplete.setWritingMode}
+        onChangeAutocompleteDelayMs={inlineAutocomplete.setDelayMs}
         hermesUrl={hermes.settings.apiUrl}
         hermesModels={hermes.models}
         hermesSelectedModel={hermes.settings.model}
