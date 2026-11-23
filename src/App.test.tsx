@@ -258,6 +258,8 @@ describe("AI Chat Sidebar integration", () => {
     localStorage.setItem("capyedit_ai_panel_visible", "true");
     render(<App />);
 
+    fireEvent.click(screen.getByTitle("Toggle sidebar (Cmd+E / Cmd+\\)"));
+
     const container = screen.getByTestId("ai-chat-sidebar-container");
     expect(container).toBeInTheDocument();
     expect(container.tagName.toLowerCase()).toBe("aside");
@@ -276,9 +278,17 @@ describe("AI Chat Sidebar integration", () => {
     try {
       render(<App />);
 
-      const leftShell = screen.getByTestId("left-sidebar-shell");
-      expect(leftShell).toHaveAttribute("data-phase", "open");
+      expect(screen.queryByTestId("left-sidebar-shell")).not.toBeInTheDocument();
       expect(screen.queryByTestId("right-sidebar-shell")).not.toBeInTheDocument();
+
+      // Open left sidebar -> opening -> open
+      fireEvent.click(screen.getByTitle("Toggle sidebar (Cmd+E / Cmd+\\)"));
+      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "opening");
+
+      act(() => {
+        vi.advanceTimersByTime(260);
+      });
+      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "open");
 
       // Close left sidebar -> enters closing phase, then unmounts after 260ms
       fireEvent.click(screen.getByTitle("Toggle sidebar (Cmd+E / Cmd+\\)"));
@@ -288,15 +298,6 @@ describe("AI Chat Sidebar integration", () => {
         vi.advanceTimersByTime(260);
       });
       expect(screen.queryByTestId("left-sidebar-shell")).not.toBeInTheDocument();
-
-      // Re-open left sidebar -> opening -> open
-      fireEvent.click(screen.getByTitle("Toggle sidebar (Cmd+E / Cmd+\\)"));
-      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "opening");
-
-      act(() => {
-        vi.advanceTimersByTime(260);
-      });
-      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "open");
 
       // Open right AI chat panel -> opening -> open -> closing -> closed
       fireEvent.click(screen.getByTitle("AI Assistant (Cmd+J)"));
@@ -325,18 +326,9 @@ describe("AI Chat Sidebar integration", () => {
     try {
       render(<App />);
 
-      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "open");
-
-      // Cmd+E hides left sidebar
-      fireEvent.keyDown(window, { key: "e", metaKey: true });
-      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "closing");
-
-      act(() => {
-        vi.advanceTimersByTime(260);
-      });
       expect(screen.queryByTestId("left-sidebar-shell")).not.toBeInTheDocument();
 
-      // Cmd+E again restores left sidebar
+      // Cmd+E opens left sidebar
       fireEvent.keyDown(window, { key: "e", metaKey: true });
       expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "opening");
 
@@ -344,6 +336,15 @@ describe("AI Chat Sidebar integration", () => {
         vi.advanceTimersByTime(260);
       });
       expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "open");
+
+      // Cmd+E again hides left sidebar
+      fireEvent.keyDown(window, { key: "e", metaKey: true });
+      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "closing");
+
+      act(() => {
+        vi.advanceTimersByTime(260);
+      });
+      expect(screen.queryByTestId("left-sidebar-shell")).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -622,6 +623,9 @@ describe("Undo/Redo in WYSIWYG & across mode switches", () => {
 });
 
 describe("Dia Workspace & Theme Dial integration", () => {
+  const openLeftSidebar = () => {
+    fireEvent.click(screen.getByTitle("Toggle sidebar (Cmd+E / Cmd+\\)"));
+  };
   beforeEach(() => {
     localStorage.clear();
     clearProfileTint();
@@ -647,6 +651,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
   it("clicking New file (Cmd+N) creates a real note in General and opens Untitled.md in editor & ProjectTree", async () => {
     render(<App />);
+    openLeftSidebar();
 
     // Wait for workspace bootstrap (General / Welcome)
     await waitFor(() => {
@@ -672,6 +677,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
   it("renders ProfileBar & Theme Dial trigger in sidebar and switches tint live on Peach preset", async () => {
     render(<App />);
+    openLeftSidebar();
 
     const dialBtn = await screen.findByRole("button", { name: "Customize profile tint" });
     fireEvent.click(dialBtn);
@@ -690,6 +696,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
   it("spawns a new window on Cmd+Shift+N while Cmd+N creates a workspace note", async () => {
     render(<App />);
+    openLeftSidebar();
 
     await waitFor(() => {
       expect(screen.getByText("General")).toBeInTheDocument();
@@ -710,6 +717,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
   it("opens workspace note, auto-saves edits after 800ms, and excludes workspace notes from external Recent tab", async () => {
     render(<App />);
+    openLeftSidebar();
 
     const welcomeNoteBtn = await screen.findByRole("button", { name: /^Welcome$/i });
     await act(async () => {
@@ -748,6 +756,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
   it("wires Workspace Home Folder picker and Reset Default in Settings -> General", async () => {
     vi.mocked(openDialog).mockResolvedValueOnce("/CustomCapyHome");
     render(<App />);
+    openLeftSidebar();
 
     await waitFor(() => {
       expect(screen.getByText("General")).toBeInTheDocument();
@@ -788,6 +797,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
   it("uses dia-chrome-backdrop on root, leaves sidebar overflow unclipped, and isolates Zen Mode", async () => {
     const { container } = render(<App />);
+    openLeftSidebar();
 
     await waitFor(() => {
       expect(document.documentElement.style.getPropertyValue("--accent")).not.toBe("");
@@ -809,6 +819,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
   it("moves active note across projects via pointer drag-and-drop with animate-toast-in toast, renames, and deletes cleanly", async () => {
     const { container } = render(<App />);
+    openLeftSidebar();
 
     await waitFor(() => {
       expect(screen.getByText("General")).toBeInTheDocument();
@@ -881,6 +892,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
   it("flushes dirty workspace note on onCloseRequested without confirm prompt, and prompts only if flush fails", async () => {
     render(<App />);
+    openLeftSidebar();
 
     const welcomeNoteBtn = await screen.findByRole("button", { name: /^Welcome$/i });
     await act(async () => {
@@ -938,6 +950,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
   it("prompts and prevents close on dirty external/unnamed file during onCloseRequested", async () => {
     render(<App />);
+    openLeftSidebar();
 
     await waitFor(() => {
       expect(screen.getByText("General")).toBeInTheDocument();
@@ -980,6 +993,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
     try {
       render(<App />);
+      openLeftSidebar();
 
       const welcomeNoteBtn = await screen.findByRole("button", { name: /^Welcome$/i });
       await act(async () => {
@@ -1067,6 +1081,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
   it("saves workspace notes on Cmd+S via workspace.writeNote even in Tauri runtime without delegating to saveFile", async () => {
     render(<App />);
+    openLeftSidebar();
 
     const welcomeNoteBtn = await screen.findByRole("button", { name: /^Welcome$/i });
     await act(async () => {
@@ -1096,6 +1111,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
   it("shows error toast with status/aria-live when moveNote or renameNote fails", async () => {
     const { container } = render(<App />);
+    openLeftSidebar();
 
     await waitFor(() => {
       expect(screen.getByText("General")).toBeInTheDocument();
@@ -1172,6 +1188,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
   it("flushes dirty workspace note and resets via newFile on Home Folder switch without leaking into recentFiles", async () => {
     vi.mocked(openDialog).mockResolvedValueOnce("/CustomCapyHome");
     render(<App />);
+    openLeftSidebar();
 
     const welcomeNoteBtn = await screen.findByRole("button", { name: /^Welcome$/i });
     await act(async () => {
@@ -1278,6 +1295,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
     try {
       render(<App />);
+      openLeftSidebar();
 
       const welcomeBtn = await screen.findByRole("button", { name: /^Welcome$/i });
 
@@ -1425,6 +1443,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
       cleanup();
       render(<App />);
+      openLeftSidebar();
       const recentTab = await screen.findByRole("button", { name: /Recent/i });
       fireEvent.click(recentTab);
       fireEvent.click(await screen.findByTitle("/mock/path/recent.md"));
@@ -1530,6 +1549,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
     try {
       render(<App />);
+      openLeftSidebar();
 
       await waitFor(() => {
         expect(screen.getByText("General")).toBeInTheDocument();
@@ -1589,6 +1609,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
 
   it("opens FindReplaceBar on Cmd+F and Universal Search on Cmd+Shift+F with focused input", async () => {
     render(<App />);
+    openLeftSidebar();
 
     // Wait for initial workspace load
     await waitFor(() => {
@@ -1634,6 +1655,7 @@ describe("Dia Workspace & Theme Dial integration", () => {
     localStorage.clear();
 
     render(<App />);
+    openLeftSidebar();
 
     await waitFor(() => {
       expect(screen.getByText("General")).toBeInTheDocument();

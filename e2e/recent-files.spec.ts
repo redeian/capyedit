@@ -7,11 +7,13 @@ test.describe("Recent Files", () => {
     await page.goto("/");
     await page.waitForSelector(".ProseMirror", { timeout: 15000 });
     await page.evaluate(() => localStorage.removeItem("capyedit-recent-files"));
+    await page.locator('button[title*="Toggle sidebar"]').click();
   });
 
   test("recent files section appears after opening a file", async ({ page }) => {
     await page.reload();
     await page.waitForSelector(".ProseMirror", { timeout: 15000 });
+    await page.locator('button[title*="Toggle sidebar"]').click();
     await expect(page.getByText("Recent")).not.toBeVisible();
     await page.locator('button[title*="Open file"]').click();
     await page.waitForTimeout(500);
@@ -24,6 +26,7 @@ test.describe("Recent Files", () => {
     await expect(page.getByText("Recent")).toBeVisible();
     await page.reload();
     await page.waitForSelector(".ProseMirror", { timeout: 15000 });
+    await page.locator('button[title*="Toggle sidebar"]').click();
     await expect(page.getByText("Recent")).toBeVisible();
   });
 

@@ -90,7 +90,7 @@ function App() {
   const rawModeRef = useRef(false);
   const crossModeUndoneRef = useRef(0);
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [sidebarVisible, setSidebarVisible] = useState(true);
+  const [sidebarVisible, setSidebarVisible] = useState(false);
   const [notification, setNotification] = useState<{
     message: string;
     kind: "error" | "info";

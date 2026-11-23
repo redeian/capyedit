@@ -17,6 +17,7 @@ test.describe("CapyEdit — basic validation", () => {
   });
 
   test("sidebar shows Outline section", async ({ page }) => {
+    await page.keyboard.press("Meta+\\");
     await expect(page.getByText("Outline")).toBeVisible();
     await expect(page.getByText("No headings yet")).toBeVisible();
   });
@@ -55,13 +56,13 @@ test.describe("CapyEdit — basic validation", () => {
   });
 
   test("sidebar toggles with Cmd+\\", async ({ page }) => {
-    await expect(page.getByText("Outline")).toBeVisible();
-    await page.keyboard.press("Meta+\\");
-    await page.waitForTimeout(500);
     await expect(page.getByText("Outline")).not.toBeVisible();
     await page.keyboard.press("Meta+\\");
     await page.waitForTimeout(500);
     await expect(page.getByText("Outline")).toBeVisible();
+    await page.keyboard.press("Meta+\\");
+    await page.waitForTimeout(500);
+    await expect(page.getByText("Outline")).not.toBeVisible();
   });
 
   test("markdown headings render correctly", async ({ page }) => {
@@ -72,6 +73,7 @@ test.describe("CapyEdit — basic validation", () => {
     await editor.pressSequentially("Some paragraph text", { delay: 10 });
     await expect(page.locator("h1")).toContainText("Heading 1");
     // Sidebar outline should also show the heading
+    await page.keyboard.press("Meta+\\");
     await expect(page.locator("nav button")).toContainText("Heading 1");
   });
 });
