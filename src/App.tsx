@@ -2267,13 +2267,6 @@ function App() {
         onClose={() => setAboutOpen(false)}
       />
 
-      {ollama.isGenerating && (
-        <div className="fixed bottom-4 right-4 glass-pop text-text-primary px-4 py-2 rounded-full text-xs font-medium z-50 flex items-center gap-2.5">
-          <Loader2 size={14} className="animate-spin text-accent" />
-          <span>AI generating…</span>
-        </div>
-      )}
-
       {notification && (
         <div
           role="status"
