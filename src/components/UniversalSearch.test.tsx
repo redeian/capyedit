@@ -208,4 +208,66 @@ describe("UniversalSearch", () => {
     );
     expect(input).toHaveFocus();
   });
+
+  it("ignores mouse hover on results while preserving click activation and keyboard selection", async () => {
+    const user = userEvent.setup();
+    const readNoteContent = vi.fn().mockResolvedValue("Body text");
+    const onSelectNote = vi.fn();
+    const onSelectSetting = vi.fn();
+
+    render(
+      <UniversalSearch
+        open={true}
+        onClose={vi.fn()}
+        notes={notes}
+        currentFilePath="/CapyEditHome/General/Alpha.md"
+        currentContent="Alpha body"
+        readNoteContent={readNoteContent}
+        settings={[
+          {
+            id: "dark",
+            title: "Dark Theme",
+            subtitle: "Obsidian look",
+            categoryLabel: "Appearance",
+            keywords: ["dark"],
+            icon: "moon",
+            onSelect: onSelectSetting,
+          },
+        ]}
+        onSelectNote={onSelectNote}
+        onOpenFindInDocument={vi.fn()}
+      />,
+    );
+
+    const input = screen.getByPlaceholderText("Search notes, content, or settings…");
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(3);
+    expect(options[0]).toHaveAttribute("aria-selected", "true");
+    expect(options[1]).toHaveAttribute("aria-selected", "false");
+    expect(options[2]).toHaveAttribute("aria-selected", "false");
+
+    // Hovering over a non-active note or setting does not move active selection or add hover highlight classes
+    fireEvent.mouseEnter(options[1]);
+    await user.hover(options[1]);
+    fireEvent.mouseEnter(options[2]);
+    await user.hover(options[2]);
+
+    expect(options[0]).toHaveAttribute("aria-selected", "true");
+    expect(options[1]).toHaveAttribute("aria-selected", "false");
+    expect(options[2]).toHaveAttribute("aria-selected", "false");
+    expect(options[1].className).not.toContain("hover:bg-hover-bg");
+    expect(options[2].className).not.toContain("hover:bg-hover-bg");
+
+    // Pressing Enter still activates the originally active first option
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelectNote).toHaveBeenCalledTimes(1);
+    expect(onSelectNote).toHaveBeenCalledWith(
+      notes[0],
+      expect.objectContaining({ profileId: "personal" }),
+    );
+
+    // Clicking a non-active option still activates that clicked option
+    fireEvent.click(options[2]);
+    expect(onSelectSetting).toHaveBeenCalledTimes(1);
+  });
 });

@@ -361,15 +361,12 @@ export const UniversalSearch = memo(function UniversalSearch({
         type="button"
         role="option"
         aria-selected={isActive}
-        onMouseEnter={() => {
-          if (flatIdx >= 0) setActiveIndex(flatIdx);
-        }}
         onClick={() => activateResult(item)}
         style={{ animationDelay: `${Math.min(staggerIdx, 8) * 18}ms` }}
         className={`animate-result-in w-full text-left px-2.5 py-2 rounded-[12px] flex items-start gap-2.5 transition-all duration-150 ease-[var(--ease-spring)] cursor-pointer ${
           isActive
             ? "bg-accent-soft/90 text-text-primary ring-1 ring-accent/25 translate-x-[2px]"
-            : "hover:bg-hover-bg text-text-primary"
+            : "text-text-primary"
         }`}
       >
         <div
@@ -443,15 +440,12 @@ export const UniversalSearch = memo(function UniversalSearch({
         type="button"
         role="option"
         aria-selected={isActive}
-        onMouseEnter={() => {
-          if (flatIdx >= 0) setActiveIndex(flatIdx);
-        }}
         onClick={() => activateResult(item)}
         style={{ animationDelay: `${Math.min(staggerIdx, 8) * 18}ms` }}
         className={`animate-result-in w-full text-left px-2.5 py-2 rounded-[12px] flex items-center gap-2.5 transition-all duration-150 ease-[var(--ease-spring)] cursor-pointer ${
           isActive
             ? "bg-accent-soft/90 text-text-primary ring-1 ring-accent/25 translate-x-[2px]"
-            : "hover:bg-hover-bg text-text-primary"
+            : "text-text-primary"
         }`}
       >
         <div
