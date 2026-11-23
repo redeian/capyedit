@@ -108,7 +108,7 @@ pub fn run() {
         .item(&quit_item)
         .build()?;
 
-      let toggle_sidebar_item = MenuItemBuilder::with_id("toggle_sidebar", "Toggle Sidebar").accelerator("CmdOrCtrl+\\").build(app)?;
+      let toggle_sidebar_item = MenuItemBuilder::with_id("toggle_sidebar", "Toggle Sidebar").accelerator("CmdOrCtrl+E").build(app)?;
       let toggle_source_item = MenuItemBuilder::with_id("toggle_source", "Toggle Source Mode").accelerator("CmdOrCtrl+Shift+M").build(app)?;
 
       let present_item = MenuItemBuilder::with_id("present", "Present").accelerator("CmdOrCtrl+Shift+P").build(app)?;

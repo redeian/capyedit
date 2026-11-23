@@ -73,7 +73,7 @@ describe("TitleBar", () => {
 
   it("renders sidebar toggle", () => {
     render(<TitleBar {...defaultProps} />);
-    expect(screen.getByTitle("Toggle outline (Cmd+\\)")).toBeInTheDocument();
+    expect(screen.getByTitle("Toggle sidebar (Cmd+E / Cmd+\\)")).toBeInTheDocument();
   });
 
   it("shows Visual/Source toggle", () => {
@@ -139,7 +139,7 @@ describe("TitleBar", () => {
   it("calls onToggleSidebar when sidebar toggle is clicked", async () => {
     const onToggleSidebar = vi.fn();
     render(<TitleBar {...defaultProps} onToggleSidebar={onToggleSidebar} />);
-    await userEvent.click(screen.getByTitle("Toggle outline (Cmd+\\)"));
+    await userEvent.click(screen.getByTitle("Toggle sidebar (Cmd+E / Cmd+\\)"));
     expect(onToggleSidebar).toHaveBeenCalledTimes(1);
   });
 

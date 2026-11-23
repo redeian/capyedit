@@ -281,7 +281,7 @@ describe("AI Chat Sidebar integration", () => {
       expect(screen.queryByTestId("right-sidebar-shell")).not.toBeInTheDocument();
 
       // Close left sidebar -> enters closing phase, then unmounts after 260ms
-      fireEvent.click(screen.getByTitle("Toggle outline (Cmd+\\)"));
+      fireEvent.click(screen.getByTitle("Toggle sidebar (Cmd+E / Cmd+\\)"));
       expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "closing");
 
       act(() => {
@@ -290,7 +290,7 @@ describe("AI Chat Sidebar integration", () => {
       expect(screen.queryByTestId("left-sidebar-shell")).not.toBeInTheDocument();
 
       // Re-open left sidebar -> opening -> open
-      fireEvent.click(screen.getByTitle("Toggle outline (Cmd+\\)"));
+      fireEvent.click(screen.getByTitle("Toggle sidebar (Cmd+E / Cmd+\\)"));
       expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "opening");
 
       act(() => {
@@ -315,6 +315,35 @@ describe("AI Chat Sidebar integration", () => {
         vi.advanceTimersByTime(260);
       });
       expect(screen.queryByTestId("right-sidebar-shell")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("toggles left sidebar open and closed with Cmd+E", () => {
+    vi.useFakeTimers();
+    try {
+      render(<App />);
+
+      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "open");
+
+      // Cmd+E hides left sidebar
+      fireEvent.keyDown(window, { key: "e", metaKey: true });
+      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "closing");
+
+      act(() => {
+        vi.advanceTimersByTime(260);
+      });
+      expect(screen.queryByTestId("left-sidebar-shell")).not.toBeInTheDocument();
+
+      // Cmd+E again restores left sidebar
+      fireEvent.keyDown(window, { key: "e", metaKey: true });
+      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "opening");
+
+      act(() => {
+        vi.advanceTimersByTime(260);
+      });
+      expect(screen.getByTestId("left-sidebar-shell")).toHaveAttribute("data-phase", "open");
     } finally {
       vi.useRealTimers();
     }

@@ -141,6 +141,16 @@ export function useWysiwygEditor({
           return true;
         },
         handleKeyDown: (view, event) => {
+          // ── Suppress TipTap's Mod-e inline code keymap so Cmd+E toggles the sidebar ──
+          if (
+            (event.metaKey || event.ctrlKey) &&
+            !event.shiftKey &&
+            !event.altKey &&
+            event.key.toLowerCase() === "e"
+          ) {
+            return true;
+          }
+
           // ── Tab / Shift-Tab: keep focus inside the editor ──
           if (event.key === "Tab") {
             event.preventDefault();

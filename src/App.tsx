@@ -1604,7 +1604,10 @@ function App() {
       }
       else if (mod && !e.shiftKey && (e.key === "w" || e.key === "W")) { e.preventDefault(); handleCloseWindow(); }
       else if (mod && !e.shiftKey && (e.key === "q" || e.key === "Q")) { e.preventDefault(); handleCloseAllWindows(); }
-      else if (mod && e.key === "\\") { e.preventDefault(); setSidebarVisible((v) => !v); }
+      else if (mod && !e.shiftKey && !e.altKey && (e.key === "\\" || e.key.toLowerCase() === "e")) {
+        e.preventDefault();
+        setSidebarVisible((v) => !v);
+      }
       else if (mod && e.key === "f") { e.preventDefault(); setFindReplaceVisible((v) => !v); }
       else if (mod && e.shiftKey && e.key === "M") { e.preventDefault(); handleToggleRawMode(); }
       else if (mod && (e.key === "j" || e.key === "J")) { e.preventDefault(); handleToggleAiPanel(); }
@@ -1630,9 +1633,9 @@ function App() {
         setPresentMode((v) => !v);
       }
       // ── Formatting shortcuts (WYSIWYG mode only) ──
-      // Note: Bold (Ctrl+B), Italic (Ctrl+I), Inline code (Ctrl+E), and
-      // Numbered list (Ctrl+Shift+7) are handled natively by TipTap's
-      // StarterKit — don't duplicate them here or they'll double-toggle.
+      // Note: Bold (Ctrl+B), Italic (Ctrl+I), and Numbered list (Ctrl+Shift+7)
+      // are handled natively by TipTap's StarterKit — don't duplicate them here
+      // or they'll double-toggle. Inline code uses Cmd+Shift+E so Cmd+E toggles the sidebar.
       if (mod && !rawMode && editor) {
         if (!e.shiftKey) {
           if (e.key === "0") { e.preventDefault(); editor.chain().focus().setParagraph().run(); }
@@ -1659,6 +1662,7 @@ function App() {
         } else {
           // Shift combos
           if (e.key === "X" || e.key === "x") { e.preventDefault(); editor.chain().focus().toggleStrike().run(); }
+          else if (e.key === "E" || e.key === "e") { e.preventDefault(); editor.chain().focus().toggleCode().run(); }
           else if (e.key === "Q" || e.key === "q") { e.preventDefault(); editor.chain().focus().toggleBlockquote().run(); }
           else if (e.key === "K" || e.key === "k") { e.preventDefault(); editor.chain().focus().toggleCodeBlock().run(); }
         }

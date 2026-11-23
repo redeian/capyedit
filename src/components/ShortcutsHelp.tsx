@@ -14,7 +14,7 @@ const SHORTCUT_GROUPS: { title: string; shortcuts: { keys: string; label: string
       { keys: "⌘B", label: "Bold" },
       { keys: "⌘I", label: "Italic" },
       { keys: "⌘⇧X", label: "Strikethrough" },
-      { keys: "⌘E", label: "Inline code" },
+      { keys: "⌘⇧E", label: "Inline code" },
       { keys: "⌘⇧K", label: "Code block" },
       { keys: "⌘⇧Q", label: "Blockquote" },
     ],
@@ -50,7 +50,7 @@ const SHORTCUT_GROUPS: { title: string; shortcuts: { keys: string; label: string
   {
     title: "View & Tools",
     shortcuts: [
-      { keys: "⌘\\", label: "Toggle sidebar" },
+      { keys: "⌘E / ⌘\\", label: "Toggle sidebar" },
       { keys: "⌘F", label: "Find & Replace" },
       { keys: "⌘⇧M", label: "Toggle raw mode" },
       { keys: "⌘J / ⌘⇧/", label: "Toggle AI Assistant" },

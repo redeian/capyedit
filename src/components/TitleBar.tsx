@@ -124,7 +124,7 @@ export const TitleBar = memo(function TitleBar({
                 ? "bg-accent-soft text-accent"
                 : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
             }`}
-            title="Toggle outline (Cmd+\)"
+            title="Toggle sidebar (Cmd+E / Cmd+\)"
           >
             <PanelLeft size={15} />
           </button>
