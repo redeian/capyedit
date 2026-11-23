@@ -52,6 +52,7 @@ const SHORTCUT_GROUPS: { title: string; shortcuts: { keys: string; label: string
     shortcuts: [
       { keys: "⌘E / ⌘\\", label: "Toggle sidebar" },
       { keys: "⌘F", label: "Find & Replace" },
+      { keys: "⌘⇧F", label: "Universal Search" },
       { keys: "⌘⇧M", label: "Toggle raw mode" },
       { keys: "⌘J / ⌘⇧/", label: "Toggle AI Assistant" },
       { keys: "⌘⇧H", label: "Open Hermes Agent in Sidebar" },

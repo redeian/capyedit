@@ -906,4 +906,35 @@ describe("useWorkspace", () => {
       "Untitled.md",
     ]);
   });
+
+  it("keeps notes sorted alphabetically by name when notes are created and renamed", async () => {
+    const driver = createMemoryVirtualFsDriver("test-workspace-alpha-sort");
+    await driver.mkdir("/CapyEditHome/General", { recursive: true });
+    await driver.writeTextFile("/CapyEditHome/General/Beta.md", "beta");
+
+    const { result } = renderHook(() =>
+      useWorkspace({ customHomeFolder: null, driver }),
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    let firstNotePath = "";
+    let secondNotePath = "";
+    await act(async () => {
+      const n1 = await result.current.createNote("General");
+      const n2 = await result.current.createNote("General");
+      firstNotePath = n1.path;
+      secondNotePath = n2.path;
+    });
+
+    await act(async () => {
+      await result.current.renameNote(firstNotePath, "Gamma");
+      await result.current.renameNote(secondNotePath, "Alpha");
+    });
+
+    expect(result.current.visibleProjects[0].notes.map((n) => n.name)).toEqual([
+      "Alpha.md",
+      "Beta.md",
+      "Gamma.md",
+    ]);
+  });
 });

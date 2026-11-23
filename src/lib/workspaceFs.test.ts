@@ -189,11 +189,13 @@ describe("workspaceFs", () => {
       expect(snapshot.projects.map((p) => p.name)).toEqual(["Notes"]);
     });
 
-    it("lists only .md/.markdown/.txt notes sorted by updatedAt desc then title asc", async () => {
+    it("lists only .md/.markdown/.txt notes sorted naturally by name", async () => {
       const driver = createMemoryVirtualFsDriver("test-note-sort");
       await driver.mkdir(`${HOME}/Docs`, { recursive: true });
       await driver.writeTextFile(`${HOME}/Docs/zeta.markdown`, "z");
+      await driver.writeTextFile(`${HOME}/Docs/Note 10.md`, "n10");
       await driver.writeTextFile(`${HOME}/Docs/alpha.txt`, "a");
+      await driver.writeTextFile(`${HOME}/Docs/Note 2.md`, "n2");
       await driver.writeTextFile(`${HOME}/Docs/image.png`, "png");
 
       const baseStat = driver.stat.bind(driver);
@@ -212,8 +214,13 @@ describe("workspaceFs", () => {
 
       const snapshot = await loadWorkspace(HOME, spyDriver);
       const docs = snapshot.projects.find((p) => p.name === "Docs");
-      expect(docs?.notes.map((n) => n.name)).toEqual(["zeta.markdown", "alpha.txt"]);
-      expect(docs?.notes.map((n) => n.title)).toEqual(["zeta", "alpha"]);
+      expect(docs?.notes.map((n) => n.name)).toEqual([
+        "alpha.txt",
+        "Note 2.md",
+        "Note 10.md",
+        "zeta.markdown",
+      ]);
+      expect(docs?.notes.map((n) => n.title)).toEqual(["alpha", "Note 2", "Note 10", "zeta"]);
     });
 
     it("reconciles activeProjectName to belong to the active profile", async () => {

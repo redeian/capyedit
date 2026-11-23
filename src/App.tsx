@@ -48,6 +48,8 @@ import { AboutDialog } from "./components/AboutDialog";
 import { PresentMode } from "./components/PresentMode";
 import { AnimatedPresence } from "./components/AnimatedPresence";
 import { AIChatSidebar, type AIBackend } from "./components/AIChatSidebar";
+import { UniversalSearch } from "./components/UniversalSearch";
+import type { SettingSearchEntry, UniversalSearchNote } from "./lib/universalSearch";
 // PDF export is lazy-loaded on demand to keep initial bundle small
 
 function normalizeComparablePath(rawPath: string): string {
@@ -199,6 +201,8 @@ function App() {
   const [exporting, setExporting] = useState<"pdf" | "word" | "pptx" | null>(null);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [settingsCategory, setSettingsCategory] = useState<"general" | "ollama" | "hermes" | "pdf">("general");
+  const [universalSearchOpen, setUniversalSearchOpen] = useState(false);
+  const pendingSearchJumpRef = useRef<{ path: string; query: string } | null>(null);
   const [aiToolbarVisible, setAiToolbarVisible] = useState(false);
   const [selectedText, setSelectedText] = useState("");
   const [aiExpanded, setAiExpanded] = useState(false);
@@ -1528,6 +1532,276 @@ function App() {
     ],
   );
 
+  const focusTextMatchInEditor = useCallback((rawQuery: string) => {
+    const trimmed = rawQuery.trim();
+    const activeEd = wysiwygEditorRef.current ?? editorRef.current;
+    if (!trimmed || !activeEd || activeEd.isDestroyed || rawModeRef.current) return;
+
+    const lowerNeedle = trimmed.toLowerCase();
+    let matchRange: { from: number; to: number } | null = null;
+    activeEd.state.doc.descendants((node, pos) => {
+      if (matchRange || !node.isText || !node.text) return;
+      const idx = node.text.toLowerCase().indexOf(lowerNeedle);
+      if (idx !== -1) {
+        matchRange = { from: pos + idx, to: pos + idx + trimmed.length };
+      }
+    });
+    if (!matchRange) return;
+
+    const { from, to } = matchRange as { from: number; to: number };
+    try {
+      activeEd.commands.focus();
+      activeEd.commands.setTextSelection({ from, to });
+      const coords = activeEd.view?.coordsAtPos?.(from);
+      const container = scrollContainerRef.current;
+      if (container && coords) {
+        const containerTop = container.getBoundingClientRect().top;
+        const targetTop = Math.max(0, container.scrollTop + coords.top - containerTop - 80);
+        if (typeof container.scrollTo === "function") {
+          container.scrollTo({ top: targetTop, behavior: "smooth" });
+        } else {
+          container.scrollTop = targetTop;
+        }
+      }
+    } catch {
+      // Ignore selection/scroll errors if editor view unmounts mid-transition
+    }
+  }, []);
+
+  useEffect(() => {
+    const pending = pendingSearchJumpRef.current;
+    if (!pending || !fileState.path || !editor || editor.isDestroyed || rawMode) return;
+    if (normalizeComparablePath(fileState.path) !== pending.path) return;
+    pendingSearchJumpRef.current = null;
+    const rafId = requestAnimationFrame(() => {
+      focusTextMatchInEditor(pending.query);
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [editor, fileState.path, rawMode, focusTextMatchInEditor]);
+
+  const handleUniversalSelectNote = useCallback(
+    async (
+      note: UniversalSearchNote,
+      options?: { query?: string; profileId?: string },
+    ) => {
+      const targetKey = normalizeComparablePath(note.path);
+      const alreadyOpen =
+        Boolean(fileStateRef.current.path) &&
+        normalizeComparablePath(fileStateRef.current.path!) === targetKey;
+
+      if (options?.query) {
+        pendingSearchJumpRef.current = { path: targetKey, query: options.query };
+      } else {
+        pendingSearchJumpRef.current = null;
+      }
+
+      if (options?.profileId && options.profileId !== workspace.activeProfileId) {
+        await handleSwitchProfile(options.profileId);
+      }
+
+      await handleSelectWorkspaceNote(note);
+
+      if (alreadyOpen && options?.query) {
+        pendingSearchJumpRef.current = null;
+        requestAnimationFrame(() => focusTextMatchInEditor(options.query!));
+      } else if (
+        fileStateRef.current.path &&
+        normalizeComparablePath(fileStateRef.current.path) !== targetKey
+      ) {
+        pendingSearchJumpRef.current = null;
+      }
+    },
+    [
+      focusTextMatchInEditor,
+      handleSelectWorkspaceNote,
+      handleSwitchProfile,
+      workspace.activeProfileId,
+    ],
+  );
+
+  const universalSearchNotes = useMemo<UniversalSearchNote[]>(() => {
+    const profileByProject = new Map<string, (typeof workspace.profiles)[number]>();
+    for (const profile of workspace.profiles) {
+      for (const projName of profile.projectNames) {
+        if (!profileByProject.has(projName)) {
+          profileByProject.set(projName, profile);
+        }
+      }
+    }
+
+    const list: UniversalSearchNote[] = [];
+    for (const proj of workspace.projects) {
+      const owner = profileByProject.get(proj.name) ?? workspace.activeProfile ?? undefined;
+      for (const note of proj.notes) {
+        list.push({
+          ...note,
+          profileId: owner?.id,
+          profileName: owner?.name,
+          profileEmoji: owner?.emoji,
+        });
+      }
+    }
+    return list;
+  }, [workspace.projects, workspace.profiles, workspace.activeProfile]);
+
+  const universalSettingsEntries = useMemo<SettingSearchEntry[]>(
+    () => [
+      {
+        id: "home-folder",
+        title: "Workspace Home Folder",
+        subtitle:
+          workspace.homePath ?? homeFolder ?? "Choose where CapyEditHome stores projects & notes",
+        categoryLabel: "General",
+        keywords: ["directory", "folder", "storage", "path", "capyedithome", "project"],
+        icon: "folder",
+        onSelect: () => {
+          setSettingsCategory("general");
+          setAiSettingsOpen(true);
+        },
+      },
+      {
+        id: "theme-light",
+        title: "Light Theme",
+        subtitle: "Switch appearance to crisp macOS Light glass",
+        categoryLabel: "Appearance",
+        keywords: ["appearance", "theme", "light", "bright", "day"],
+        icon: "sun",
+        badge: theme === "light" ? "Active" : undefined,
+        onSelect: () => setTheme("light"),
+      },
+      {
+        id: "theme-dark",
+        title: "Dark Theme",
+        subtitle: "Switch appearance to Obsidian Graphite dark mode",
+        categoryLabel: "Appearance",
+        keywords: ["appearance", "theme", "dark", "night", "obsidian"],
+        icon: "moon",
+        badge: theme === "dark" ? "Active" : undefined,
+        onSelect: () => setTheme("dark"),
+      },
+      {
+        id: "theme-sage",
+        title: "Sage Theme",
+        subtitle: "Switch appearance to botanical Sage green glass",
+        categoryLabel: "Appearance",
+        keywords: ["appearance", "theme", "sage", "green", "botanical"],
+        icon: "leaf",
+        badge: theme === "green" ? "Active" : undefined,
+        onSelect: () => setTheme("green"),
+      },
+      {
+        id: "status-bar",
+        title: "Status Bar",
+        subtitle: "Toggle bottom word count and zoom slider bar",
+        categoryLabel: "General",
+        keywords: ["word count", "zoom", "footer", "status", "toggle"],
+        icon: "status",
+        badge: showStatusBar ? "On" : "Off",
+        onSelect: () => setShowStatusBar(!showStatusBar),
+      },
+      {
+        id: "recent-files-count",
+        title: "Recent Files Shown",
+        subtitle: "Configure how many recent files appear in the sidebar",
+        categoryLabel: "General",
+        keywords: ["recent", "history", "sidebar", "count", "limit"],
+        icon: "settings",
+        badge: String(recentFilesCount),
+        onSelect: () => {
+          setSettingsCategory("general");
+          setAiSettingsOpen(true);
+        },
+      },
+      {
+        id: "zen-mode-settings",
+        title: "Zen Mode & Ambient Sound",
+        subtitle: "Configure wallpaper scenes, ambient rain/fire sound, and typing clicks",
+        categoryLabel: "General",
+        keywords: ["zen", "ambient", "sound", "typing", "wallpaper", "skyrim", "focus"],
+        icon: "zen",
+        onSelect: () => {
+          setSettingsCategory("general");
+          setAiSettingsOpen(true);
+        },
+      },
+      {
+        id: "toggle-zen-mode",
+        title: "Toggle Zen Mode",
+        subtitle: "Enter or exit distraction-free full-canvas writing mode",
+        categoryLabel: "View",
+        keywords: ["focus", "zen", "distraction", "fullscreen", "hide ui"],
+        icon: "zen",
+        badge: zenMode ? "Active" : undefined,
+        onSelect: () => handleToggleZenMode(),
+      },
+      {
+        id: "keyboard-shortcuts",
+        title: "Keyboard Shortcuts",
+        subtitle: "View all formatting, navigation, and tool shortcuts",
+        categoryLabel: "Help",
+        keywords: ["hotkeys", "keybindings", "cmd", "shortcuts", "help"],
+        icon: "keyboard",
+        onSelect: () => setShortcutsHelpOpen(true),
+      },
+      {
+        id: "ollama-settings",
+        title: "Ollama AI & Web Search",
+        subtitle: "Configure local Ollama server URL, model selection, and web search API",
+        categoryLabel: "Ollama",
+        keywords: ["ai", "llm", "model", "ollama", "web search", "duckduckgo", "api"],
+        icon: "sparkles",
+        onSelect: () => {
+          setSettingsCategory("ollama");
+          setAiSettingsOpen(true);
+        },
+      },
+      {
+        id: "hermes-settings",
+        title: "Hermes Agent",
+        subtitle: "Configure Hermes API endpoint, CLI binary path, and agent model",
+        categoryLabel: "Hermes Agent",
+        keywords: ["agent", "hermes", "cli", "api", "assistant"],
+        icon: "bot",
+        onSelect: () => {
+          setSettingsCategory("hermes");
+          setAiSettingsOpen(true);
+        },
+      },
+      {
+        id: "export-pdf-theme",
+        title: "Export & PDF Theme",
+        subtitle: "Customize PDF preset themes, typography, colors, and table styles",
+        categoryLabel: "Export",
+        keywords: ["pdf", "word", "pptx", "export", "print", "font", "theme", "colors"],
+        icon: "export",
+        onSelect: () => {
+          setSettingsCategory("pdf");
+          setAiSettingsOpen(true);
+        },
+      },
+      {
+        id: "find-in-document",
+        title: "Find & Replace in Current Document",
+        subtitle: "Search and replace text inside the active editor (Cmd+F)",
+        categoryLabel: "Editor",
+        keywords: ["find", "replace", "search", "document", "text"],
+        icon: "search",
+        onSelect: () => setFindReplaceVisible(true),
+      },
+    ],
+    [
+      handleToggleZenMode,
+      homeFolder,
+      recentFilesCount,
+      setShowStatusBar,
+      setTheme,
+      showStatusBar,
+      theme,
+      workspace.homePath,
+      zenMode,
+    ],
+  );
+
   // Clean up image assets no longer referenced by any document in the
   // current file's directory. Shows a notification with the result.
   const handleCleanupImages = useImageCleanup({
@@ -1608,7 +1882,16 @@ function App() {
         e.preventDefault();
         setSidebarVisible((v) => !v);
       }
-      else if (mod && e.key === "f") { e.preventDefault(); setFindReplaceVisible((v) => !v); }
+      else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setUniversalSearchOpen(false);
+        setFindReplaceVisible((v) => !v);
+      }
+      else if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setFindReplaceVisible(false);
+        setUniversalSearchOpen((v) => !v);
+      }
       else if (mod && e.shiftKey && e.key === "M") { e.preventDefault(); handleToggleRawMode(); }
       else if (mod && (e.key === "j" || e.key === "J")) { e.preventDefault(); handleToggleAiPanel(); }
       else if (mod && e.shiftKey && (e.key === "/" || e.key === "?")) {
@@ -2269,6 +2552,19 @@ function App() {
       <AboutDialog
         open={aboutOpen}
         onClose={() => setAboutOpen(false)}
+      />
+
+      {/* Cmd+F Universal Search across notes, content, and settings */}
+      <UniversalSearch
+        open={universalSearchOpen}
+        onClose={() => setUniversalSearchOpen(false)}
+        notes={universalSearchNotes}
+        currentFilePath={fileState.path}
+        currentContent={fileState.content}
+        readNoteContent={workspace.readNote}
+        settings={universalSettingsEntries}
+        onSelectNote={handleUniversalSelectNote}
+        onOpenFindInDocument={() => setFindReplaceVisible(true)}
       />
 
       {notification && (

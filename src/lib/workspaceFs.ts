@@ -820,6 +820,17 @@ function reconcileMetadata(
   return { metadata: normalized, changed };
 }
 
+/** Natural alphabetical note comparator (handles embedded numbers like Note 2 < Note 10). */
+export function compareNotesByName(
+  a: Pick<WorkspaceNote, "title" | "name">,
+  b: Pick<WorkspaceNote, "title" | "name">,
+): number {
+  return (
+    a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" }) ||
+    a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
+  );
+}
+
 function isNoteFile(entry: FsDirEntry): boolean {
   return entry.isFile && !entry.name.startsWith(".") && NOTE_EXT_PATTERN.test(entry.name);
 }
@@ -852,12 +863,7 @@ async function scanProjectNotes(
     }),
   );
 
-  return notes.sort(
-    (a, b) =>
-      b.updatedAt - a.updatedAt ||
-      a.title.localeCompare(b.title) ||
-      a.name.localeCompare(b.name),
-  );
+  return notes.sort(compareNotesByName);
 }
 
 /** Save normalized workspace metadata to `<homePath>/.capyedit.json`. */

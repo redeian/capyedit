@@ -1093,6 +1093,85 @@ a:active {
   min-height: 0;
 }
 
+@keyframes dia-spotlight-backdrop-in {
+  from {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    backdrop-filter: blur(6px);
+  }
+}
+
+@keyframes dia-spotlight-backdrop-out {
+  from {
+    opacity: 1;
+    backdrop-filter: blur(6px);
+  }
+  to {
+    opacity: 0;
+    backdrop-filter: blur(0px);
+  }
+}
+
+@keyframes dia-spotlight-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.006);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dia-spotlight-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.975);
+  }
+}
+
+@keyframes dia-result-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dia-spotlight-backdrop[data-phase="opening"] {
+  animation: dia-spotlight-backdrop-in 180ms ease both;
+}
+
+.dia-spotlight-backdrop[data-phase="closing"] {
+  animation: dia-spotlight-backdrop-out 160ms ease both;
+}
+
+.dia-spotlight-dialog[data-phase="opening"] {
+  animation: dia-spotlight-in 240ms var(--ease-spring) both;
+}
+
+.dia-spotlight-dialog[data-phase="closing"] {
+  animation: dia-spotlight-out 160ms var(--ease-spring) both;
+}
+
+.animate-result-in {
+  animation: dia-result-in 180ms var(--ease-spring) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dia-chrome-backdrop,
   .animate-profile-switch,
@@ -1108,6 +1187,9 @@ a:active {
   .dia-panel-shell-left,
   .dia-panel-shell-right,
   .dia-accordion,
+  .dia-spotlight-backdrop,
+  .dia-spotlight-dialog,
+  .animate-result-in,
   .btn-danger-icon,
   .btn-danger-ghost,
   .btn-danger-subtle,

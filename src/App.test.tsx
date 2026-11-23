@@ -1586,6 +1586,49 @@ describe("Dia Workspace & Theme Dial integration", () => {
       );
     }
   });
+
+  it("opens FindReplaceBar on Cmd+F and Universal Search on Cmd+Shift+F with focused input", async () => {
+    render(<App />);
+
+    // Wait for initial workspace load
+    await waitFor(() => {
+      expect(screen.getByText("Welcome")).toBeInTheDocument();
+    });
+
+    // Cmd+F opens normal in-document FindReplaceBar (not Universal Search)
+    fireEvent.keyDown(window, { key: "f", metaKey: true });
+    expect(await screen.findByPlaceholderText("Find")).toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText("Search notes, content, or settings…"),
+    ).not.toBeInTheDocument();
+
+    // Cmd+Shift+F closes FindReplaceBar, opens Universal Search, and focuses the textbox
+    fireEvent.keyDown(window, { key: "f", metaKey: true, shiftKey: true });
+    const searchInput = await screen.findByPlaceholderText(
+      "Search notes, content, or settings…",
+    );
+    expect(searchInput).toHaveFocus();
+
+    // Real-time search matches settings (e.g. Ollama) -> Enter opens AI Settings on Ollama
+    fireEvent.change(searchInput, { target: { value: "Ollama" } });
+    expect(
+      await screen.findByRole("option", { name: /Ollama AI & Web Search/i }),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+
+    expect(await screen.findByLabelText("Settings")).toBeInTheDocument();
+    expect(screen.getByText("Server URL")).toBeInTheDocument();
+
+    // Re-open Universal Search with Cmd+Shift+F, verify focus & note search matches Welcome
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(window, { key: "f", metaKey: true, shiftKey: true });
+    const searchInput2 = await screen.findByPlaceholderText(
+      "Search notes, content, or settings…",
+    );
+    expect(searchInput2).toHaveFocus();
+    fireEvent.change(searchInput2, { target: { value: "Welcome" } });
+    expect(screen.getByRole("option", { name: /Welcome/i })).toBeInTheDocument();
+  });
 });
 
 

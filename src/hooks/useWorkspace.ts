@@ -6,6 +6,7 @@ import {
   type ProfileTint,
 } from "../lib/diaTint";
 import {
+  compareNotesByName,
   createNoteInProject,
   createProjectFolder,
   DEFAULT_PROJECT_NAME,
@@ -107,12 +108,7 @@ function normalizeComparablePath(rawPath: string): string {
 }
 
 function sortNotes(notes: WorkspaceNote[]): WorkspaceNote[] {
-  return [...notes].sort(
-    (a, b) =>
-      b.updatedAt - a.updatedAt ||
-      a.title.localeCompare(b.title) ||
-      a.name.localeCompare(b.name),
-  );
+  return [...notes].sort(compareNotesByName);
 }
 
 function sortProjects(projects: WorkspaceProject[]): WorkspaceProject[] {
