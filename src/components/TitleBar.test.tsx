@@ -198,20 +198,12 @@ describe("TitleBar", () => {
       });
     });
 
-    it("switches theme via quick theme buttons in settings menu", async () => {
-      const onSelectTheme = vi.fn();
-      render(<TitleBar {...defaultProps} theme="dark" onSelectTheme={onSelectTheme} />);
+    it("does not render an Appearance section in the settings menu", async () => {
+      render(<TitleBar {...defaultProps} />);
       await userEvent.click(screen.getByTitle("Settings"));
-      const lightBtn = screen.getByRole("button", { name: "Light" });
-      const darkBtn = screen.getByRole("button", { name: "Dark" });
-      const sageBtn = screen.getByRole("button", { name: "Sage" });
-
-      expect(lightBtn).toHaveAttribute("aria-pressed", "false");
-      expect(darkBtn).toHaveAttribute("aria-pressed", "true");
-      expect(sageBtn).toHaveAttribute("aria-pressed", "false");
-
-      await userEvent.click(lightBtn);
-      expect(onSelectTheme).toHaveBeenCalledWith("light");
+      expect(screen.queryByText(/Appearance/i)).not.toBeInTheDocument();
+      expect(screen.getByText("Settings")).toBeInTheDocument();
+      expect(screen.getByText("Keyboard Shortcuts")).toBeInTheDocument();
     });
 
     it("closes export menu when clicking outside and closes other menu on toggle", async () => {

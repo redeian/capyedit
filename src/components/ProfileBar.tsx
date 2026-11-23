@@ -324,7 +324,7 @@ export function ProfileBar({
                   onClick={handleDeleteActiveProfile}
                   disabled={isSubmitting}
                   aria-label="Delete profile"
-                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-red-500 hover:bg-red-500/10 disabled:opacity-40 transition-colors"
+                  className="btn-danger-subtle px-2.5 py-1.5 rounded-full text-[11px] font-medium disabled:opacity-40"
                 >
                   <Trash2 size={12} />
                   <span>Delete</span>
@@ -336,7 +336,7 @@ export function ProfileBar({
               <button
                 type="submit"
                 disabled={isSubmitting || !draftName.trim()}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-accent text-white disabled:opacity-40 transition-opacity"
+                className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-accent text-white disabled:opacity-40 transition-opacity"
               >
                 {displayedProfileMode === "manage" ? "Save" : "Create"}
               </button>

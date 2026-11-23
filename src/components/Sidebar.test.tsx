@@ -401,4 +401,69 @@ describe("Sidebar with Dia workspace", () => {
     expect(screen.getByRole("button", { name: /Recent/i })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("File 0")).not.toBeInTheDocument();
   });
+
+  it("renders Clear all in a dedicated footer outside the tab header and toggles the drawer via Collapse/Expand drawer", () => {
+    const workspace = {
+      homePath: "/home",
+      loading: false,
+      error: null,
+      profiles: [
+        {
+          id: "personal",
+          name: "Personal",
+          emoji: "✨",
+          tint: { hue: 212, saturation: 82, intensity: 48 },
+          projectNames: ["General"],
+        },
+      ],
+      activeProfile: {
+        id: "personal",
+        name: "Personal",
+        emoji: "✨",
+        tint: { hue: 212, saturation: 82, intensity: 48 },
+        projectNames: ["General"],
+      },
+      activeProjectName: "General",
+      projects: [],
+      collapsedProjects: [],
+      theme: "light" as const,
+      onSelectTheme: vi.fn(),
+      onSwitchProfile: vi.fn(),
+      onCreateProfile: vi.fn(),
+      onUpdateProfile: vi.fn(),
+      onDeleteProfile: vi.fn(),
+      onChangeTint: vi.fn(),
+      onSelectProject: vi.fn(),
+      onToggleProjectCollapsed: vi.fn(),
+      onCreateProject: vi.fn(),
+      onRenameProject: vi.fn(),
+      onDeleteProject: vi.fn(),
+      onSelectNote: vi.fn(),
+      onCreateNote: vi.fn(),
+      onRenameNote: vi.fn(),
+      onDeleteNote: vi.fn(),
+      onMoveNote: vi.fn(),
+    };
+
+    render(<Sidebar {...baseProps} recentFiles={makeFiles(7)} workspace={workspace} />);
+
+    // Collapse / Expand drawer button works cleanly
+    const collapseBtn = screen.getByRole("button", { name: "Collapse drawer" });
+    fireEvent.click(collapseBtn);
+    const expandBtn = screen.getByRole("button", { name: "Expand drawer" });
+    expect(screen.queryByText("No headings yet")).not.toBeInTheDocument();
+    fireEvent.click(expandBtn);
+    expect(screen.getByText("No headings yet")).toBeInTheDocument();
+
+    // Switch to Recent tab: Clear all & Show all live inside recent-drawer-footer
+    const recentTab = screen.getByRole("button", { name: /Recent/i });
+    fireEvent.click(recentTab);
+    const footer = screen.getByTestId("recent-drawer-footer");
+    const clearBtn = screen.getByRole("button", { name: "Clear all" });
+    const showAllBtn = screen.getByRole("button", { name: "Show all (2 more)" });
+
+    expect(footer).toContainElement(clearBtn);
+    expect(footer).toContainElement(showAllBtn);
+    expect(recentTab.closest("div")).not.toContainElement(clearBtn);
+  });
 });

@@ -1782,8 +1782,6 @@ function App() {
           onOpenHermes={handleOpenHermesInSidebar}
           onPresent={() => setPresentMode(true)}
           onToggleZenMode={handleToggleZenMode}
-          theme={theme}
-          onSelectTheme={setTheme}
         />
       )}
       <FindReplaceBar

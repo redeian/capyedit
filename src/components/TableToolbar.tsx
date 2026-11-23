@@ -103,7 +103,7 @@ export function TableToolbar({ editor }: TableToolbarProps) {
       <div className="w-px h-4 bg-border mx-0.5" />
       <button
         onClick={() => editor.chain().focus().deleteRow().run()}
-        className="glass-pop-toolbtn"
+        className="glass-pop-toolbtn hover:!text-danger hover:!bg-danger-soft"
         title="Delete row"
       >
         <Minus size={14} />
@@ -111,7 +111,7 @@ export function TableToolbar({ editor }: TableToolbarProps) {
       </button>
       <button
         onClick={() => editor.chain().focus().deleteColumn().run()}
-        className="glass-pop-toolbtn"
+        className="glass-pop-toolbtn hover:!text-danger hover:!bg-danger-soft"
         title="Delete column"
       >
         <Minus size={14} />
@@ -120,7 +120,7 @@ export function TableToolbar({ editor }: TableToolbarProps) {
       <div className="w-px h-4 bg-border mx-0.5" />
       <button
         onClick={() => editor.chain().focus().deleteTable().run()}
-        className="glass-pop-toolbtn text-red-500 hover:bg-red-500/15"
+        className="glass-pop-toolbtn !text-danger hover:!bg-danger-soft"
         title="Delete table"
       >
         <Trash2 size={14} />

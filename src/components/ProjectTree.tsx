@@ -790,10 +790,10 @@ export function ProjectTree({
                             ? `Confirm delete project ${project.name}`
                             : `Delete project ${project.name}`
                         }
-                        className={`px-1 py-0.5 rounded-[5px] text-[10px] transition-all duration-150 active:scale-90 ${
+                        className={`text-[10px] ${
                           isConfirmingDeleteProject
-                            ? "animate-confirm-pop text-red-500 bg-red-500/10 hover:bg-red-500/20 font-medium"
-                            : "text-text-muted hover:text-red-500 hover:bg-hover-bg"
+                            ? "btn-danger-confirm animate-confirm-pop px-2 py-0.5"
+                            : "btn-danger-icon p-1"
                         }`}
                       >
                         {isConfirmingDeleteProject ? "Delete?" : <Trash2 size={11} />}
@@ -901,10 +901,10 @@ export function ProjectTree({
                                     ? `Confirm delete ${displayTitle}`
                                     : `Delete ${displayTitle}`
                                 }
-                                className={`absolute right-1 top-1/2 -translate-y-1/2 px-1 py-0.5 rounded-[5px] text-[10px] transition-all duration-150 active:scale-90 ${
+                                className={`absolute right-1 top-1/2 -translate-y-1/2 text-[10px] ${
                                   isConfirmingDeleteNote
-                                    ? "animate-confirm-pop opacity-100 text-red-500 bg-red-500/10 hover:bg-red-500/20 font-medium"
-                                    : "opacity-0 group-hover:opacity-100 focus:opacity-100 text-text-muted hover:text-red-500 hover:bg-hover-bg"
+                                    ? "btn-danger-confirm animate-confirm-pop opacity-100 px-2 py-0.5"
+                                    : "btn-danger-icon opacity-0 group-hover:opacity-100 focus:opacity-100 p-1"
                                 }`}
                               >
                                 {isConfirmingDeleteNote ? "Delete?" : <Trash2 size={11} />}

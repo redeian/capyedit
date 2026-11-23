@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { ChevronRight, FileText, X } from "lucide-react";
+import { ChevronDown, FileText, Trash2, X } from "lucide-react";
 import type { RecentFile } from "../hooks/useRecentFiles";
 import type { Theme } from "../hooks/useTheme";
 import type { ProfileTint } from "../lib/diaTint";
@@ -132,12 +132,14 @@ export const Sidebar = memo(function Sidebar({
     };
   }, [confirmClear]);
 
-  const renderFileItem = (file: RecentFile) => {
+  const renderFileItem = (file: RecentFile, compact = false) => {
     const isActive = Boolean(currentFilePath && file.path === currentFilePath);
     return (
       <div
         key={file.path}
-        className={`group relative flex items-center gap-2.5 mx-2 px-2.5 py-2 rounded-[10px] cursor-pointer transition-all duration-150 ease-[var(--ease-spring)] hover:translate-x-[2px] active:scale-[0.98] ${
+        className={`group relative flex items-center gap-2.5 rounded-[10px] cursor-pointer transition-all duration-150 ease-[var(--ease-spring)] hover:translate-x-[2px] active:scale-[0.98] ${
+          compact ? "mx-0 px-2 py-1.5 pr-7" : "mx-2 px-2.5 py-2 pr-7"
+        } ${
           isActive
             ? "bg-accent-soft text-accent"
             : "hover:bg-hover-bg active:bg-active-bg"
@@ -171,14 +173,15 @@ export const Sidebar = memo(function Sidebar({
           </div>
         </div>
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             onRemoveRecent(file.path);
           }}
-          className="opacity-0 group-hover:opacity-100 absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md hover:bg-hover-bg transition-opacity"
+          className="opacity-0 group-hover:opacity-100 focus:opacity-100 absolute right-1.5 top-1/2 -translate-y-1/2 p-1 btn-danger-icon"
           title="Remove"
         >
-          <X size={12} className="text-text-muted" />
+          <X size={12} />
         </button>
       </div>
     );
@@ -243,20 +246,21 @@ export const Sidebar = memo(function Sidebar({
     targetEl?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   };
 
-  const renderRecentList = () => (
+  const renderRecentList = (compact = false, showToggleInList = true) => (
     <div className="space-y-0.5">
-      {visibleRecent.map(renderFileItem)}
+      {visibleRecent.map((file) => renderFileItem(file, compact))}
 
       {/* Older files, revealed when expanded */}
       {showAllRecent && hiddenRecentCount > 0 && (
         <div className="animate-fade-in space-y-0.5">
-          {recentFiles.slice(MAX_VISIBLE_RECENT).map(renderFileItem)}
+          {recentFiles.slice(MAX_VISIBLE_RECENT).map((file) => renderFileItem(file, compact))}
         </div>
       )}
 
       {/* Toggle: show all / show less */}
-      {hiddenRecentCount > 0 && (
+      {showToggleInList && hiddenRecentCount > 0 && (
         <button
+          type="button"
           onClick={() => setShowAllRecent((v) => !v)}
           className="block w-[calc(100%-1rem)] mx-2 text-left px-2.5 py-1.5 text-[11px] font-medium text-text-muted hover:text-accent hover:bg-hover-bg transition-colors rounded-[8px]"
         >
@@ -268,7 +272,7 @@ export const Sidebar = memo(function Sidebar({
     </div>
   );
 
-  const renderClearRecentButton = () => (
+  const renderClearRecentButton = (alwaysVisible = true) => (
     <button
       type="button"
       data-clear-recent-confirm="true"
@@ -282,14 +286,23 @@ export const Sidebar = memo(function Sidebar({
         }
       }}
       onBlur={() => setConfirmClear(false)}
-      className={`text-[10px] transition-all duration-150 active:scale-90 px-1.5 py-0.5 rounded-[5px] ${
+      className={
         confirmClear
-          ? "animate-confirm-pop opacity-100 text-red-500 bg-red-500/10 hover:bg-red-500/20 font-medium"
-          : "opacity-0 group-hover:opacity-100 text-text-muted hover:text-red-500 hover:bg-hover-bg"
-      }`}
-      title={confirmClear ? "Click again to confirm" : "Clear all recent files"}
+          ? "btn-danger-confirm animate-confirm-pop opacity-100 px-2.5 py-0.5 text-[10.5px]"
+          : `btn-danger-ghost px-2 py-0.5 text-[11px] font-medium ${
+              alwaysVisible ? "" : "opacity-80 group-hover:opacity-100 focus:opacity-100"
+            }`
+      }
+      title={confirmClear ? "Click again to clear recent" : "Clear recent files"}
     >
-      {confirmClear ? "Clear?" : "Clear all"}
+      {confirmClear ? (
+        "Clear?"
+      ) : (
+        <>
+          <Trash2 size={11} aria-hidden="true" />
+          <span>Clear all</span>
+        </>
+      )}
     </button>
   );
 
@@ -359,11 +372,11 @@ export const Sidebar = memo(function Sidebar({
         {/* Collapsible compact Outline & external Recent drawer */}
         <div
           className={`border-t border-border/60 shrink-0 flex flex-col ${
-            drawerOpen ? "max-h-[34%]" : ""
+            drawerOpen ? "max-h-[38%]" : ""
           }`}
         >
-          <div className="group flex items-center justify-between gap-1 px-2.5 py-1.5 shrink-0">
-            <div className="flex items-center gap-1 min-w-0">
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 shrink-0">
+            <div className="inline-flex items-center p-0.5 rounded-full bg-surface-subtle/90 border border-border/60 min-w-0">
               <button
                 type="button"
                 onClick={() => {
@@ -375,20 +388,14 @@ export const Sidebar = memo(function Sidebar({
                   }
                 }}
                 aria-expanded={drawerOpen && activeDrawerTab === "outline"}
-                className={`flex items-center gap-1.5 px-2 py-1 rounded-[7px] text-[11px] font-medium transition-all duration-150 active:scale-95 ${
+                className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] transition-all duration-150 ease-[var(--ease-spring)] active:scale-95 ${
                   drawerOpen && activeDrawerTab === "outline"
-                    ? "bg-surface-subtle text-text-primary"
-                    : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
+                    ? "bg-surface text-text-primary shadow-xs font-medium"
+                    : "text-text-muted hover:text-text-primary"
                 }`}
               >
-                <ChevronRight
-                  size={12}
-                  className={`transition-transform duration-200 ease-[var(--ease-spring)] ${
-                    drawerOpen && activeDrawerTab === "outline" ? "rotate-90" : ""
-                  }`}
-                />
                 <span>Outline</span>
-                <span className="text-[10px] tabular-nums px-1.5 rounded-full bg-surface-subtle text-text-muted">
+                <span className="text-[10px] tabular-nums opacity-70">
                   {headings.length}
                 </span>
               </button>
@@ -405,33 +412,68 @@ export const Sidebar = memo(function Sidebar({
                     }
                   }}
                   aria-expanded={drawerOpen && activeDrawerTab === "recent"}
-                  className={`flex items-center gap-1 px-2 py-1 rounded-[7px] text-[11px] font-medium transition-all duration-150 active:scale-95 ${
+                  className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] transition-all duration-150 ease-[var(--ease-spring)] active:scale-95 ${
                     drawerOpen && activeDrawerTab === "recent"
-                      ? "bg-surface-subtle text-text-primary"
-                      : "text-text-muted hover:text-text-primary hover:bg-hover-bg"
+                      ? "bg-surface text-text-primary shadow-xs font-medium"
+                      : "text-text-muted hover:text-text-primary"
                   }`}
                 >
                   <span>Recent</span>
-                  <span className="text-[10px] tabular-nums text-text-muted">
+                  <span className="text-[10px] tabular-nums opacity-70">
                     {recentFiles.length}
                   </span>
                 </button>
               )}
             </div>
 
-            {drawerOpen && activeDrawerTab === "recent" && recentFiles.length > 0 && (
-              <div className="shrink-0">{renderClearRecentButton()}</div>
-            )}
+            <button
+              type="button"
+              onClick={() => setDrawerOpen((prev) => !prev)}
+              aria-label={drawerOpen ? "Collapse drawer" : "Expand drawer"}
+              title={drawerOpen ? "Collapse drawer" : "Expand drawer"}
+              className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-hover-bg transition-all duration-150 ease-[var(--ease-spring)] active:scale-90"
+            >
+              <ChevronDown
+                size={13}
+                className={`transition-transform duration-200 ease-[var(--ease-spring)] ${
+                  drawerOpen ? "rotate-0" : "-rotate-90"
+                }`}
+              />
+            </button>
           </div>
 
           {drawerOpen && (
-            <div className="min-h-0 overflow-y-auto px-2 pb-2">
-              <div key={activeDrawerTab} className="animate-drawer-in">
-                {activeDrawerTab === "recent" && recentFiles.length > 0
-                  ? renderRecentList()
-                  : renderOutlineContent()}
+            <>
+              <div className="flex-1 min-h-0 overflow-y-auto px-2 pb-1.5">
+                <div key={activeDrawerTab} className="animate-drawer-in">
+                  {activeDrawerTab === "recent" && recentFiles.length > 0
+                    ? renderRecentList(true, false)
+                    : renderOutlineContent()}
+                </div>
               </div>
-            </div>
+
+              {activeDrawerTab === "recent" && recentFiles.length > 0 && (
+                <div
+                  data-testid="recent-drawer-footer"
+                  className="shrink-0 flex items-center justify-between gap-2 px-2.5 py-1.5 border-t border-border/45"
+                >
+                  {hiddenRecentCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllRecent((v) => !v)}
+                      className="text-[11px] font-medium text-text-muted hover:text-accent transition-colors px-1.5 py-0.5 rounded-full hover:bg-hover-bg active:scale-95"
+                    >
+                      {showAllRecent
+                        ? "Show less"
+                        : `Show all (${hiddenRecentCount} more)`}
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                  {renderClearRecentButton(true)}
+                </div>
+              )}
+            </>
           )}
         </div>
 

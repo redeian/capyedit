@@ -70,7 +70,7 @@ function MenuPanel({ position, setPosition, editor, onClose }: MenuPanelProps) {
       </button>
       <button
         onClick={() => exec(() => editor.chain().focus().deleteRow().run())}
-        className="glass-pop-item"
+        className="glass-pop-item glass-pop-item-danger-hover"
       >
         <span className="glass-pop-icon">
           <Trash2 size={14} />
@@ -101,7 +101,7 @@ function MenuPanel({ position, setPosition, editor, onClose }: MenuPanelProps) {
       </button>
       <button
         onClick={() => exec(() => editor.chain().focus().deleteColumn().run())}
-        className="glass-pop-item"
+        className="glass-pop-item glass-pop-item-danger-hover"
       >
         <span className="glass-pop-icon">
           <Trash2 size={14} />

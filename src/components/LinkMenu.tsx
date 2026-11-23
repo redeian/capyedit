@@ -227,7 +227,7 @@ export const LinkMenu = memo(function LinkMenu({ editor, onClose, isZenMode }: L
         <div className={`px-2 pb-1 pt-1 border-t ${isZenMode ? "border-amber-200/20" : "border-border"}`}>
           <button
             onClick={removeLink}
-            className="flex items-center gap-1.5 w-full px-2 py-1 rounded-md text-[11px] text-red-400 hover:bg-red-500/10 transition-colors"
+            className="btn-danger-subtle w-full px-2.5 py-1.5 rounded-[8px] text-[11px] font-medium"
           >
             <Trash2 size={11} />
             <span>Remove link</span>

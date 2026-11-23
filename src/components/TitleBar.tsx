@@ -12,12 +12,8 @@ import {
   FileType2,
   Focus,
   Sparkles,
-  Sun,
-  Moon,
-  Leaf,
 } from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
-import type { Theme } from "../hooks/useTheme";
 
 interface TitleBarProps {
   fileName: string;
@@ -43,15 +39,7 @@ interface TitleBarProps {
   onOpenHermes?: () => void;
   onPresent: () => void;
   onToggleZenMode?: () => void;
-  theme?: Theme;
-  onSelectTheme?: (theme: Theme) => void;
 }
-
-const THEME_OPTIONS: ReadonlyArray<{ id: Theme; label: string; Icon: typeof Sun }> = [
-  { id: "light", label: "Light", Icon: Sun },
-  { id: "dark", label: "Dark", Icon: Moon },
-  { id: "green", label: "Sage", Icon: Leaf },
-];
 
 const iconBtnClass =
   "w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 ease-[var(--ease-spring)] hover:scale-[1.06] active:scale-[0.92] text-text-muted hover:text-text-primary hover:bg-hover-bg";
@@ -77,8 +65,6 @@ export const TitleBar = memo(function TitleBar({
   onOpenShortcutsHelp,
   onPresent,
   onToggleZenMode,
-  theme = "light",
-  onSelectTheme,
 }: TitleBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -307,39 +293,7 @@ export const TitleBar = memo(function TitleBar({
             </button>
 
             <AnimatedPresence open={menuOpen} origin="top right">
-              <div className="absolute right-0 top-full mt-1.5 w-60 glass-pop rounded-2xl py-1.5 px-1.5 z-50">
-                {onSelectTheme && (
-                  <>
-                    <div className="px-2 py-1.5">
-                      <div className="text-[10px] font-medium uppercase tracking-wider text-text-muted mb-1.5">
-                        Appearance
-                      </div>
-                      <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-surface-subtle border border-border">
-                        {THEME_OPTIONS.map(({ id, label, Icon }) => {
-                          const active = theme === id;
-                          return (
-                            <button
-                              key={id}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => onSelectTheme(id)}
-                              className={`flex items-center justify-center gap-1 py-1 px-1.5 rounded-md text-[11px] transition-all duration-150 active:scale-[0.96] ${
-                                active
-                                  ? "bg-surface text-text-primary shadow-xs font-medium"
-                                  : "text-text-muted hover:text-text-primary"
-                              }`}
-                            >
-                              <Icon size={12} />
-                              <span>{label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    <div className="glass-pop-divider" />
-                  </>
-                )}
-
+              <div className="absolute right-0 top-full mt-1.5 w-56 glass-pop rounded-2xl py-1.5 px-1.5 z-50">
                 <button
                   onClick={() => {
                     closeMenu();

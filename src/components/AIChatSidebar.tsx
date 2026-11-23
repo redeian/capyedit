@@ -908,7 +908,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
                 <button
                   type="button"
                   onClick={() => handleDeleteMessage(msg.id)}
-                  className="p-1 rounded-lg hover:bg-hover-bg text-text-muted hover:text-rose-500 transition-all active:scale-95 cursor-pointer"
+                  className="btn-danger-icon p-1 cursor-pointer"
                   title="Delete message"
                 >
                   <Trash2 size={12} />
