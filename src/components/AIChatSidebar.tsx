@@ -353,6 +353,18 @@ export const AIChatSidebar = memo(function AIChatSidebar({
     return () => clearTimeout(focusTimer);
   }, [focusTrigger]);
 
+  // Smoothly auto-resize composer textarea up to 120px height
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const nextHeight = Math.min(el.scrollHeight, 120);
+    if (nextHeight > 0) {
+      el.style.height = `${nextHeight}px`;
+    }
+    el.style.overflowY = el.scrollHeight > 120 ? "auto" : "hidden";
+  }, [input]);
+
   // Persist chat history to localStorage
   useEffect(() => {
     try {
@@ -692,7 +704,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
   return (
     <div className="flex flex-col h-full bg-transparent select-none">
       {/* Compact Two-Row Dia Header */}
-      <div className="px-3 pt-2.5 pb-2 border-b border-border/70 flex flex-col gap-2 shrink-0">
+      <div className="px-3 pt-2.5 pb-2 border-b border-border/60 flex flex-col gap-2 shrink-0">
         {/* Row 1: Sliding segmented backend switcher + action buttons */}
         <div className="flex items-center justify-between gap-2">
           <div className="relative grid grid-cols-2 p-0.5 rounded-full bg-surface-subtle/90 border border-border/80 shrink-0">
@@ -778,7 +790,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
                   ? onSelectOllamaModel(e.target.value)
                   : onSelectHermesModel(e.target.value)
               }
-              className="flex-1 min-w-0 w-full px-2.5 py-1 rounded-full border border-border/80 bg-surface/80 hover:bg-surface text-[11px] font-medium text-text-primary outline-none focus:border-accent transition-colors truncate cursor-pointer"
+              className="flex-1 min-w-0 w-full h-7 px-2.5 rounded-full border border-border/80 bg-surface/80 hover:bg-surface text-[11px] leading-none font-medium text-text-primary outline-none focus:border-accent transition-colors truncate cursor-pointer"
             >
               {(backend === "ollama" ? ollamaModels : hermesModels).map((m) => (
                 <option key={m} value={m}>
@@ -792,7 +804,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
             <button
               type="button"
               onClick={onToggleWebSearch}
-              className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all active:scale-95 cursor-pointer ${
+              className={`shrink-0 inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11px] leading-none font-medium border transition-all active:scale-95 cursor-pointer ${
                 webSearchEnabled
                   ? "text-accent bg-accent-soft border-accent/30 shadow-2xs"
                   : "text-text-muted bg-surface/60 border-border/80 hover:bg-hover-bg hover:text-text-primary"
@@ -807,7 +819,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
       </div>
 
       {/* Messages Thread */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+      <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
         {messages.length === 0 && !effectiveIsGenerating && (
           <div
             key={backend}
@@ -857,12 +869,12 @@ export const AIChatSidebar = memo(function AIChatSidebar({
             }`}
           >
             {msg.role === "user" ? (
-              <div className="rounded-[18px] rounded-br-[6px] px-3.5 py-2.5 text-xs max-w-[92%] break-words whitespace-pre-wrap select-text bg-accent text-white shadow-xs">
+              <div className="rounded-[15px] rounded-br-[5px] px-3 py-2 text-[12.5px] leading-[1.55] max-w-[92%] break-words whitespace-pre-wrap select-text bg-accent text-white shadow-xs">
                 {msg.content}
               </div>
             ) : (
               <div
-                className="rounded-[18px] rounded-bl-[6px] px-3.5 py-2.5 text-xs max-w-[92%] break-words select-text bg-surface/95 border border-border/80 text-text-primary shadow-xs chat-markdown"
+                className="rounded-[15px] rounded-bl-[5px] px-3 py-2 text-[12.5px] leading-[1.55] max-w-[92%] break-words select-text bg-surface/95 border border-border/80 text-text-primary shadow-xs chat-markdown"
                 dangerouslySetInnerHTML={{ __html: markdownToHtml(msg.content) }}
               />
             )}
@@ -924,7 +936,7 @@ export const AIChatSidebar = memo(function AIChatSidebar({
             aria-label="Assistant is thinking"
             className="flex items-start animate-chat-msg-in"
           >
-            <div className="rounded-[18px] rounded-bl-[6px] px-3.5 py-2.5 bg-surface/95 border border-border/80 shadow-xs flex items-center gap-1.5">
+            <div className="rounded-[15px] rounded-bl-[5px] px-3 py-2.5 bg-surface/95 border border-border/80 shadow-xs flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-accent animate-dia-dot" />
               <span
                 className="w-1.5 h-1.5 rounded-full bg-accent animate-dia-dot"
@@ -941,14 +953,14 @@ export const AIChatSidebar = memo(function AIChatSidebar({
         {streamingContent && (
           <div className="flex flex-col items-start animate-chat-msg-in">
             <div
-              className="rounded-[18px] rounded-bl-[6px] px-3.5 py-2.5 text-xs max-w-[92%] bg-surface/95 border border-border/80 text-text-primary shadow-xs chat-markdown"
+              className="rounded-[15px] rounded-bl-[5px] px-3 py-2 text-[12.5px] leading-[1.55] max-w-[92%] bg-surface/95 border border-border/80 text-text-primary shadow-xs chat-markdown"
               dangerouslySetInnerHTML={{ __html: markdownToHtml(streamingContent) }}
             />
           </div>
         )}
 
         {activeError && (
-          <div className="p-2.5 rounded-2xl bg-red-500/10 border border-red-500/25 text-red-500 text-xs animate-chat-msg-in">
+          <div className="p-2.5 rounded-xl bg-danger-soft border border-danger-border text-danger text-[12px] leading-snug animate-chat-msg-in">
             {activeError}
           </div>
         )}
@@ -956,97 +968,48 @@ export const AIChatSidebar = memo(function AIChatSidebar({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Context attachment bar */}
-      <div className="px-3 py-1.5 border-t border-border/70 flex items-center gap-1.5 flex-wrap shrink-0">
-        {selectedText.trim() && (
+      {/* Unified Bottom Dock: Context Chips + Quick Actions + Composer */}
+      <div
+        ref={composerRef}
+        className="px-3 pt-2 pb-2.5 border-t border-border/60 space-y-2 shrink-0"
+      >
+        {/* Context attachment chips */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {selectedText.trim() && (
+            <button
+              type="button"
+              onClick={() => setIncludeSelection((v) => !v)}
+              className={`inline-flex items-center gap-1 h-6 px-2 rounded-full text-[11px] leading-none transition-all active:scale-95 border cursor-pointer ${
+                includeSelection
+                  ? "bg-accent/10 border-accent/30 text-accent font-medium"
+                  : "border-border/80 bg-surface/60 text-text-muted hover:bg-hover-bg"
+              }`}
+              title="Attach highlighted editor text"
+            >
+              <Paperclip size={11} />
+              <span className="truncate max-w-[140px]">Selection ({selectedText.length} chars)</span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => setIncludeSelection((v) => !v)}
-            className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] transition-all active:scale-95 border cursor-pointer ${
-              includeSelection
+            onClick={() => setIncludeDoc((v) => !v)}
+            className={`inline-flex items-center gap-1 h-6 px-2 rounded-full text-[11px] leading-none transition-all active:scale-95 border cursor-pointer ${
+              includeDoc
                 ? "bg-accent/10 border-accent/30 text-accent font-medium"
                 : "border-border/80 bg-surface/60 text-text-muted hover:bg-hover-bg"
             }`}
-            title="Attach highlighted editor text"
+            title="Attach entire document markdown as background context"
           >
-            <Paperclip size={11} />
-            <span className="truncate max-w-[140px]">Selection ({selectedText.length} chars)</span>
+            <FileText size={11} />
+            <span>Full Document</span>
           </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setIncludeDoc((v) => !v)}
-          className={`flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] transition-all active:scale-95 border cursor-pointer ${
-            includeDoc
-              ? "bg-accent/10 border-accent/30 text-accent font-medium"
-              : "border-border/80 bg-surface/60 text-text-muted hover:bg-hover-bg"
-          }`}
-          title="Attach entire document markdown as background context"
-        >
-          <FileText size={11} />
-          <span>Full Document</span>
-        </button>
-      </div>
-
-      {/* Input Composer */}
-      <div ref={composerRef} className="p-3 border-t border-border/70 space-y-2 relative shrink-0">
-        {/* Autocomplete Popover */}
-        {isPopoverOpen && (
-          <div
-            ref={popoverRef}
-            data-testid="autocomplete-popover"
-            role="listbox"
-            className="animate-pop-enter origin-bottom absolute bottom-full left-3 right-3 mb-1.5 max-h-60 overflow-y-auto glass-pop rounded-2xl z-30 py-1.5 px-1"
-          >
-            <div className="px-2.5 py-1 text-[10px] font-semibold tracking-wider text-text-muted uppercase border-b border-border mb-1">
-              {triggerInfo?.trigger === "/" ? "Slash Commands" : "Mentions & Context"}
-            </div>
-            {filteredItems.map((item, index) => {
-              const isHighlighted = index === safeHighlightedIndex;
-              const Icon = getCommandIcon(item.command);
-              const itemKey = item.command.replace(/^[/@]/, "");
-              return (
-                <button
-                  key={item.command}
-                  ref={isHighlighted ? highlightedItemRef : undefined}
-                  data-testid={`autocomplete-item-${itemKey}`}
-                  role="option"
-                  aria-selected={isHighlighted}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => handleSelectAutocomplete(item)}
-                  onMouseEnter={() => setHighlightedIndex(index)}
-                  className={`w-full text-left px-2.5 py-1.5 flex items-center justify-between gap-2 transition-colors cursor-pointer rounded-xl mx-auto ${
-                    isHighlighted
-                      ? "bg-accent-soft text-accent font-medium"
-                      : "text-text-primary hover:bg-hover-bg"
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={`p-1 rounded-md shrink-0 ${
-                        isHighlighted ? "bg-accent-soft text-accent" : "bg-hover-bg text-text-muted"
-                      }`}
-                    >
-                      <Icon size={12} />
-                    </span>
-                    <span className="font-semibold text-xs shrink-0">{item.command}</span>
-                    <span className="text-[11px] text-text-muted truncate">{item.label}</span>
-                  </div>
-                  <span className="text-[10px] text-text-muted truncate text-right shrink-0 max-w-[130px]">
-                    {item.description}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        </div>
 
         {/* Quick Action Transform Pills */}
         <div
           data-testid="quick-transform-pills"
-          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pr-5 [mask-image:linear-gradient(to_right,black_calc(100%-20px),transparent)]"
         >
           {QUICK_TRANSFORM_PILLS.map((pill) => {
             const Icon = pill.icon;
@@ -1058,53 +1021,107 @@ export const AIChatSidebar = memo(function AIChatSidebar({
                 onClick={() => handleQuickPillClick(pill)}
                 disabled={effectiveIsGenerating}
                 title={pill.prompt}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-border/80 bg-surface/80 hover:bg-surface hover:border-accent/40 text-text-secondary hover:text-accent hover:-translate-y-px active:scale-95 text-[11px] font-medium whitespace-nowrap transition-all cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
+                className="inline-flex items-center gap-1 h-[26px] px-2.5 rounded-full border border-border/75 bg-surface/80 hover:bg-surface hover:border-accent/40 text-text-secondary hover:text-accent hover:-translate-y-px active:scale-95 text-[11px] leading-none font-medium whitespace-nowrap transition-all cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed shadow-2xs"
               >
-                <Icon size={12} className="shrink-0" />
+                <Icon size={11} className="shrink-0 opacity-80" />
                 <span>{pill.label}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="relative flex items-end gap-1.5 border border-border/90 rounded-[20px] bg-surface/95 shadow-sm focus-within:border-accent/70 focus-within:ring-2 focus-within:ring-accent/15 px-3 py-2 transition-all">
-          <textarea
-            ref={textareaRef}
-            value={input}
-            onChange={handleInputChange}
-            onKeyDown={handleKeyDown}
-            onClick={handleSelectionChange}
-            onKeyUp={handleSelectionChange}
-            onSelect={handleSelectionChange}
-            placeholder={
-              backend === "ollama"
-                ? "Ask AI or give instructions… (Enter to send)"
-                : "Give Hermes a task… (Enter to send)"
-            }
-            rows={1}
-            className="w-full bg-transparent text-xs text-text-primary placeholder:text-text-muted outline-none resize-none max-h-40 leading-relaxed"
-          />
-
-          {effectiveIsGenerating ? (
-            <button
-              type="button"
-              onClick={handleCancelClick}
-              className="w-7 h-7 rounded-full flex items-center justify-center bg-red-500 text-white hover:bg-red-600 hover:scale-105 active:scale-95 transition-all shrink-0 cursor-pointer"
-              title="Stop generation"
+        {/* Composer + Popover wrapper */}
+        <div className="relative">
+          {isPopoverOpen && (
+            <div
+              ref={popoverRef}
+              data-testid="autocomplete-popover"
+              role="listbox"
+              className="animate-pop-enter origin-bottom absolute bottom-full left-0 right-0 mb-1.5 max-h-60 overflow-y-auto glass-pop rounded-2xl z-30 py-1.5 px-1"
             >
-              <Square size={12} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => handleSend()}
-              disabled={!input.trim()}
-              className="w-7 h-7 rounded-full flex items-center justify-center bg-accent text-white hover:opacity-90 hover:scale-105 active:scale-95 disabled:opacity-30 disabled:hover:scale-100 transition-all shrink-0 cursor-pointer"
-              title="Send"
-            >
-              <Send size={12} />
-            </button>
+              <div className="px-2.5 py-1 text-[10px] font-semibold tracking-wider text-text-muted uppercase border-b border-border mb-1">
+                {triggerInfo?.trigger === "/" ? "Slash Commands" : "Mentions & Context"}
+              </div>
+              {filteredItems.map((item, index) => {
+                const isHighlighted = index === safeHighlightedIndex;
+                const Icon = getCommandIcon(item.command);
+                const itemKey = item.command.replace(/^[/@]/, "");
+                return (
+                  <button
+                    key={item.command}
+                    ref={isHighlighted ? highlightedItemRef : undefined}
+                    data-testid={`autocomplete-item-${itemKey}`}
+                    role="option"
+                    aria-selected={isHighlighted}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleSelectAutocomplete(item)}
+                    onMouseEnter={() => setHighlightedIndex(index)}
+                    className={`w-full text-left px-2.5 py-1.5 flex items-center justify-between gap-2 transition-colors cursor-pointer rounded-xl mx-auto ${
+                      isHighlighted
+                        ? "bg-accent-soft text-accent font-medium"
+                        : "text-text-primary hover:bg-hover-bg"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`p-1 rounded-md shrink-0 ${
+                          isHighlighted ? "bg-accent-soft text-accent" : "bg-hover-bg text-text-muted"
+                        }`}
+                      >
+                        <Icon size={12} />
+                      </span>
+                      <span className="font-semibold text-xs shrink-0">{item.command}</span>
+                      <span className="text-[11px] text-text-muted truncate">{item.label}</span>
+                    </div>
+                    <span className="text-[10px] text-text-muted truncate text-right shrink-0 max-w-[130px]">
+                      {item.description}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           )}
+
+          <div className="flex items-end gap-2 rounded-[16px] border border-border/90 bg-surface/95 shadow-xs focus-within:border-accent/65 focus-within:ring-[3px] focus-within:ring-accent/12 pl-3 pr-1.5 py-1.5 transition-all">
+            <textarea
+              ref={textareaRef}
+              value={input}
+              onChange={handleInputChange}
+              onKeyDown={handleKeyDown}
+              onClick={handleSelectionChange}
+              onKeyUp={handleSelectionChange}
+              onSelect={handleSelectionChange}
+              placeholder={
+                backend === "ollama"
+                  ? "Ask AI or give instructions…"
+                  : "Give Hermes a task…"
+              }
+              rows={1}
+              className="flex-1 min-w-0 bg-transparent text-[13px] leading-[20px] py-[4px] min-h-[28px] max-h-[120px] text-text-primary placeholder:text-text-muted/80 outline-none resize-none overflow-y-hidden"
+            />
+
+            {effectiveIsGenerating ? (
+              <button
+                type="button"
+                onClick={handleCancelClick}
+                className="w-7 h-7 rounded-full flex items-center justify-center bg-danger text-white hover:brightness-105 hover:scale-105 active:scale-95 transition-all shrink-0 cursor-pointer"
+                title="Stop generation"
+              >
+                <Square size={11} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleSend()}
+                disabled={!input.trim()}
+                className="w-7 h-7 rounded-full flex items-center justify-center bg-accent text-white hover:opacity-90 hover:scale-105 active:scale-95 disabled:opacity-30 disabled:hover:scale-100 transition-all shrink-0 cursor-pointer"
+                title="Send"
+              >
+                <Send size={12} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
