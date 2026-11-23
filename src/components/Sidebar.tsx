@@ -386,24 +386,16 @@ export const Sidebar = memo(function Sidebar({
 
         {/* Collapsible Trash section */}
         {workspace.onRestoreTrashedNote && (
-          <div className="border-t border-border/60 shrink-0 flex flex-col">
-            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 shrink-0">
+          <div className="border-t border-border/40 shrink-0 flex flex-col">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setTrashOpen((prev) => !prev)}
                 aria-expanded={trashOpen}
-                className="flex-1 min-w-0 flex items-center gap-1.5 text-left px-1.5 py-0.5 rounded-[7px] text-[11px] font-medium text-text-muted hover:text-text-primary hover:bg-hover-bg transition-colors cursor-pointer"
+                className="flex-1 min-w-0 flex items-center gap-1.5 text-left px-1.5 py-0.5 rounded-[7px] text-[11px] font-normal text-text-muted/75 hover:text-text-secondary hover:bg-hover-bg/70 transition-colors cursor-pointer"
               >
-                <Trash2
-                  size={12}
-                  className={(workspace.trashedNotes?.length ?? 0) > 0 ? "text-danger" : ""}
-                />
+                <Trash2 size={11.5} />
                 <span>Trash</span>
-                {(workspace.trashedNotes?.length ?? 0) > 0 && (
-                  <span className="text-[10px] tabular-nums px-1.5 rounded-full bg-danger-soft text-danger font-medium">
-                    {workspace.trashedNotes!.length}
-                  </span>
-                )}
                 <ChevronDown
                   size={12}
                   className={`ml-auto transition-transform duration-200 ease-[var(--ease-spring)] ${
