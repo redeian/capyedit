@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-25T01:15:37.799Z",
+  "gitCommit": "daa34e7",
+  "bundle": {
+    "buildMs": 3715.37,
+    "mainEntry": {
+      "name": "index-CqpE4eiB.js",
+      "type": "js",
+      "rawBytes": 3382596,
+      "gzipBytes": 1433804
+    },
+    "totalJsRawBytes": 10156118,
+    "totalJsGzipBytes": 3639375,
+    "totalCssRawBytes": 126669,
+    "totalCssGzipBytes": 21226,
+    "chunkCount": 26,
+    "topChunks": [
+      {
+        "name": "index-CqpE4eiB.js",
+        "type": "js",
+        "rawBytes": 3382596,
+        "gzipBytes": 1433804
+      },
+      {
+        "name": "mermaid-DR10j4Rr.js",
+        "type": "js",
+        "rawBytes": 3096889,
+        "gzipBytes": 817846
+      },
+      {
+        "name": "pdf-D0nT8nlF.js",
+        "type": "js",
+        "rawBytes": 1844259,
+        "gzipBytes": 814411
+      },
+      {
+        "name": "tiptap-CMU-DvIU.js",
+        "type": "js",
+        "rawBytes": 579116,
+        "gzipBytes": 178397
+      },
+      {
+        "name": "word-qxJOmqvv.js",
+        "type": "js",
+        "rawBytes": 383098,
+        "gzipBytes": 107343
+      },
+      {
+        "name": "pptx-N1wpAqto.js",
+        "type": "js",
+        "rawBytes": 374180,
+        "gzipBytes": 124826
+      },
+      {
+        "name": "katex-B7rAX3Vi.js",
+        "type": "js",
+        "rawBytes": 258879,
+        "gzipBytes": 76358
+      },
+      {
+        "name": "pdf-XPBv3L47.js",
+        "type": "js",
+        "rawBytes": 234556,
+        "gzipBytes": 84172
+      },
+      {
+        "name": "index-cN5jBeAx.css",
+        "type": "css",
+        "rawBytes": 126669,
+        "gzipBytes": 21226
+      },
+      {
+        "name": "rolldown-runtime-DAXXjFlN.js",
+        "type": "js",
+        "rawBytes": 1269,
+        "gzipBytes": 704
+      }
+    ]
+  },
+  "editorPerf": {
+    "docWordCount": 42563,
+    "docSizeBytes": 290815,
+    "extractCompletionContext": {
+      "iterations": 30,
+      "medianMs": 0.08,
+      "p95Ms": 0.21
+    },
+    "extractRecentSentence": {
+      "iterations": 80,
+      "medianMs": 0,
+      "p95Ms": 0.01
+    },
+    "extractDocumentSentences": {
+      "iterations": 20,
+      "medianMs": 0.42,
+      "p95Ms": 1.08
+    },
+    "universalSearch": {
+      "iterations": 25,
+      "medianMs": 0.29,
+      "p95Ms": 0.48
+    },
+    "heapUsedMb": 67.74,
+    "heapDeltaMb": 9.03
+  },
+  "aiEval": {
+    "passedCases": 25,
+    "totalCases": 26,
+    "overallAccuracy": 0.9615,
+    "suites": {
+      "sanitizeCompletion": {
+        "passed": 10,
+        "total": 10,
+        "accuracy": 1
+      },
+      "grammarParse": {
+        "passed": 8,
+        "total": 8,
+        "accuracy": 1
+      },
+      "grammarResolution": {
+        "passed": 5,
+        "total": 5,
+        "accuracy": 1
+      },
+      "sentenceBoundary": {
+        "passed": 2,
+        "total": 3,
+        "accuracy": 0.6666666666666666
+      }
+    },
+    "failures": [
+      {
+        "suite": "sentenceBoundary",
+        "caseName": "splits mixed Thai and English sentences",
+        "detail": "expected=[\"โครงการนี้พัฒนาด้วย TypeScript และ Rust.\",\"ระบบทำงานได้รวดเร็วและแม่นยำ.\"] actual=[\"โครงการนี้พัฒนาด้วย TypeScript และ Rust.\"]"
+      }
+    ],
+    "liveOllama": {
+      "enabled": false
+    }
+  }
+}

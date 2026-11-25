@@ -27,7 +27,8 @@ test.describe("Slash command menu", () => {
     await filterInput.fill("ai");
     await page.keyboard.press("Enter");
 
-    await expect(page.getByText("AI Generate")).toBeVisible();
+    await expect(page.getByPlaceholder("Ask AI or give instructions…")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Ollama Assistant|Hermes Agent/i })).toBeVisible();
   });
 
   test("typing hermes in the slash menu opens the Hermes dialog", async ({ page }) => {
@@ -48,7 +49,8 @@ test.describe("Slash command menu", () => {
     await editor.click();
     await page.keyboard.press("Meta+Shift+/");
 
-    await expect(page.getByText("AI Generate")).toBeVisible();
+    await expect(page.getByPlaceholder("Ask AI or give instructions…")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Ollama Assistant|Hermes Agent/i })).toBeVisible();
   });
 
   test("inline formatting items are available in the slash menu", async ({ page }) => {

@@ -1893,6 +1893,12 @@ a:active {
 .hljs-strong {
   font-weight: 700;
 }
+.hljs-code {
+  color: #be185d;
+}
+.hljs-meta {
+  color: var(--text-muted);
+}
 
 /* Dark-theme token colors (Xcode Dark–inspired) for SourceCodeEditor */
 .theme-dark .hljs-comment,
@@ -1944,6 +1950,18 @@ a:active {
 .theme-dark .hljs-selector-class,
 .theme-dark .hljs-selector-pseudo {
   color: #ffa14f;
+}
+.theme-dark .hljs-code {
+  color: #f472b6;
+}
+.theme-dark .hljs-meta {
+  color: #7f8c98;
+}
+
+/* Subtle line tint for fenced code blocks in Markdown Source mode */
+.ProseMirror .raw-md-code-line {
+  background: color-mix(in srgb, var(--surface-subtle) 70%, transparent);
+  border-radius: 3px;
 }
 
 /* Source code editor selection: keep it translucent so the highlighted text

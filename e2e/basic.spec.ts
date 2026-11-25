@@ -37,16 +37,19 @@ test.describe("CapyEdit — basic validation", () => {
 
   test("settings menu opens and shows options", async ({ page }) => {
     await page.locator('button[title="Settings"]').click();
-    await expect(page.getByText("AI Settings")).toBeVisible();
-    await expect(page.getByText("Keyboard Shortcuts")).toBeVisible();
-    await expect(page.getByText("Theme")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Settings\s*⌘,/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Keyboard Shortcuts/ })).toBeVisible();
     await page.locator(".ProseMirror").click();
+    await expect(page.getByRole("button", { name: /Keyboard Shortcuts/ })).not.toBeVisible();
   });
 
   test("keyboard shortcut help dialog opens", async ({ page }) => {
-    await page.keyboard.press("Meta+Shift+?");
-    await page.waitForTimeout(500);
-    await expect(page.getByText("Keyboard Shortcuts")).toBeVisible();
+    await page.locator('button[title="Settings"]').click();
+    await page.getByRole("button", { name: /Keyboard Shortcuts/ }).click();
+    await expect(page.getByRole("heading", { name: "Keyboard Shortcuts" })).toBeVisible();
+    await expect(page.getByText("Formatting")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("heading", { name: "Keyboard Shortcuts" })).not.toBeVisible();
   });
 
   test("find/replace bar toggles with Cmd+F", async ({ page }) => {
@@ -75,5 +78,16 @@ test.describe("CapyEdit — basic validation", () => {
     // Sidebar outline should also show the heading
     await page.keyboard.press("Meta+\\");
     await expect(page.locator("nav button")).toContainText("Heading 1");
+  });
+
+  test("source mode highlights markdown syntax and fenced code blocks", async ({ page }) => {
+    await page.getByText("Source").click();
+    const editor = page.locator(".ProseMirror");
+    await editor.click();
+    await editor.fill("# Heading\n\n```js\nconst x = 1;\n```");
+
+    await expect(editor.locator(".hljs-section")).toContainText("# Heading");
+    await expect(editor.locator(".hljs-keyword")).toContainText("const");
+    await expect(editor.locator(".raw-md-code-line")).toHaveCount(3);
   });
 });

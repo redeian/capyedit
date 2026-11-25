@@ -1,0 +1,220 @@
+{
+  "sanitizeCompletionCases": [
+    {
+      "name": "strips markdown fence and leading space after space prefix",
+      "prefix": "We trained the model ",
+      "raw": "```markdown\nwith AdamW.\n```",
+      "expected": "with AdamW."
+    },
+    {
+      "name": "strips echoed <CURSOR> token and keeps separator space",
+      "prefix": "We trained the model",
+      "raw": "<CURSOR> with AdamW.",
+      "expected": " with AdamW."
+    },
+    {
+      "name": "trims trailing prefix-word overlap",
+      "prefix": "The quick brown ",
+      "raw": "quick brown fox jumps over the lazy dog.",
+      "expected": "fox jumps over the lazy dog."
+    },
+    {
+      "name": "strips balanced outer quotes when prefix has even quotes",
+      "prefix": "She said ",
+      "raw": "\"we should leave early.\"",
+      "expected": "we should leave early."
+    },
+    {
+      "name": "preserves quotes when prefix ends with an unclosed quote",
+      "prefix": "She said \"",
+      "raw": "\"hello world.\"",
+      "expected": "\"hello world.\""
+    },
+    {
+      "name": "supports Thai prose continuation without injecting spaces",
+      "prefix": "ระบบสามารถ",
+      "raw": "ประมวลผลเอกสารภาษาไทยได้รวดเร็ว",
+      "expected": "ประมวลผลเอกสารภาษาไทยได้รวดเร็ว"
+    },
+    {
+      "name": "adds leading space after sentence-ending punctuation",
+      "prefix": "First sentence.",
+      "raw": "Second sentence follows.",
+      "expected": " Second sentence follows."
+    },
+    {
+      "name": "collapses newlines into single spaces",
+      "prefix": "Line one ",
+      "raw": "continues\non next\n\nline.",
+      "expected": "continues on next line."
+    },
+    {
+      "name": "returns empty string for whitespace-only model output",
+      "prefix": "Hello ",
+      "raw": "   \n\t  ",
+      "expected": ""
+    },
+    {
+      "name": "caps overly long completions at word boundary <= 220 chars",
+      "prefix": "Testing cap ",
+      "rawRepeat": { "unit": "word ", "count": 70 },
+      "maxLength": 220,
+      "minLength": 180
+    }
+  ],
+  "grammarParseCases": [
+    {
+      "name": "parses clean JSON object with grammar edit",
+      "raw": "{\"edits\":[{\"category\":\"grammar\",\"original\":\"it work\",\"replacement\":\"it works\",\"reason\":\"Subject-verb agreement\"}]}",
+      "expected": [
+        {
+          "category": "grammar",
+          "original": "it work",
+          "replacement": "it works",
+          "reason": "Subject-verb agreement"
+        }
+      ]
+    },
+    {
+      "name": "parses fenced json block and normalizes clarity to style",
+      "raw": "```json\n{\"edits\":[{\"category\":\"clarity\",\"original\":\"in order to\",\"replacement\":\"to\",\"reason\":\"Tighten wordy phrase\"}]}\n```",
+      "expected": [
+        {
+          "category": "style",
+          "original": "in order to",
+          "replacement": "to",
+          "reason": "Tighten wordy phrase"
+        }
+      ]
+    },
+    {
+      "name": "extracts JSON wrapped in explanatory text and normalizes tone",
+      "raw": "Here is the review:\n{\"edits\":[{\"category\":\"tone\",\"original\":\"gonna\",\"replacement\":\"going to\",\"reason\":\"Too informal\"}]}\nHope that helps!",
+      "expected": [
+        {
+          "category": "style",
+          "original": "gonna",
+          "replacement": "going to",
+          "reason": "Too informal"
+        }
+      ]
+    },
+    {
+      "name": "returns empty array for clean sentence",
+      "raw": "{\"edits\":[]}",
+      "expected": []
+    },
+    {
+      "name": "filters no-op edits where trimmed original equals replacement",
+      "raw": "{\"edits\":[{\"category\":\"grammar\",\"original\":\"test \",\"replacement\":\" test\",\"reason\":\"No change\"},{\"category\":\"grammar\",\"original\":\"a apple\",\"replacement\":\"an apple\",\"reason\":\"Article usage\"}]}",
+      "expected": [
+        {
+          "category": "grammar",
+          "original": "a apple",
+          "replacement": "an apple",
+          "reason": "Article usage"
+        }
+      ]
+    },
+    {
+      "name": "filters edits with original longer than 120 chars",
+      "raw": "{\"edits\":[{\"category\":\"style\",\"original\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"replacement\":\"short\",\"reason\":\"Too long\"}]}",
+      "expected": []
+    },
+    {
+      "name": "returns empty array on malformed non-JSON text",
+      "raw": "No grammar errors found in this sentence.",
+      "expected": []
+    },
+    {
+      "name": "accepts top-level array of edits",
+      "raw": "[{\"category\":\"word-choice\",\"original\":\"very big\",\"replacement\":\"enormous\",\"reason\":\"Stronger adjective\"}]",
+      "expected": [
+        {
+          "category": "style",
+          "original": "very big",
+          "replacement": "enormous",
+          "reason": "Stronger adjective"
+        }
+      ]
+    }
+  ],
+  "grammarResolutionCases": [
+    {
+      "name": "maps multiple edits across inline bold marks accurately",
+      "html": "<p>The <strong>results</strong> shows that it work.</p>",
+      "edits": [
+        { "category": "grammar", "original": "shows", "replacement": "show", "reason": "Plural subject" },
+        { "category": "grammar", "original": "work", "replacement": "works", "reason": "Singular verb" }
+      ],
+      "ignoredKeys": [],
+      "expectedOriginals": ["shows", "work"]
+    },
+    {
+      "name": "rejects partial-word false match inside longer word",
+      "html": "<p>There is a cat over there.</p>",
+      "edits": [
+        { "category": "grammar", "original": "he", "replacement": "she", "reason": "Pronoun" }
+      ],
+      "ignoredKeys": [],
+      "expectedOriginals": []
+    },
+    {
+      "name": "skips overlapping second edit claiming same span",
+      "html": "<p>This is very good work.</p>",
+      "edits": [
+        { "category": "style", "original": "very good", "replacement": "excellent", "reason": "Concise" },
+        { "category": "style", "original": "good", "replacement": "great", "reason": "Stronger" }
+      ],
+      "ignoredKeys": [],
+      "expectedOriginals": ["very good"]
+    },
+    {
+      "name": "skips ignored edits by normalized ignore key",
+      "html": "<p>The results shows that it work.</p>",
+      "edits": [
+        { "category": "grammar", "original": "shows", "replacement": "show", "reason": "Plural subject" },
+        { "category": "grammar", "original": "work", "replacement": "works", "reason": "Singular verb" }
+      ],
+      "ignoredKeys": ["shows→show"],
+      "expectedOriginals": ["work"]
+    },
+    {
+      "name": "resolves Thai prose span across inline emphasis",
+      "html": "<p>รายงานฉบับนี้ <em>เขียนขึ้น</em> เพื่อสรุปผล</p>",
+      "edits": [
+        { "category": "style", "original": "เขียนขึ้น", "replacement": "จัดทำขึ้น", "reason": "Formal Thai phrasing" }
+      ],
+      "ignoredKeys": [],
+      "expectedOriginals": ["เขียนขึ้น"]
+    }
+  ],
+  "sentenceBoundaryCases": [
+    {
+      "name": "preserves common academic abbreviations without false splits",
+      "html": "<p>Dr. Smith met Prof. Lee today. They reviewed Fig. 2, e.g. the chart. It worked well.</p>",
+      "expectedSentences": [
+        "Dr. Smith met Prof. Lee today.",
+        "They reviewed Fig. 2, e.g. the chart.",
+        "It worked well."
+      ]
+    },
+    {
+      "name": "skips code blocks and headings while extracting prose sentences",
+      "html": "<p>First sentence here. Second sentence follows!</p><pre><code>const broken = true;</code></pre><h2>Ignored Heading</h2><p>Third sentence is valid.</p>",
+      "expectedSentences": [
+        "First sentence here.",
+        "Second sentence follows!",
+        "Third sentence is valid."
+      ]
+    },
+    {
+      "name": "splits mixed Thai and English sentences",
+      "html": "<p>โครงการนี้พัฒนาด้วย TypeScript และ Rust. ระบบทำงานได้รวดเร็วและแม่นยำ.</p>",
+      "expectedSentences": [
+        "โครงการนี้พัฒนาด้วย TypeScript และ Rust.",
+        "ระบบทำงานได้รวดเร็วและแม่นยำ."
+      ]
+    }
+  ]
+}

@@ -52,7 +52,6 @@ describe("image system integration flows", () => {
   // ───────────────────────────────────────────────────────────────────────
 
   it("paste flow: blob URL registered → relativize converts back to relative path", async () => {
-    const docDir = "/docs";
     const fullPath = "/docs/assets/abc123def456.png";
     const blobUrl = "blob:mock-paste-001";
 
@@ -165,7 +164,6 @@ describe("image system integration flows", () => {
 
   it("resized image: HTML img tag with blob URL relativizes correctly", async () => {
     const docDir = "/docs";
-    const fullPath = "/docs/assets/resized123.png";
 
     // Load image
     const original = '<img src="assets/resized123.png" width="600" height="400" />';

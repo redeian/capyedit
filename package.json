@@ -17,7 +17,15 @@
     "test:unit:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:coverage:open": "open coverage/index.html",
-    "test:all": "vitest run && playwright test"
+    "test:all": "vitest run && playwright test",
+    "lint": "oxlint --deny-warnings src",
+    "typecheck": "tsc -b",
+    "verify": "npm run lint && npm run typecheck && npm run test:unit && npm run build",
+    "health": "node scripts/repo-health.mjs",
+    "bench": "node benchmarks/run-benchmarks.mjs",
+    "bench:baseline": "node benchmarks/run-benchmarks.mjs --build --save-baseline",
+    "bench:eval": "node benchmarks/evaluate.mjs",
+    "bench:test": "node benchmarks/evaluate.mjs --self-test"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.11.1",

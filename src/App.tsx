@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback, useState, useMemo } from "react";
+import { useRef, useEffect, useCallback, useState, useMemo, lazy, Suspense } from "react";
 import { X, Volume2, VolumeX, Trees, Waves, SlidersHorizontal, Settings, Loader2 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { closeHistory, undoNoScroll, redoNoScroll } from "@tiptap/pm/history";
@@ -41,8 +41,12 @@ import { SkyrimFiligreeCorner } from "./components/SkyrimFiligreeCorner";
 import { ZEN_SCENES, DEFAULT_ZEN_SCENE_ID, getZenScene } from "./lib/zenScenes";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
-import { SourceCodeEditor } from "./components/SourceCodeEditor";
 import type { SourceCodeHandle, FindMatch } from "./components/SourceCodeEditor";
+const SourceCodeEditor = lazy(() =>
+  import("./components/SourceCodeEditor").then((m) => ({
+    default: m.SourceCodeEditor,
+  })),
+);
 import { isMarkdownFile, highlightLanguage, stripExtension } from "./lib/fileFormat";
 import { captureCursorAnchor, type CursorAnchor } from "./lib/cursor";
 import { TitleBar } from "./components/TitleBar";
@@ -2549,17 +2553,19 @@ function App() {
               />
             )
           ) : (
-            <SourceCodeEditor
-              ref={sourceCodeRef}
-              content={fileState.content}
-              onUpdate={updateContent}
-              onUndo={undo}
-              onRedo={redo}
-              language={sourceLanguage}
-              findMatches={findMatches}
-              findCurrentIndex={findCurrentIndex}
-              zoom={zoom}
-            />
+            <Suspense fallback={<div className="flex-1 bg-bg-editor" />}>
+              <SourceCodeEditor
+                ref={sourceCodeRef}
+                content={fileState.content}
+                onUpdate={updateContent}
+                onUndo={undo}
+                onRedo={redo}
+                language={sourceLanguage}
+                findMatches={findMatches}
+                findCurrentIndex={findCurrentIndex}
+                zoom={zoom}
+              />
+            </Suspense>
           )}
         </main>
         {rightPanel.mounted && (

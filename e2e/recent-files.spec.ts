@@ -1,5 +1,9 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { setupTauriMocks } from "./tauri-mock";
+
+async function openRecentTab(page: Page) {
+  await page.locator("aside").getByRole("button", { name: /^Recent\b/ }).click();
+}
 
 test.describe("Recent Files", () => {
   test.beforeEach(async ({ page }) => {
@@ -33,31 +37,29 @@ test.describe("Recent Files", () => {
   test("can remove individual recent file", async ({ page }) => {
     await page.locator('button[title*="Open file"]').click();
     await page.waitForTimeout(500);
-    const recentItem = page.getByText("test").first();
+    await openRecentTab(page);
+    const recentItem = page.locator('aside [title="/mock/path/test.md"]');
+    await expect(recentItem).toBeVisible();
     await recentItem.hover();
-    await page.waitForTimeout(100);
-    await page.locator('button[title="Remove"]').first().click();
-    await page.waitForTimeout(200);
-    await expect(page.getByText("Recent")).not.toBeVisible();
+    await page.locator('aside button[title="Remove"]').first().click();
+    await expect(page.locator("aside").getByRole("button", { name: /^Recent\b/ })).not.toBeVisible();
   });
 
   test("can clear all recent files", async ({ page }) => {
     await page.locator('button[title*="Open file"]').click();
     await page.waitForTimeout(500);
+    await openRecentTab(page);
 
-    // Hover the "Recent" header to reveal the hidden "Clear all" button
-    await page.getByText("Recent").hover();
-    await page.waitForTimeout(100);
+    const footer = page.getByTestId("recent-drawer-footer");
+    await expect(footer).toBeVisible();
 
     // First click: "Clear all" changes to "Clear?"
-    await page.getByText("Clear all").click();
-    await page.waitForTimeout(100);
+    await footer.getByRole("button", { name: "Clear all" }).click();
 
     // Second click: confirm
-    await page.getByText("Clear?").click();
-    await page.waitForTimeout(200);
+    await footer.getByRole("button", { name: "Clear?" }).click();
 
-    await expect(page.getByText("Recent")).not.toBeVisible();
+    await expect(page.locator("aside").getByRole("button", { name: /^Recent\b/ })).not.toBeVisible();
   });
 
   test("outline updates when opening a file from recent files", async ({ page }) => {
@@ -66,7 +68,7 @@ test.describe("Recent Files", () => {
     // Open the mock file so it appears in Recent and set the initial outline.
     await page.locator('button[title*="Open file"]').click();
     await page.waitForTimeout(500);
-    await expect(page.getByText("Recent")).toBeVisible();
+    await expect(page.locator("aside").getByRole("button", { name: /^Recent\b/ })).toBeVisible();
     await expect(page.locator("nav button")).toContainText("Mock Content");
 
     // Type a different heading in the editor.
@@ -75,8 +77,10 @@ test.describe("Recent Files", () => {
     await expect(page.locator("nav button")).toContainText("Typed Heading");
 
     // Re-open the same file from Recent — outline should reset to the file's headings.
-    await page.locator('[title="/mock/path/test.md"]').click();
+    await openRecentTab(page);
+    await page.locator('aside [title="/mock/path/test.md"]').click();
     await page.waitForTimeout(500);
+    await page.locator("aside").getByRole("button", { name: /^Outline\b/ }).click();
     await expect(page.locator("nav button")).toContainText("Mock Content");
     await expect(page.locator("nav button")).not.toContainText("Typed Heading");
   });

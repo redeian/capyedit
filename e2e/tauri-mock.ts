@@ -10,7 +10,8 @@ const FS_MOCK = `
   export async function readDir() { return []; }
   export async function remove() { return; }
   export async function rename() { return; }
-  export async function stat() { return { size: 0, isFile: true, isDir: false }; }
+  export async function copyFile() { return; }
+  export async function stat() { return { size: 0, isFile: true, isDir: false, isDirectory: false, mtime: null }; }
 `;
 
 const DIALOG_MOCK = `
@@ -61,6 +62,7 @@ const WEBVIEW_WINDOW_MOCK = `
     constructor(label, options) {}
     async listen() { return () => {}; }
     async setTitle() {}
+    async setTheme() {}
     async close() {}
   }
   export function getCurrentWebviewWindow() {
@@ -68,6 +70,7 @@ const WEBVIEW_WINDOW_MOCK = `
       listen: async () => () => {},
       onCloseRequested: async () => () => {},
       setTitle: async () => {},
+      setTheme: async () => {},
       close: async () => {},
     };
   }
@@ -121,6 +124,18 @@ const CLIPBOARD_MOCK = `
     }
     return "";
   }
+  export async function writeImage() { return; }
+`;
+
+const PATH_MOCK = `
+  export async function homeDir() { return "/mock/home"; }
+  export async function join(...parts) { return parts.join("/").replace(/[/]+/g, "/"); }
+`;
+
+const DPI_MOCK = `
+  export class LogicalPosition {
+    constructor(x, y) { this.x = x; this.y = y; }
+  }
 `;
 
 const LOG_MOCK = `
@@ -149,6 +164,10 @@ export async function setupTauriMocks(page: Page) {
       await route.fulfill({ contentType: "application/javascript", body: HTTP_MOCK });
     } else if (url.includes("api_event")) {
       await route.fulfill({ contentType: "application/javascript", body: EVENT_MOCK });
+    } else if (url.includes("api_path")) {
+      await route.fulfill({ contentType: "application/javascript", body: PATH_MOCK });
+    } else if (url.includes("api_dpi")) {
+      await route.fulfill({ contentType: "application/javascript", body: DPI_MOCK });
     } else if (url.includes("api_webviewWindow") || url.includes("webviewWindow")) {
       await route.fulfill({ contentType: "application/javascript", body: WEBVIEW_WINDOW_MOCK });
     } else if (url.includes("api_webview")) {
@@ -180,6 +199,10 @@ export async function setupTauriMocks(page: Page) {
       await route.fulfill({ contentType: "application/javascript", body: HTTP_MOCK });
     } else if (url.includes("api/event") || url.includes("api_event")) {
       await route.fulfill({ contentType: "application/javascript", body: EVENT_MOCK });
+    } else if (url.includes("api/path") || url.includes("api_path")) {
+      await route.fulfill({ contentType: "application/javascript", body: PATH_MOCK });
+    } else if (url.includes("api/dpi") || url.includes("api_dpi")) {
+      await route.fulfill({ contentType: "application/javascript", body: DPI_MOCK });
     } else if (url.includes("webviewWindow")) {
       await route.fulfill({ contentType: "application/javascript", body: WEBVIEW_WINDOW_MOCK });
     } else if (url.includes("api/webview") || url.includes("api_webview")) {

@@ -4,6 +4,7 @@ import Text from "@tiptap/extension-text";
 import Paragraph from "@tiptap/extension-paragraph";
 import History from "@tiptap/extension-history";
 import { forwardRef, useEffect, useRef } from "react";
+import { RawMarkdownHighlight } from "../extensions/RawMarkdownHighlight";
 import { applySurgicalContent } from "../lib/surgicalDiff";
 import { applyCursorAnchor, scrollToCursor, type CursorAnchor } from "../lib/cursor";
 
@@ -64,6 +65,7 @@ export const RawProseMirrorEditor = forwardRef<Editor | null, RawProseMirrorEdit
         Text,
         Paragraph,
         History.configure({ depth: 200, newGroupDelay: 500 }),
+        RawMarkdownHighlight,
       ],
       content: textToDoc(content),
       onUpdate: ({ editor: ed }) => {

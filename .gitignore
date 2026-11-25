@@ -12,3 +12,6 @@ playwright/.cache/
 # Vitest coverage
 coverage/
 .gstack/
+
+# Continuous AI generated reports
+.agents/reports/

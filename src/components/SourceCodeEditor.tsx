@@ -1,5 +1,5 @@
 import { useMemo, useCallback, useEffect, useRef, forwardRef, useImperativeHandle } from "react";
-import hljs from "highlight.js";
+import hljs from "highlight.js/lib/common";
 import { mapTextPosition } from "../lib/cursor";
 
 export interface SourceCodeHandle {

@@ -83,6 +83,10 @@ test.describe("Rendered mode — task list and code block", () => {
     await editor.locator("p").click({ clickCount: 3 });
 
     const taskBtn = page.locator('button[title="Task list"]');
+    await expect(taskBtn).toBeAttached();
+    const box = await taskBtn.boundingBox();
+    expect(box).toBeTruthy();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await expect(taskBtn).toBeVisible();
     await taskBtn.click();
 

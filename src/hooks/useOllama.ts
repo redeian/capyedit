@@ -150,7 +150,7 @@ export function useOllama() {
           model: currentValid ? prev.model : (modelList[0] || ""),
         };
       });
-    } catch (err) {
+    } catch {
       setConnectionStatus("error");
       setConnectionError(
         `Cannot reach Ollama at ${apiUrl}. Make sure Ollama is running.`,
