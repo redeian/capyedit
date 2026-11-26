@@ -149,8 +149,7 @@ test.describe("Present Mode", () => {
 
     const editor = page.locator(".ProseMirror");
     await editor.click();
-    await editor.fill("");
-    await editor.type(longContent, { delay: 5 });
+    await editor.fill(longContent);
     await page.waitForTimeout(500);
 
     await page.getByTitle("Present (Cmd+Shift+P)").click();
