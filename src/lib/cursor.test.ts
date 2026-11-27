@@ -1,11 +1,19 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
 import { captureCursorAnchor, applyCursorAnchor, scrollToCursor, findTextPosition, mapTextPosition, type CursorAnchor } from "./cursor";
 
+const createdEditors: Editor[] = [];
+
+afterEach(() => {
+  while (createdEditors.length > 0) {
+    createdEditors.pop()?.destroy();
+  }
+});
+
 function makeEditor(content: string) {
-  return new Editor({
+  const editor = new Editor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3, 4, 5, 6] }, codeBlock: false }),
       Markdown,
@@ -13,6 +21,8 @@ function makeEditor(content: string) {
     content,
     contentType: "markdown" as any,
   });
+  createdEditors.push(editor);
+  return editor;
 }
 
 function posOf(editor: Editor, substr: string): number {
