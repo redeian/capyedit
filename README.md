@@ -1,9 +1,12 @@
 # CapyEdit
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Website](https://img.shields.io/badge/Website-redeian.github.io%2Fcapyedit-FED128?labelColor=0b0f17)](https://redeian.github.io/capyedit/)
 [![CI](https://github.com/redeian/capyedit/actions/workflows/ci.yml/badge.svg)](https://github.com/redeian/capyedit/actions/workflows/ci.yml)
 [![Tauri 2](https://img.shields.io/badge/Tauri-2.x-24C8DB?logo=tauri&logoColor=white)](https://tauri.app)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+
+![CapyEdit — Native Local-First Markdown, LaTeX & Code Editor](website/assets/capyedit-banner.jpg)
 
 A fast, native, local-first WYSIWYG Markdown, LaTeX, and code editor built with **Tauri 2**, **React 19**, and **TipTap**.
 
