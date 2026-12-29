@@ -1,0 +1,25 @@
+name: Feature Request
+description: Suggest a focused improvement for CapyEdit
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What problem does this solve when writing or editing documents?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the simplest design or UX that solves the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope Fit
+      description: How does this fit CapyEdit's focus as a fast, local-first Markdown/LaTeX/code editor?
+    validations:
+      required: false

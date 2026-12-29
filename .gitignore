@@ -1,0 +1,22 @@
+node_modules/
+dist/
+src-tauri/target/
+.DS_Store
+*.log
+
+# Playwright
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Vitest coverage
+coverage/
+.gstack/
+
+# Continuous AI generated reports
+.agents/reports/
+
+# Local tooling / scratch
+.superpowers/
+.playwright-mcp/
+src/.DS_Store
