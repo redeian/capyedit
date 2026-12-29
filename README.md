@@ -90,8 +90,12 @@ e2e/            Playwright E2E tests and browser Tauri mocks
 
 Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md) before submitting a pull request.
 
+## Author
+
+Created by [Chatchai Wangwiwattana](https://chatchaiwang.com) · [Mark Digital Academy](https://markdigitalacademy.com)
+
 ## License
 
-Licensed under the [MIT License](LICENSE). Copyright © 2026 Chatchai Wangwiwattana.
+Licensed under the [MIT License](LICENSE). Copyright © 2026 [Chatchai Wangwiwattana](https://chatchaiwang.com).
 
 See [CHANGELOG.md](CHANGELOG.md) for release history.

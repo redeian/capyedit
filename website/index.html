@@ -8,8 +8,38 @@
     name="description"
     content="CapyEdit — เอดิเตอร์ Markdown, LaTeX และโค้ดแบบ WYSIWYG ที่เร็วแรง โลคอล 100% สร้างด้วย Tauri 2 รองรับ AI Ollama ในเครื่อง Export PDF ภาษาไทย / Word / PPTX และโอเพนซอร์ส (MIT)"
   />
+  <meta name="author" content="Chatchai Wangwiwattana (chatchaiwang.com · markdigitalacademy.com)" />
   <meta name="theme-color" content="#0b0f17" />
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
+
+  <!-- Structured Data -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "CapyEdit",
+      "applicationCategory": "DeveloperApplication",
+      "softwareVersion": "0.5.0",
+      "url": "https://redeian.github.io/capyedit/",
+      "downloadUrl": "https://github.com/redeian/capyedit/releases",
+      "codeRepository": "https://github.com/redeian/capyedit",
+      "license": "https://opensource.org/licenses/MIT",
+      "author": {
+        "@type": "Person",
+        "name": "Chatchai Wangwiwattana",
+        "url": "https://chatchaiwang.com",
+        "sameAs": [
+          "https://markdigitalacademy.com",
+          "https://github.com/redeian"
+        ]
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Mark Digital Academy",
+        "url": "https://markdigitalacademy.com"
+      }
+    }
+  </script>
 
   <!-- Open Graph -->
   <meta property="og:type" content="website" />
@@ -475,12 +505,76 @@
       color: var(--ci-light);
     }
 
+    /* Creator Strip */
+    .creator-section {
+      padding: 0 0 64px;
+    }
+
+    .creator-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 28px;
+    }
+
+    .creator-info strong {
+      display: block;
+      color: var(--ci-light);
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+
+    .creator-info span {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .creator-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .creator-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(254, 209, 40, 0.08);
+      color: var(--ci-light);
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+    }
+
+    .creator-link:hover {
+      border-color: var(--ci);
+      background: rgba(254, 209, 40, 0.16);
+      transform: translateY(-1px);
+    }
+
     /* Footer */
     footer {
       border-top: 1px solid var(--border-subtle);
       padding: 36px 0 48px;
       color: var(--text-muted);
       font-size: 0.88rem;
+    }
+
+    footer a.author-link {
+      color: var(--ci-light);
+      text-decoration: none;
+    }
+
+    footer a.author-link:hover {
+      text-decoration: underline;
     }
 
     .footer-inner {
@@ -696,11 +790,29 @@
         </div>
       </div>
     </section>
+    <section class="creator-section" aria-label="Creator">
+      <div class="container">
+        <div class="creator-box">
+          <div class="creator-info">
+            <strong data-i18n="creator_title">พัฒนาโดย Chatchai Wangwiwattana (หมาก ดิจิทัล)</strong>
+            <span data-i18n="creator_subtitle">ติดตามผลงาน บทความ และคอร์สเพิ่มเติมได้ที่เว็บไซต์ทางการ</span>
+          </div>
+          <div class="creator-links">
+            <a class="creator-link" href="https://chatchaiwang.com" target="_blank" rel="noopener noreferrer">
+              chatchaiwang.com ↗
+            </a>
+            <a class="creator-link" href="https://markdigitalacademy.com" target="_blank" rel="noopener noreferrer">
+              markdigitalacademy.com ↗
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer>
     <div class="container footer-inner">
-      <div>© 2026 Chatchai Wangwiwattana — Licensed under MIT</div>
+      <div data-i18n-html="footer_copy">© 2026 <a class="author-link" href="https://chatchaiwang.com" target="_blank" rel="noopener noreferrer">Chatchai Wangwiwattana</a> · <a class="author-link" href="https://markdigitalacademy.com" target="_blank" rel="noopener noreferrer">Mark Digital Academy</a> — Licensed under MIT</div>
       <div class="footer-links">
         <a href="https://github.com/redeian/capyedit" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/redeian/capyedit/releases" target="_blank" rel="noopener noreferrer">Releases</a>
@@ -752,6 +864,9 @@
         qs_subtitle: "ต้องมี Node.js 22+ และ Rust 1.77.2+ (Ollama และ TeX Live เป็นตัวเลือกเพิ่มเติม)",
         copy_btn: "คัดลอก",
         copied_btn: "คัดลอกแล้ว ✓",
+        creator_title: "พัฒนาโดย Chatchai Wangwiwattana (หมาก ดิจิทัล)",
+        creator_subtitle: "ติดตามผลงาน บทความ และคอร์สเพิ่มเติมได้ที่เว็บไซต์ทางการ",
+        footer_copy: '© 2026 <a class="author-link" href="https://chatchaiwang.com" target="_blank" rel="noopener noreferrer">Chatchai Wangwiwattana</a> · <a class="author-link" href="https://markdigitalacademy.com" target="_blank" rel="noopener noreferrer">Mark Digital Academy</a> — Licensed under MIT',
       },
       en: {
         nav_features: "Features",
@@ -792,6 +907,9 @@
         qs_subtitle: "Requires Node.js 22+ and Rust 1.77.2+ (Ollama and TeX Live are optional).",
         copy_btn: "Copy",
         copied_btn: "Copied ✓",
+        creator_title: "Created by Chatchai Wangwiwattana (Mark Digital)",
+        creator_subtitle: "Explore more projects, articles, and courses on our official websites.",
+        footer_copy: '© 2026 <a class="author-link" href="https://chatchaiwang.com" target="_blank" rel="noopener noreferrer">Chatchai Wangwiwattana</a> · <a class="author-link" href="https://markdigitalacademy.com" target="_blank" rel="noopener noreferrer">Mark Digital Academy</a> — Licensed under MIT',
       },
     };
 

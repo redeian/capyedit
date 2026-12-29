@@ -9,6 +9,8 @@ interface AboutDialogProps {
 const APP_NAME = "CapyEdit";
 const APP_VERSION = "0.5.0";
 const AUTHOR = "Chatchai Wangwiwattana (หมาก ดิจิทัล)";
+const AUTHOR_URL = "https://chatchaiwang.com";
+const ACADEMY_URL = "https://markdigitalacademy.com";
 const REPO_URL = "https://github.com/redeian/capyedit";
 const TAGLINE = "A native, fast Markdown editor built with Tauri.";
 
@@ -62,6 +64,25 @@ export const AboutDialog = memo(function AboutDialog({ open, onClose }: AboutDia
             >
               github.com/redeian/capyedit
             </a>
+            <div className="flex items-center justify-center gap-2 mt-2 text-[11.5px] text-[var(--text-muted)]">
+              <a
+                href={AUTHOR_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="text-accent hover:underline"
+              >
+                chatchaiwang.com
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href={ACADEMY_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="text-accent hover:underline"
+              >
+                markdigitalacademy.com
+              </a>
+            </div>
           </div>
 
           {/* Footer / copyright */}

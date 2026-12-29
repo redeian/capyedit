@@ -4,7 +4,7 @@
   "version": "0.5.0",
   "description": "A fast, native, local-first WYSIWYG Markdown, LaTeX, and code editor built with Tauri 2, React, and TipTap.",
   "license": "MIT",
-  "author": "Chatchai Wangwiwattana <redeian@gmail.com>",
+  "author": "Chatchai Wangwiwattana <redeian@gmail.com> (https://chatchaiwang.com)",
   "homepage": "https://redeian.github.io/capyedit/",
   "repository": {
     "type": "git",
