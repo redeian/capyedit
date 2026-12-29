@@ -14,9 +14,13 @@ import {
   Leaf,
   Keyboard,
   FolderOpen,
+  Info,
 } from "lucide-react";
 import { AnimatedPresence } from "./AnimatedPresence";
 import PdfPreview from "./PdfPreview";
+import { AboutSection } from "./AboutSection";
+import type { UseAutoUpdateReturn } from "../hooks/useAutoUpdate";
+import { APP_NAME, APP_VERSION } from "../lib/appMeta";
 import type { Theme } from "../hooks/useTheme";
 import {
   PDF_THEME_OPTIONS,
@@ -32,7 +36,7 @@ import { WRITING_MODES, formatTriggerDelay, type WritingMode } from "../lib/writ
 interface AISettingsPanelProps {
   open: boolean;
   onClose: () => void;
-  initialCategory?: "general" | "ollama" | "pdf";
+  initialCategory?: "general" | "ollama" | "pdf" | "about";
   url: string;
   models: string[];
   selectedModel: string;
@@ -77,10 +81,12 @@ interface AISettingsPanelProps {
   workspaceError?: string | null;
   onChooseHomeFolder?: () => void;
   onResetHomeFolder?: () => void;
+  // Auto-update
+  autoUpdate?: UseAutoUpdateReturn;
 }
 
 const CATEGORIES: ReadonlyArray<{
-  id: "general" | "ollama" | "pdf";
+  id: "general" | "ollama" | "pdf" | "about";
   label: string;
   icon: typeof Settings;
   keywords?: readonly string[];
@@ -98,6 +104,12 @@ const CATEGORIES: ReadonlyArray<{
     keywords: ["autocomplete", "writing", "assist", "ghost", "inline", "academic", "grammar", "spelling"],
   },
   { id: "pdf", label: "Export", icon: FileText },
+  {
+    id: "about",
+    label: "About",
+    icon: Info,
+    keywords: ["about", "version", "update", "updates", "changelog", "license", "author", "capyedit"],
+  },
 ];
 type CategoryId = (typeof CATEGORIES)[number]["id"];
 
@@ -229,6 +241,7 @@ export const AISettingsPanel = memo(function AISettingsPanel({
   workspaceError = null,
   onChooseHomeFolder,
   onResetHomeFolder,
+  autoUpdate,
 }: AISettingsPanelProps) {
   const [localUrl, setLocalUrl] = useState(url);
   const [category, setCategory] = useState<CategoryId>(initialCategory);
@@ -349,6 +362,10 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                     {cat.id === "ollama" && connectionStatus === "connected" && (
                       <span className="ml-auto w-1.5 h-1.5 rounded-full bg-green-500" />
                     )}
+                    {cat.id === "about" &&
+                      (autoUpdate?.status === "available" || autoUpdate?.status === "ready") && (
+                        <span className="ml-auto w-1.5 h-1.5 rounded-full bg-accent" />
+                      )}
                   </button>
                 );
               })}
@@ -356,6 +373,28 @@ export const AISettingsPanel = memo(function AISettingsPanel({
                 <p className="px-2.5 py-2 text-xs text-text-muted">No results</p>
               )}
             </nav>
+
+            <div className="p-3 border-t border-border shrink-0">
+              <button
+                type="button"
+                onClick={() => setCategory("about")}
+                className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] transition-colors cursor-pointer ${
+                  category === "about"
+                    ? "bg-accent-soft text-accent font-medium"
+                    : "text-text-muted hover:bg-hover-bg hover:text-text-primary"
+                }`}
+              >
+                <span className="truncate font-mono">
+                  {APP_NAME} v{APP_VERSION}
+                </span>
+                {(autoUpdate?.status === "available" || autoUpdate?.status === "ready") && (
+                  <span
+                    className="w-1.5 h-1.5 rounded-full bg-accent shrink-0"
+                    title="Update available"
+                  />
+                )}
+              </button>
+            </div>
           </aside>
 
           {/* Main content */}
@@ -1027,6 +1066,8 @@ export const AISettingsPanel = memo(function AISettingsPanel({
               </div>
             </section>
           )}
+
+          {category === "about" && <AboutSection autoUpdate={autoUpdate} />}
         </div>
       </main>
         </div>

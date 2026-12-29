@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 — 2026-12-29
+
+### Added
+- **In-App About Page (Settings → About):** Dedicated About & Software Updates view showing dynamic app version (`v0.6.0` injected from `package.json`), license, official website (`redeian.github.io/capyedit`), GitHub repository, Releases & Changelog, Issues, creator credits (`chatchaiwang.com`, `markdigitalacademy.com`), and interactive update status/progress UI.
+- **Auto-Update (`tauri-plugin-updater` + `tauri-plugin-process`):** Signed updates via GitHub Releases (`latest.json`), silent startup check in native builds, manual **Check for Updates...** menu item in Help, live download progress bar, **Restart Now** action, and clickable Settings sidebar version footer (`CapyEdit v0.6.0`).
+- **macOS-First Release Pipeline (`.github/workflows/release.yml`):** Automated GitHub Actions workflow building Apple Silicon (`aarch64-apple-darwin`) and Intel (`x86_64-apple-darwin`) `.dmg`, signed `.app.tar.gz` + `.sig`, and `latest.json` updater manifest on `v*` tags.
+
+### Changed
+- Shared app metadata & dynamic `__APP_VERSION__` (`src/lib/appMeta.ts`) across `AboutDialog`, `AboutSection`, `AISettingsPanel`, and Universal Search.
+- Updated `AboutDialog` with a button to open the full About & Check for Updates page.
+
 ## 0.5.0 — 2026-12-29
 
 ### Added

@@ -248,8 +248,12 @@ pub fn run() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_clipboard_manager::init())
+    .plugin(tauri_plugin_process::init())
     .invoke_handler(tauri::generate_handler![compile_latex])
     .setup(|app| {
+      #[cfg(desktop)]
+      app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
+
       // Build macOS menu bar
       let new_item = MenuItemBuilder::with_id("new", "New").accelerator("CmdOrCtrl+N").build(app)?;
       let new_window_item = MenuItemBuilder::with_id("new_window", "New Window").accelerator("CmdOrCtrl+Shift+N").build(app)?;
@@ -319,11 +323,13 @@ pub fn run() {
 
       let shortcuts_item = MenuItemBuilder::with_id("shortcuts", "Keyboard Shortcuts").accelerator("CmdOrCtrl+?").build(app)?;
       let about_item = MenuItemBuilder::with_id("about", "About CapyEdit").build(app)?;
+      let check_updates_item = MenuItemBuilder::with_id("check_updates", "Check for Updates...").build(app)?;
 
       let help_menu = SubmenuBuilder::new(app, "Help")
         .item(&shortcuts_item)
         .separator()
         .item(&about_item)
+        .item(&check_updates_item)
         .build()?;
 
       let menu = MenuBuilder::new(app)
@@ -444,6 +450,11 @@ pub fn run() {
           "about" => {
             if let Some(ref label) = focused_label {
               let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-about", ());
+            }
+          },
+          "check_updates" => {
+            if let Some(ref label) = focused_label {
+              let _ = app_handle.emit_to(EventTarget::webview_window(label), "menu-check-updates", ());
             }
           },
           "present" => {
@@ -595,5 +606,28 @@ mod tests {
     assert!(!cap_raw.contains("shell:allow-spawn"));
     assert!(!cap_raw.contains("shell:allow-stdin-write"));
     assert!(!cap_raw.contains("shell:default"));
+  }
+
+  #[test]
+  fn tauri_config_has_valid_updater_config() {
+    let conf: serde_json::Value =
+      serde_json::from_str(include_str!("../tauri.conf.json")).expect("valid tauri.conf.json");
+    assert_eq!(
+      conf["bundle"]["createUpdaterArtifacts"],
+      serde_json::Value::Bool(true)
+    );
+    let pubkey = conf["plugins"]["updater"]["pubkey"]
+      .as_str()
+      .expect("updater pubkey must be a string");
+    assert!(!pubkey.trim().is_empty(), "updater pubkey must not be empty");
+    let endpoints = conf["plugins"]["updater"]["endpoints"]
+      .as_array()
+      .expect("updater endpoints must be an array");
+    assert!(
+      endpoints.iter().any(|e| {
+        e.as_str() == Some("https://github.com/redeian/capyedit/releases/latest/download/latest.json")
+      }),
+      "updater endpoints must include GitHub Releases latest.json"
+    );
   }
 }

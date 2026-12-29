@@ -26,6 +26,7 @@ No cloud accounts, no telemetry, and no Electron bloat — your files stay plain
   - Optional ghost-text **Inline Writing Assist** autocomplete
 - **Workspace, Profiles & Focus Mode:** Local folder-backed `CapyEditHome` projects and Trash (with Undo), multi-profile color tints, 3 built-in themes (**Light**, **Dark**, **Sage**), Universal Search (`⌘⇧F`), Find & Replace (`⌘F`), resizable sidebars, and distraction-free **Focus Mode**.
 - **Present & Export:** Instant fullscreen Markdown Presentation Mode (`⌘⇧P`) and export to styled **PDF** (with embedded Thai + Latin typography), **Word** (`.docx`), and **PowerPoint** (`.pptx`).
+- **About Page & Auto-Update:** Dedicated **Settings → About** page (with version, license, website, and creator links) plus signed in-app auto-updates via **Tauri 2 Updater** & GitHub Releases (`Help → Check for Updates...`). macOS releases ship for both Apple Silicon (`aarch64`) and Intel (`x86_64`) via `.github/workflows/release.yml`.
 
 ## Security & Privacy
 

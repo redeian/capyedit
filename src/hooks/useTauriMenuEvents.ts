@@ -18,6 +18,7 @@ export interface TauriMenuHandlers {
   onOpenSettings: () => void;
   onOpenShortcuts: () => void;
   onOpenAbout: () => void;
+  onCheckUpdates: () => void;
   onOpenPresent: () => void;
   onCleanupImages: () => void;
   onUndo: () => void;
@@ -54,6 +55,7 @@ export function useTauriMenuEvents(handlers: TauriMenuHandlers): void {
         ["menu-ai-settings", (h) => h.onOpenSettings()],
         ["menu-shortcuts", (h) => h.onOpenShortcuts()],
         ["menu-about", (h) => h.onOpenAbout()],
+        ["menu-check-updates", (h) => h.onCheckUpdates()],
         ["menu-present", (h) => h.onOpenPresent()],
         ["menu-cleanup-images", (h) => h.onCleanupImages()],
         ["menu-undo", (h) => h.onUndo()],

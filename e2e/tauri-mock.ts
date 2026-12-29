@@ -121,6 +121,14 @@ const LOG_MOCK = `
   export function error() {}
 `;
 
+const UPDATER_MOCK = `
+  export async function check() { return null; }
+`;
+
+const PROCESS_MOCK = `
+  export async function relaunch() {}
+`;
+
 /**
  * Sets up Tauri API mocks on the given page by intercepting module requests.
  * Call this in each test's beforeEach to ensure Tauri APIs are mocked.
@@ -152,6 +160,10 @@ export async function setupTauriMocks(page: Page) {
       await route.fulfill({ contentType: "application/javascript", body: CLIPBOARD_MOCK });
     } else if (url.includes("plugin-log")) {
       await route.fulfill({ contentType: "application/javascript", body: LOG_MOCK });
+    } else if (url.includes("plugin-updater") || url.includes("plugin_updater")) {
+      await route.fulfill({ contentType: "application/javascript", body: UPDATER_MOCK });
+    } else if (url.includes("plugin-process") || url.includes("plugin_process")) {
+      await route.fulfill({ contentType: "application/javascript", body: PROCESS_MOCK });
     } else {
       await route.fulfill({ contentType: "application/javascript", body: "export {};" });
     }
@@ -183,6 +195,10 @@ export async function setupTauriMocks(page: Page) {
       await route.fulfill({ contentType: "application/javascript", body: CLIPBOARD_MOCK });
     } else if (url.includes("plugin-log")) {
       await route.fulfill({ contentType: "application/javascript", body: LOG_MOCK });
+    } else if (url.includes("plugin-updater") || url.includes("plugin_updater")) {
+      await route.fulfill({ contentType: "application/javascript", body: UPDATER_MOCK });
+    } else if (url.includes("plugin-process") || url.includes("plugin_process")) {
+      await route.fulfill({ contentType: "application/javascript", body: PROCESS_MOCK });
     } else {
       await route.fulfill({ contentType: "application/javascript", body: "export {};" });
     }

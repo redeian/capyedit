@@ -1,7 +1,7 @@
 {
   "name": "capyedit",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "A fast, native, local-first WYSIWYG Markdown, LaTeX, and code editor built with Tauri 2, React, and TipTap.",
   "license": "MIT",
   "author": "Chatchai Wangwiwattana <redeian@gmail.com> (https://chatchaiwang.com)",
@@ -51,8 +51,10 @@
   "dependencies": {
     "@tauri-apps/api": "^2.11.1",
     "@tauri-apps/plugin-clipboard-manager": "^2.3.2",
-    "@tauri-apps/plugin-dialog": "^2.7.1",
-    "@tauri-apps/plugin-fs": "^2.5.1",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "@tiptap/extension-code-block-lowlight": "3.27.3",
     "@tiptap/extension-history": "3.27.3",
     "@tiptap/extension-image": "^3.27.3",

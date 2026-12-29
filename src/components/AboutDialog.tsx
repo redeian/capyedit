@@ -1,20 +1,18 @@
 import { memo, useEffect } from "react";
 import { AnimatedPresence } from "./AnimatedPresence";
+import { APP_NAME, APP_VERSION, APP_AUTHOR, APP_TAGLINE, APP_URLS } from "../lib/appMeta";
 
 interface AboutDialogProps {
   open: boolean;
   onClose: () => void;
+  onOpenAboutPage?: () => void;
 }
 
-const APP_NAME = "CapyEdit";
-const APP_VERSION = "0.5.0";
-const AUTHOR = "Chatchai Wangwiwattana (หมาก ดิจิทัล)";
-const AUTHOR_URL = "https://chatchaiwang.com";
-const ACADEMY_URL = "https://markdigitalacademy.com";
-const REPO_URL = "https://github.com/redeian/capyedit";
-const TAGLINE = "A native, fast Markdown editor built with Tauri.";
-
-export const AboutDialog = memo(function AboutDialog({ open, onClose }: AboutDialogProps) {
+export const AboutDialog = memo(function AboutDialog({
+  open,
+  onClose,
+  onOpenAboutPage,
+}: AboutDialogProps) {
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
@@ -54,10 +52,10 @@ export const AboutDialog = memo(function AboutDialog({ open, onClose }: AboutDia
           {/* Info */}
           <div className="flex flex-col items-center px-6 py-5">
             <p className="text-[13px] leading-relaxed text-[var(--text-primary)] text-center">
-              {TAGLINE}
+              {APP_TAGLINE}
             </p>
             <a
-              href={REPO_URL}
+              href={APP_URLS.repo}
               target="_blank"
               rel="noreferrer"
               className="text-[12px] text-accent hover:underline mt-3"
@@ -66,7 +64,7 @@ export const AboutDialog = memo(function AboutDialog({ open, onClose }: AboutDia
             </a>
             <div className="flex items-center justify-center gap-2 mt-2 text-[11.5px] text-[var(--text-muted)]">
               <a
-                href={AUTHOR_URL}
+                href={APP_URLS.author}
                 target="_blank"
                 rel="noreferrer"
                 className="text-accent hover:underline"
@@ -75,7 +73,7 @@ export const AboutDialog = memo(function AboutDialog({ open, onClose }: AboutDia
               </a>
               <span aria-hidden="true">·</span>
               <a
-                href={ACADEMY_URL}
+                href={APP_URLS.academy}
                 target="_blank"
                 rel="noreferrer"
                 className="text-accent hover:underline"
@@ -83,12 +81,24 @@ export const AboutDialog = memo(function AboutDialog({ open, onClose }: AboutDia
                 markdigitalacademy.com
               </a>
             </div>
+            {onOpenAboutPage && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAboutPage();
+                }}
+                className="mt-4 px-3.5 py-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] text-[11.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
+              >
+                About &amp; Check for Updates…
+              </button>
+            )}
           </div>
 
           {/* Footer / copyright */}
           <div className="px-6 pb-4 text-center">
             <p className="text-[10.5px] text-[var(--text-muted)] leading-relaxed">
-              {AUTHOR}
+              {APP_AUTHOR}
               <br />
               2026
             </p>

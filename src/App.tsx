@@ -33,6 +33,8 @@ import { useOllama } from "./hooks/useOllama";
 import { usePdfTheme } from "./hooks/usePdfTheme";
 import { useGeneralSettings } from "./hooks/useGeneralSettings";
 import { useEditorZoom } from "./hooks/useEditorZoom";
+import { useAutoUpdate } from "./hooks/useAutoUpdate";
+import { APP_VERSION } from "./lib/appMeta";
 import { TipTapEditor } from "./components/Editor";
 import { RawProseMirrorEditor } from "./components/RawProseMirrorEditor";
 import type { SourceCodeHandle, FindMatch } from "./components/SourceCodeEditor";
@@ -261,7 +263,20 @@ function App() {
       setSettingsLoaded(true);
     }
   }, [aiSettingsOpen, settingsLoaded]);
-  const [settingsCategory, setSettingsCategory] = useState<"general" | "ollama" | "pdf">("general");
+  const [settingsCategory, setSettingsCategory] = useState<"general" | "ollama" | "pdf" | "about">("general");
+  const autoUpdate = useAutoUpdate({
+    onUpdateAvailable: (version) => {
+      setNotification({
+        message: `CapyEdit v${version} is available`,
+        kind: "info",
+        actionLabel: "Update",
+        onAction: () => {
+          setSettingsCategory("about");
+          setAiSettingsOpen(true);
+        },
+      });
+    },
+  });
   const [universalSearchOpen, setUniversalSearchOpen] = useState(false);
   const pendingSearchJumpRef = useRef<{ path: string; query: string } | null>(null);
   const [aiToolbarVisible, setAiToolbarVisible] = useState(false);
@@ -1608,8 +1623,35 @@ function App() {
         icon: "search",
         onSelect: () => setFindReplaceVisible(true),
       },
+      {
+        id: "about-capyedit",
+        title: "About CapyEdit",
+        subtitle: `Version ${APP_VERSION} — license, website, and creator credits`,
+        categoryLabel: "Help",
+        keywords: ["about", "version", "info", "license", "author", "website"],
+        icon: "settings",
+        badge: `v${APP_VERSION}`,
+        onSelect: () => {
+          setSettingsCategory("about");
+          setAiSettingsOpen(true);
+        },
+      },
+      {
+        id: "check-for-updates",
+        title: "Check for Updates",
+        subtitle: "Check GitHub Releases for a newer version of CapyEdit",
+        categoryLabel: "Help",
+        keywords: ["update", "upgrade", "release", "new version", "autoupdate"],
+        icon: "settings",
+        onSelect: () => {
+          setSettingsCategory("about");
+          setAiSettingsOpen(true);
+          void autoUpdate.checkForUpdates();
+        },
+      },
     ],
     [
+      autoUpdate,
       handleOpenGrammarPanel,
       handleToggleZenMode,
       homeFolder,
@@ -1695,6 +1737,11 @@ function App() {
     onOpenSettings: () => setAiSettingsOpen(true),
     onOpenShortcuts: () => setShortcutsHelpOpen(true),
     onOpenAbout: () => setAboutOpen(true),
+    onCheckUpdates: () => {
+      setSettingsCategory("about");
+      setAiSettingsOpen(true);
+      void autoUpdate.checkForUpdates();
+    },
     onOpenPresent: () => setPresentMode(true),
     onCleanupImages: handleCleanupImages,
     onUndo: handleUndo,
@@ -2157,6 +2204,7 @@ function App() {
             onToggleTheme={toggleTheme}
             onSelectTheme={setTheme}
             onOpenShortcutsHelp={() => setShortcutsHelpOpen(true)}
+            autoUpdate={autoUpdate}
           />
         </Suspense>
       )}
@@ -2171,6 +2219,10 @@ function App() {
       <AboutDialog
         open={aboutOpen}
         onClose={() => setAboutOpen(false)}
+        onOpenAboutPage={() => {
+          setSettingsCategory("about");
+          setAiSettingsOpen(true);
+        }}
       />
 
       {/* Cmd+F Universal Search across notes, content, and settings */}

@@ -21,6 +21,7 @@ function createHandlers(): TauriMenuHandlers {
     onOpenSettings: vi.fn(),
     onOpenShortcuts: vi.fn(),
     onOpenAbout: vi.fn(),
+    onCheckUpdates: vi.fn(),
     onOpenPresent: vi.fn(),
     onCleanupImages: vi.fn(),
     onUndo: vi.fn(),
@@ -74,6 +75,6 @@ describe("useTauriMenuEvents", () => {
     expect(updated.onCloseAllWindows).toHaveBeenCalledTimes(1);
 
     unmount();
-    expect(unlistenSpy).toHaveBeenCalledTimes(19);
+    expect(unlistenSpy).toHaveBeenCalledTimes(20);
   });
 });
