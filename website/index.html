@@ -9,6 +9,7 @@
     content="CapyEdit — ไม่ใช่แค่ Editor ธรรมดา แต่เป็น AI Writing Studio โลคอล 100% มี AI ในตัวสำหรับแชท ปรับคำ เติมประโยคอัตโนมัติ (Autocomplete) และตรวจแกรมม่าไทย-อังกฤษ Track Changes ผ่าน Ollama (แนะนำ Gemma 4 E2B / E4B) สร้างด้วย Tauri 2 รองรับ macOS ก่อน"
   />
   <meta name="author" content="Chatchai Wangwiwattana (chatchaiwang.com · markdigitalacademy.com)" />
+  <link rel="canonical" href="https://redeian.github.io/capyedit/" />
   <meta name="theme-color" content="#0b0f17" />
   <link rel="icon" type="image/png" href="assets/app-icon.png" />
 
@@ -17,27 +18,35 @@
     {
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
+      "@id": "https://redeian.github.io/capyedit/#software",
       "name": "CapyEdit",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "macOS (Official), Windows & Linux (Build from source)",
       "softwareVersion": "0.6.0",
       "url": "https://redeian.github.io/capyedit/",
       "downloadUrl": "https://github.com/redeian/capyedit/releases/latest",
-      "codeRepository": "https://github.com/redeian/capyedit",
+      "sameAs": ["https://github.com/redeian/capyedit"],
+      "image": "https://redeian.github.io/capyedit/assets/capyedit-banner.jpg",
+      "inLanguage": ["th", "en"],
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "THB" },
       "license": "https://opensource.org/licenses/MIT",
       "author": {
         "@type": "Person",
+        "@id": "https://www.chatchaiwang.com/#person",
         "name": "Chatchai Wangwiwattana",
-        "url": "https://chatchaiwang.com",
+        "url": "https://www.chatchaiwang.com/",
         "sameAs": [
-          "https://markdigitalacademy.com",
-          "https://github.com/redeian"
+          "https://github.com/redeian",
+          "https://huggingface.co/redeian",
+          "https://orcid.org/0000-0002-2922-6498"
         ]
       },
       "publisher": {
         "@type": "Organization",
+        "@id": "https://www.markdigitalacademy.com/#organization",
         "name": "Mark Digital Academy",
-        "url": "https://markdigitalacademy.com"
+        "url": "https://www.markdigitalacademy.com/"
       }
     }
   </script>
@@ -1301,10 +1310,10 @@
             <span data-i18n="creator_subtitle">ติดตามผลงาน บทความ และคอร์สเพิ่มเติมได้ที่เว็บไซต์ทางการ</span>
           </div>
           <div class="creator-links">
-            <a class="creator-link" href="https://chatchaiwang.com" target="_blank" rel="noopener noreferrer">
+            <a class="creator-link" href="https://www.chatchaiwang.com/" target="_blank" rel="noopener noreferrer">
               chatchaiwang.com ↗
             </a>
-            <a class="creator-link" href="https://markdigitalacademy.com" target="_blank" rel="noopener noreferrer">
+            <a class="creator-link" href="https://www.markdigitalacademy.com/" target="_blank" rel="noopener noreferrer">
               markdigitalacademy.com ↗
             </a>
           </div>
@@ -1315,8 +1324,9 @@
 
   <footer>
     <div class="container footer-inner">
-      <div data-i18n-html="footer_copy">© 2026 <a class="author-link" href="https://chatchaiwang.com" target="_blank" rel="noopener noreferrer">Chatchai Wangwiwattana</a> · <a class="author-link" href="https://markdigitalacademy.com" target="_blank" rel="noopener noreferrer">Mark Digital Academy</a> — Licensed under MIT</div>
+      <div data-i18n-html="footer_copy">© 2026 <a class="author-link" href="https://www.chatchaiwang.com/" target="_blank" rel="noopener noreferrer">Chatchai Wangwiwattana</a> · <a class="author-link" href="https://www.markdigitalacademy.com/" target="_blank" rel="noopener noreferrer">Mark Digital Academy</a> — Licensed under MIT</div>
       <div class="footer-links">
+        <a href="https://redeian.github.io/capy-nano-tts/">Capy Nano TTS</a>
         <a href="https://github.com/redeian/capyedit" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/redeian/capyedit/releases" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="https://github.com/redeian/capyedit/issues" target="_blank" rel="noopener noreferrer">Issues</a>
@@ -1455,7 +1465,7 @@
         copied_btn: "คัดลอกแล้ว ✓",
         creator_title: "พัฒนาโดย Chatchai Wangwiwattana (หมาก ดิจิทัล)",
         creator_subtitle: "ติดตามผลงาน บทความ และคอร์สเพิ่มเติมได้ที่เว็บไซต์ทางการ",
-        footer_copy: '© 2026 <a class="author-link" href="https://chatchaiwang.com" target="_blank" rel="noopener noreferrer">Chatchai Wangwiwattana</a> · <a class="author-link" href="https://markdigitalacademy.com" target="_blank" rel="noopener noreferrer">Mark Digital Academy</a> — Licensed under MIT',
+        footer_copy: '© 2026 <a class="author-link" href="https://www.chatchaiwang.com/" target="_blank" rel="noopener noreferrer">Chatchai Wangwiwattana</a> · <a class="author-link" href="https://www.markdigitalacademy.com/" target="_blank" rel="noopener noreferrer">Mark Digital Academy</a> — Licensed under MIT',
       },
       en: {
         nav_ai: "Local AI",
@@ -1540,7 +1550,7 @@
         copied_btn: "Copied ✓",
         creator_title: "Created by Chatchai Wangwiwattana (Mark Digital)",
         creator_subtitle: "Explore more projects, articles, and courses on our official websites.",
-        footer_copy: '© 2026 <a class="author-link" href="https://chatchaiwang.com" target="_blank" rel="noopener noreferrer">Chatchai Wangwiwattana</a> · <a class="author-link" href="https://markdigitalacademy.com" target="_blank" rel="noopener noreferrer">Mark Digital Academy</a> — Licensed under MIT',
+        footer_copy: '© 2026 <a class="author-link" href="https://www.chatchaiwang.com/" target="_blank" rel="noopener noreferrer">Chatchai Wangwiwattana</a> · <a class="author-link" href="https://www.markdigitalacademy.com/" target="_blank" rel="noopener noreferrer">Mark Digital Academy</a> — Licensed under MIT',
       },
     };
 
