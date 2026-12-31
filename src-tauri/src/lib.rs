@@ -1,9 +1,12 @@
-use tauri::{Emitter, EventTarget, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, menu::{MenuBuilder, SubmenuBuilder, MenuItemBuilder}};
+use tauri::{Emitter, EventTarget, Manager, WebviewUrl, WebviewWindowBuilder, menu::{MenuBuilder, SubmenuBuilder, MenuItemBuilder}};
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+use tauri::RunEvent;
 #[cfg(target_os = "macos")]
 use tauri::{LogicalPosition, TitleBarStyle};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+#[cfg(target_os = "macos")]
 use std::time::Duration;
 use tauri_plugin_fs::FsExt;
 
@@ -511,14 +514,15 @@ pub fn run() {
     })
     .build(tauri::generate_context!())
     .expect("error while building tauri application")
-    .run(|app_handle, event| {
+    .run(|_app_handle, _event| {
       // macOS: files opened via double-click come through as Apple Events,
       // surfaced by Tauri as RunEvent::Opened with file:// URLs.
-      if let RunEvent::Opened { urls } = event {
+      #[cfg(any(target_os = "macos", target_os = "ios"))]
+      if let RunEvent::Opened { urls } = _event {
         for url in urls {
           if let Ok(path) = url.to_file_path() {
             let path_str = path.to_string_lossy().to_string();
-            open_file(app_handle, path_str);
+            open_file(_app_handle, path_str);
           }
         }
       }

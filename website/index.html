@@ -21,7 +21,7 @@
       "@id": "https://redeian.github.io/capyedit/#software",
       "name": "CapyEdit",
       "applicationCategory": "DeveloperApplication",
-      "operatingSystem": "macOS (Official), Windows & Linux (Build from source)",
+      "operatingSystem": "macOS (Official), Windows (Preview), Linux (Build from source)",
       "softwareVersion": "0.6.0",
       "url": "https://redeian.github.io/capyedit/",
       "downloadUrl": "https://github.com/redeian/capyedit/releases/latest",
@@ -1174,8 +1174,8 @@
       <div class="container">
         <div class="section-head">
           <span class="section-eyebrow" data-i18n="dl_eyebrow">Download &amp; Platforms</span>
-          <h2 data-i18n="dl_title">รองรับ macOS ก่อนอย่างเป็นทางการ</h2>
-          <p data-i18n="dl_subtitle">แบ่งสถานะชัดเจน: macOS มีไฟล์ติดตั้งพร้อม Auto-Update ส่วน Windows &amp; Linux ยินดีรับ contributor หรือใช้ coding agent build เองได้ทันที</p>
+          <h2 data-i18n="dl_title">รองรับ macOS ก่อน — พร้อม Windows (Preview)</h2>
+          <p data-i18n="dl_subtitle">แบ่งสถานะชัดเจน: macOS รองรับเต็มรูปแบบ, Windows มีไฟล์ติดตั้งแบบ Preview (build บน GitHub Actions) รอคนช่วยทดสอบ, ส่วน Linux รอ contributor หรือใช้ coding agent build เองได้ทันที</p>
         </div>
 
         <div class="grid-2">
@@ -1193,14 +1193,14 @@
             </div>
 
             <div class="dl-list">
-              <a class="dl-item" href="https://github.com/redeian/capyedit/releases/latest" target="_blank" rel="noopener noreferrer">
+              <a class="dl-item" href="https://github.com/redeian/capyedit/releases/download/v0.6.0/CapyEdit_0.6.0_aarch64.dmg" target="_blank" rel="noopener noreferrer">
                 <div>
                   <strong>Apple Silicon (M1 / M2 / M3 / M4)</strong>
                   <small>CapyEdit_0.6.0_aarch64.dmg · Auto-Update included</small>
                 </div>
                 <span class="dl-arrow">Download ↓</span>
               </a>
-              <a class="dl-item" href="https://github.com/redeian/capyedit/releases/latest" target="_blank" rel="noopener noreferrer">
+              <a class="dl-item" href="https://github.com/redeian/capyedit/releases/download/v0.6.0/CapyEdit_0.6.0_x64.dmg" target="_blank" rel="noopener noreferrer">
                 <div>
                   <strong>Intel Mac (x86_64)</strong>
                   <small>CapyEdit_0.6.0_x64.dmg · Auto-Update included</small>
@@ -1224,46 +1224,94 @@
             </div>
           </div>
 
-          <!-- Windows & Linux Card -->
+          <!-- Windows Preview Card -->
           <div class="platform-card">
             <div class="platform-head">
               <div class="platform-title">
                 <div class="platform-icon">⊞</div>
                 <div>
-                  <h3>Windows &amp; Linux</h3>
-                  <span data-i18n="win_sub">Community Port · Contributors Welcome</span>
+                  <h3>Windows</h3>
+                  <span data-i18n="win_sub">64-bit Installer · GitHub Actions CI</span>
                 </div>
               </div>
-              <span class="status-pill status-community" data-i18n="win_badge">Looking for Contributors</span>
+              <span class="status-pill status-community" data-i18n="win_badge">Preview · Experimental</span>
             </div>
 
-            <p style="margin: 0; font-size: 0.94rem; color: var(--text-muted);" data-i18n="win_desc">
-              ตอนนี้ทีมพัฒนาโฟกัสที่ macOS เป็นหลัก ไฟล์ติดตั้ง Windows (.msi / .exe) และ Linux (.AppImage / .deb) รอ contributor มาช่วยดูแล — แต่เนื่องจากเป็น Tauri 2 โอเพนซอร์ส คุณสามารถใช้ <strong>coding agent ที่มีอยู่</strong> (เช่น Antigravity, Claude Code, Cursor หรือ Codex) build ใช้งานบนเครื่องคุณเองได้ทันที!
+            <p style="margin: 0; font-size: 0.92rem; color: var(--text-muted);" data-i18n="win_desc">
+              ไฟล์ติดตั้ง Windows ถูก build อัตโนมัติบน GitHub Actions (<code>windows-latest</code>) แต่ยังไม่ได้ทดสอบบนเครื่อง Windows จริง — หากเจอปัญหา UI หรือแถบ TitleBar สามารถเปิด Issue เพื่อช่วยพัฒนาต่อได้ครับ
             </p>
 
-            <div class="code-card">
-              <div class="code-bar">
-                <span data-i18n="win_prompt_title">Prompt สำเร็จรูปสำหรับสั่ง Coding Agent ของคุณ</span>
-                <button
-                  class="copy-btn"
-                  type="button"
-                  data-copy="Clone https://github.com/redeian/capyedit.git, check the Tauri 2 prerequisites for my OS (Windows/Linux), run npm install and npm run tauri:build, fix any platform-specific build issues if needed, and show me where the installer binary was generated."
-                  data-i18n="copy_btn"
-                >
-                  คัดลอก
-                </button>
-              </div>
-              <pre>Clone https://github.com/redeian/capyedit.git, check the Tauri 2 prerequisites for my OS (Windows/Linux), run npm install and npm run tauri:build, fix any platform-specific build issues if needed, and show me where the installer binary was generated.</pre>
+            <div class="dl-list">
+              <a class="dl-item" href="https://github.com/redeian/capyedit/releases/download/v0.6.0/CapyEdit_0.6.0_x64-setup.exe" target="_blank" rel="noopener noreferrer">
+                <div>
+                  <strong>Windows 64-bit Setup (.exe · NSIS)</strong>
+                  <small data-i18n="win_exe_sub">CapyEdit_0.6.0_x64-setup.exe · แนะนำสำหรับผู้ใช้ทั่วไป</small>
+                </div>
+                <span class="dl-arrow">Preview ↓</span>
+              </a>
+              <a class="dl-item" href="https://github.com/redeian/capyedit/releases/download/v0.6.0/CapyEdit_0.6.0_x64_en-US.msi" target="_blank" rel="noopener noreferrer">
+                <div>
+                  <strong>Windows Installer (.msi)</strong>
+                  <small>CapyEdit_0.6.0_x64_en-US.msi · Enterprise / MSI</small>
+                </div>
+                <span class="dl-arrow">Preview ↓</span>
+              </a>
             </div>
 
+            <p style="margin: 0; font-size: 0.84rem; color: var(--text-muted);" data-i18n-html="win_smartscreen">
+              <strong>หมายเหตุ SmartScreen:</strong> เนื่องจากเป็น Preview build ที่ยังไม่ได้เซ็น EV Certificate ให้กด <strong>More info → Run anyway</strong> หาก Windows แจ้งเตือนตอนติดตั้ง
+            </p>
+
             <div class="platform-links">
-              <a class="btn btn-secondary" href="https://github.com/redeian/capyedit/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" data-i18n="win_contrib">
-                ช่วย Port / CONTRIBUTING.md
+              <a class="btn btn-secondary" href="https://github.com/redeian/capyedit/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="win_cta">
+                ดาวน์โหลด Windows Preview
               </a>
-              <a class="btn btn-secondary" href="https://github.com/redeian/capyedit/issues" target="_blank" rel="noopener noreferrer" data-i18n="win_issues">
-                เปิด Issue / ส่ง PR
+              <a class="btn btn-secondary" href="https://github.com/redeian/capyedit/issues/new?template=bug_report.yml" target="_blank" rel="noopener noreferrer" data-i18n="win_feedback">
+                แจ้งฟีดแบ็ก Windows
               </a>
             </div>
+          </div>
+        </div>
+
+        <!-- Linux & Build with Coding Agent Strip -->
+        <div class="platform-card" style="margin-top: 20px;">
+          <div class="platform-head" style="flex-wrap: wrap;">
+            <div class="platform-title">
+              <div class="platform-icon">🐧</div>
+              <div>
+                <h3 data-i18n="linux_title">Linux &amp; Build with Your Coding Agent</h3>
+                <span data-i18n="linux_sub">Community Port (.AppImage / .deb) · หรือสั่ง Coding Agent build เองได้ทุก OS</span>
+              </div>
+            </div>
+            <span class="status-pill status-community" data-i18n="linux_badge">Contributors Welcome</span>
+          </div>
+
+          <p style="margin: 0; font-size: 0.93rem; color: var(--text-muted);" data-i18n="linux_desc">
+            ฝั่ง Linux ยังรอ contributor มาช่วยดูแลแพ็กเกจอย่างเป็นทางการ — หรือถ้าคุณใช้ Linux / Windows และอยากปรับแต่งหรือ build เวอร์ชันล่าสุดเอง สามารถก็อป prompt ด้านล่างไปสั่ง <strong>coding agent ที่มีอยู่</strong> (Antigravity, Claude Code, Cursor, Codex ฯลฯ) build บนเครื่องคุณได้ทันที!
+          </p>
+
+          <div class="code-card">
+            <div class="code-bar">
+              <span data-i18n="agent_prompt_title">Prompt สำเร็จรูปสำหรับสั่ง Coding Agent ของคุณ</span>
+              <button
+                class="copy-btn"
+                type="button"
+                data-copy="Clone https://github.com/redeian/capyedit.git, check the Tauri 2 prerequisites for my OS (Windows/Linux), run npm install and npm run tauri:build, fix any platform-specific build issues if needed, and show me where the installer binary was generated."
+                data-i18n="copy_btn"
+              >
+                คัดลอก
+              </button>
+            </div>
+            <pre>Clone https://github.com/redeian/capyedit.git, check the Tauri 2 prerequisites for my OS (Windows/Linux), run npm install and npm run tauri:build, fix any platform-specific build issues if needed, and show me where the installer binary was generated.</pre>
+          </div>
+
+          <div class="platform-links">
+            <a class="btn btn-secondary" href="https://github.com/redeian/capyedit/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" data-i18n="win_contrib">
+              ช่วย Port / CONTRIBUTING.md
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/redeian/capyedit/issues" target="_blank" rel="noopener noreferrer" data-i18n="win_issues">
+              เปิด Issue / ส่ง PR
+            </a>
           </div>
         </div>
       </div>
@@ -1438,16 +1486,24 @@
         f6_title: "About Page & Auto-Update",
         f6_desc: "มีหน้า Settings → About และระบบตรวจอัปเดตอัตโนมัติพร้อมลายเซ็นดิจิทัลผ่าน Tauri 2 Updater & GitHub Releases",
         dl_eyebrow: "Download & Platforms",
-        dl_title: "รองรับ macOS ก่อนอย่างเป็นทางการ",
-        dl_subtitle: "แบ่งสถานะชัดเจน: macOS มีไฟล์ติดตั้งพร้อม Auto-Update ส่วน Windows & Linux ยินดีรับ contributor หรือใช้ coding agent build เองได้ทันที",
+        dl_title: "รองรับ macOS ก่อน — พร้อม Windows (Preview)",
+        dl_subtitle: "แบ่งสถานะชัดเจน: macOS รองรับเต็มรูปแบบ, Windows มีไฟล์ติดตั้งแบบ Preview (build บน GitHub Actions) รอคนช่วยทดสอบ, ส่วน Linux รอ contributor หรือใช้ coding agent build เองได้ทันที",
         mac_sub: "Apple Silicon & Intel · Official Build",
         mac_badge: "Supported First",
         mac_gate_title: "หาก macOS แจ้งเตือนตอนเปิดครั้งแรก (Unsigned Build)",
         mac_cta: "ไปที่หน้า GitHub Release v0.6.0",
-        win_sub: "Community Port · Contributors Welcome",
-        win_badge: "Looking for Contributors",
-        win_desc: "ตอนนี้ทีมพัฒนาโฟกัสที่ macOS เป็นหลัก ไฟล์ติดตั้ง Windows (.msi / .exe) และ Linux (.AppImage / .deb) รอ contributor มาช่วยดูแล — แต่เนื่องจากเป็น Tauri 2 โอเพนซอร์ส คุณสามารถใช้ <strong>coding agent ที่มีอยู่</strong> (เช่น Antigravity, Claude Code, Cursor หรือ Codex) build ใช้งานบนเครื่องคุณเองได้ทันที!",
-        win_prompt_title: "Prompt สำเร็จรูปสำหรับสั่ง Coding Agent ของคุณ",
+        win_sub: "64-bit Installer · GitHub Actions CI",
+        win_badge: "Preview · Experimental",
+        win_desc: "ไฟล์ติดตั้ง Windows ถูก build อัตโนมัติบน GitHub Actions (windows-latest) แต่ยังไม่ได้ทดสอบบนเครื่อง Windows จริง — หากเจอปัญหา UI หรือแถบ TitleBar สามารถเปิด Issue เพื่อช่วยพัฒนาต่อได้ครับ",
+        win_exe_sub: "CapyEdit_0.6.0_x64-setup.exe · แนะนำสำหรับผู้ใช้ทั่วไป",
+        win_smartscreen: "<strong>หมายเหตุ SmartScreen:</strong> เนื่องจากเป็น Preview build ที่ยังไม่ได้เซ็น EV Certificate ให้กด <strong>More info → Run anyway</strong> หาก Windows แจ้งเตือนตอนติดตั้ง",
+        win_cta: "ดาวน์โหลด Windows Preview",
+        win_feedback: "แจ้งฟีดแบ็ก Windows",
+        linux_title: "Linux & Build with Your Coding Agent",
+        linux_sub: "Community Port (.AppImage / .deb) · หรือสั่ง Coding Agent build เองได้ทุก OS",
+        linux_badge: "Contributors Welcome",
+        linux_desc: "ฝั่ง Linux ยังรอ contributor มาช่วยดูแลแพ็กเกจอย่างเป็นทางการ — หรือถ้าคุณใช้ Linux / Windows และอยากปรับแต่งหรือ build เวอร์ชันล่าสุดเอง สามารถก็อป prompt ด้านล่างไปสั่ง coding agent ที่มีอยู่ (Antigravity, Claude Code, Cursor, Codex ฯลฯ) build บนเครื่องคุณได้ทันที!",
+        agent_prompt_title: "Prompt สำเร็จรูปสำหรับสั่ง Coding Agent ของคุณ",
         win_contrib: "ช่วย Port / CONTRIBUTING.md",
         win_issues: "เปิด Issue / ส่ง PR",
         sec_eyebrow: "Security & Privacy",
@@ -1523,16 +1579,24 @@
         f6_title: "About Page & Auto-Update",
         f6_desc: "Built-in Settings → About page and signed in-app auto-updates via Tauri 2 Updater & GitHub Releases.",
         dl_eyebrow: "Download & Platforms",
-        dl_title: "macOS Supported First (Official Releases)",
-        dl_subtitle: "Clear platform roadmap: macOS ships ready-to-install .dmg builds with auto-update. Windows & Linux welcome contributors — or build locally with your coding agent.",
+        dl_title: "macOS Supported First — Windows (Preview) Ready",
+        dl_subtitle: "Clear platform status: macOS is officially supported with auto-update, Windows ships Preview builds via GitHub Actions awaiting real-hardware testing, and Linux welcomes contributors or coding-agent builds.",
         mac_sub: "Apple Silicon & Intel · Official Build",
         mac_badge: "Supported First",
         mac_gate_title: "First launch tip if Gatekeeper warns (Unsigned Build)",
         mac_cta: "Open GitHub Release v0.6.0",
-        win_sub: "Community Port · Contributors Welcome",
-        win_badge: "Looking for Contributors",
-        win_desc: "We currently prioritize macOS. Official Windows (.msi / .exe) and Linux (.AppImage / .deb) installers await community contributors — or, because CapyEdit is open-source Tauri 2, ask your own <strong>coding agent</strong> (Antigravity, Claude Code, Cursor, Codex, etc.) to build it directly on your machine!",
-        win_prompt_title: "Ready-to-paste prompt for your Coding Agent",
+        win_sub: "64-bit Installer · GitHub Actions CI",
+        win_badge: "Preview · Experimental",
+        win_desc: "Windows installers are built automatically via GitHub Actions (windows-latest) and have not yet been tested on real Windows hardware. Please report UI or TitleBar feedback via GitHub Issues!",
+        win_exe_sub: "CapyEdit_0.6.0_x64-setup.exe · Recommended for most users",
+        win_smartscreen: "<strong>SmartScreen note:</strong> Because this Preview build is unsigned, click <strong>More info → Run anyway</strong> if Windows Defender SmartScreen prompts during install.",
+        win_cta: "Download Windows Preview",
+        win_feedback: "Report Windows Feedback",
+        linux_title: "Linux & Build with Your Coding Agent",
+        linux_sub: "Community Port (.AppImage / .deb) · Or build locally on any OS with a coding agent",
+        linux_badge: "Contributors Welcome",
+        linux_desc: "Official Linux packages await community contributors — or, because CapyEdit is open-source Tauri 2, copy the prompt below and ask your own coding agent (Antigravity, Claude Code, Cursor, Codex, etc.) to build and customize it locally!",
+        agent_prompt_title: "Ready-to-paste prompt for your Coding Agent",
         win_contrib: "Contribute / CONTRIBUTING.md",
         win_issues: "Open Issue / PR",
         sec_eyebrow: "Security & Privacy",

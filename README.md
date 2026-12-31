@@ -61,8 +61,15 @@ If macOS Gatekeeper warns on first launch (unsigned build), right-click `CapyEdi
 xattr -cr /Applications/CapyEdit.app
 ```
 
-### Windows & Linux (Contributors Welcome — or Build with Your Coding Agent)
-We currently prioritize **macOS** builds. Official Windows (`.msi` / `.exe`) and Linux (`.AppImage` / `.deb`) installers are waiting for community contributors — **or**, because CapyEdit is open-source Tauri 2, you can ask your own coding agent (Antigravity, Claude Code, Cursor, Codex, etc.) to build it directly on your machine:
+### Windows (Preview / Experimental)
+64-bit Windows installers are built automatically via GitHub Actions (`windows-latest`) and attached to [GitHub Releases](https://github.com/redeian/capyedit/releases/latest):
+- **64-bit Setup (NSIS, recommended):** `CapyEdit_0.6.0_x64-setup.exe`
+- **64-bit Installer (MSI):** `CapyEdit_0.6.0_x64_en-US.msi`
+
+> **Preview notice:** Windows builds are automated via CI and not yet tested on physical Windows hardware. If Windows Defender SmartScreen prompts on this unsigned preview build, click **More info → Run anyway**. Feedback and PRs from Windows users are very welcome in [GitHub Issues](https://github.com/redeian/capyedit/issues)!
+
+### Linux & Build with Your Coding Agent
+Official Linux packages (`.AppImage` / `.deb`) are waiting for community contributors — **or**, because CapyEdit is open-source Tauri 2, you can ask your own coding agent (Antigravity, Claude Code, Cursor, Codex, etc.) to build it directly on your machine:
 
 ```text
 Clone https://github.com/redeian/capyedit.git, check the Tauri 2 prerequisites for my OS (Windows/Linux), run npm install and npm run tauri:build, fix any platform-specific build issues if needed, and show me where the installer binary was generated.

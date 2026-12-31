@@ -1,16 +1,27 @@
-name: Release (macOS)
+name: Release (macOS & Windows)
 
 on:
   push:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Platforms to build and publish"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - macos
+          - windows
 
 permissions:
   contents: write
 
 jobs:
   publish-macos:
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'macos'
     runs-on: macos-latest
     strategy:
       fail-fast: false
@@ -61,21 +72,77 @@ jobs:
           tagName: v__VERSION__
           releaseName: "CapyEdit v__VERSION__"
           releaseBody: |
-            ## CapyEdit v__VERSION__ (macOS)
+            ## CapyEdit v__VERSION__ (macOS & Windows Preview)
 
-            ### Downloads
+            ### macOS (Official First-Class Release)
             - **Apple Silicon (M1 / M2 / M3 / M4):** `CapyEdit___VERSION___aarch64.dmg`
             - **Intel Mac:** `CapyEdit___VERSION___x64.dmg`
             - **Auto-Updater:** Signed `.app.tar.gz` + `.sig` + `latest.json` included automatically.
 
-            ### First Launch Note (Unsigned Builds)
-            If macOS Gatekeeper blocks the app on first launch, right-click `CapyEdit.app` → **Open**, or run:
+            If macOS Gatekeeper blocks the app on first launch (unsigned build), right-click `CapyEdit.app` → **Open**, or run:
             ```bash
             xattr -cr /Applications/CapyEdit.app
             ```
+
+            ### Windows (Preview / Experimental)
+            - **64-bit Setup (NSIS):** `CapyEdit___VERSION___x64-setup.exe`
+            - **64-bit Installer (MSI):** `CapyEdit___VERSION___x64_en-US.msi`
+            - Built via GitHub Actions (`windows-latest`). Untested on real Windows hardware — please report UI/SmartScreen feedback in GitHub Issues.
 
             See [CHANGELOG.md](https://github.com/redeian/capyedit/blob/main/CHANGELOG.md) for full details.
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
           args: --target ${{ matrix.target }}
+
+  publish-windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'windows'
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build and publish Windows preview release (x64)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "CapyEdit v__VERSION__"
+          releaseBody: |
+            ## CapyEdit v__VERSION__ (macOS & Windows Preview)
+
+            ### macOS (Official First-Class Release)
+            - **Apple Silicon (M1 / M2 / M3 / M4):** `CapyEdit___VERSION___aarch64.dmg`
+            - **Intel Mac:** `CapyEdit___VERSION___x64.dmg`
+
+            ### Windows (Preview / Experimental)
+            - **64-bit Setup (NSIS):** `CapyEdit___VERSION___x64-setup.exe`
+            - **64-bit Installer (MSI):** `CapyEdit___VERSION___x64_en-US.msi`
+            - Built via GitHub Actions (`windows-latest`). Untested on real Windows hardware — if Windows SmartScreen warns, click **More info → Run anyway**. Please report feedback in GitHub Issues.
+
+            See [CHANGELOG.md](https://github.com/redeian/capyedit/blob/main/CHANGELOG.md) for full details.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          args: --bundles nsis,msi
